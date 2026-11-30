@@ -5,6 +5,7 @@ import {
   normalizarBorradorDisponibilidadEditor,
   normalizarBorradorDisponibilidadEditorServidor,
   validarBorradorDisponibilidadEditor,
+  turnosSemanaSiguienteAbiertaEditor,
   type BorradorDisponibilidadEditor,
 } from '../../src/features/availability/availabilityEditor';
 
@@ -81,4 +82,23 @@ test('Disponibilidad de puente: lunes/martes activos exigen fecha límite anteri
 
 test('Disponibilidad conserva la clave local V1 para no perder borradores', () => {
   equal(claveStorageDisponibilidadEditor('2026-09-14'), 'mitico_disponibilidad_editor_v1_2026-09-14', 'clave');
+});
+
+async function testAsync(name: string, run: () => Promise<void>) { await run(); console.log(`OK  ${name}`); }
+
+void testAsync('Vista entrenador: también la semana siguiente si está abierta (puentes)', async () => {
+  const pedidas: string[] = [];
+  const ejecutar = async (_f: string, p: Record<string, unknown>) => {
+    pedidas.push(String(p.p_semana_inicio));
+    return { estado: 'publicado', fecha_limite: '2026-12-02T12:00:00+00:00', turnos: [{ id: 't1' }, { id: 't2' }] };
+  };
+  const abiertos = await turnosSemanaSiguienteAbiertaEditor(ejecutar, '2026-11-30', new Date('2026-11-30T10:00:00Z'));
+  equal(pedidas[0], '2026-12-07', 'pide la semana siguiente');
+  equal(abiertos.length, 2, 'semana abierta: se enseña');
+  const cerrada = await turnosSemanaSiguienteAbiertaEditor(ejecutar, '2026-11-30', new Date('2026-12-03T10:00:00Z'));
+  equal(cerrada.length, 0, 'plazo terminado: no se enseña');
+  const sinPublicar = await turnosSemanaSiguienteAbiertaEditor(async () => ({ estado: 'sin_preparar', turnos: [] }), '2026-11-30');
+  equal(sinPublicar.length, 0, 'sin publicar: nada');
+  const falla = await turnosSemanaSiguienteAbiertaEditor(async () => { throw new Error('x'); }, '2026-11-30');
+  equal(falla.length, 0, 'si falla: nada');
 });

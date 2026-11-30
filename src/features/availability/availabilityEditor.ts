@@ -324,3 +324,32 @@ export function validarBorradorDisponibilidadEditor(
   }
   return null;
 }
+
+/**
+ * 30/11/2026 (Jose): normalmente hay una semana de disponibilidad abierta, pero
+ * en puentes puede haber dos (p. ej. la semana normal y el lunes/martes de la
+ * siguiente). El entrenador ve también la semana siguiente si está publicada,
+ * tiene turnos y su plazo no ha terminado. Si algo falla, no se enseña nada más.
+ */
+export async function turnosSemanaSiguienteAbiertaEditor<T>(
+  ejecutar: (funcion: string, parametros: Record<string, unknown>) => Promise<{
+    estado?: string | null;
+    fecha_limite?: string | null;
+    turnos?: T[] | null;
+  } | null>,
+  semanaInicio: string | null | undefined,
+  ahora: Date = new Date()
+): Promise<T[]> {
+  if (!semanaInicio) return [];
+  try {
+    const siguiente = await ejecutar('obtener_disponibilidad_publicada_entrenadores_editor_app', {
+      p_semana_inicio: sumarDiasEditor(String(semanaInicio).slice(0, 10), 7),
+    });
+    if (!siguiente || siguiente.estado !== 'publicado') return [];
+    const limite = siguiente.fecha_limite ? new Date(siguiente.fecha_limite) : null;
+    if (limite && !Number.isNaN(limite.getTime()) && limite.getTime() < ahora.getTime()) return [];
+    return Array.isArray(siguiente.turnos) ? siguiente.turnos : [];
+  } catch {
+    return [];
+  }
+}

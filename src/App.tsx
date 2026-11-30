@@ -371,7 +371,7 @@ import {
   fechaLimiteAutomaticaDisponibilidadEditor,
   fechaIsoEditor,
   idTurnoDisponibilidadEditor,
-  sumarDiasEditor,
+  sumarDiasEditor, turnosSemanaSiguienteAbiertaEditor,
   normalizarBorradorDisponibilidadEditor,
   normalizarBorradorDisponibilidadEditorServidor,
   turnoInicialDisponibilidadEditor,
@@ -8828,8 +8828,10 @@ Gracias!`;
         );
 
       setDisponibilidadEditorVista(respuestaEditor);
+      // 30/11: si hay otra semana abierta (puentes), el entrenador la ve debajo.
+      const turnosSemanaSiguiente = !esCoordinadorApp ? await turnosSemanaSiguienteAbiertaEditor(ejecutarFuncionAuthJson as any, semanaConsulta) : [];
       setDisponibilidad(
-        (respuestaEditor.turnos || []).map((turno) => ({
+        [...(respuestaEditor.turnos || []), ...(turnosSemanaSiguiente as NonNullable<typeof respuestaEditor.turnos>)].map((turno) => ({
           ...turno,
           fuente: 'editor' as const,
         }))
@@ -18127,7 +18129,8 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
     if (!esCoordinadorApp && !entrenadorIdSesionApp) return false;
     if (
       semanaDisponibilidadVistaEntrenadorInicio &&
-      turno.fecha_inicio !== semanaDisponibilidadVistaEntrenadorInicio
+      turno.fecha_inicio !== semanaDisponibilidadVistaEntrenadorInicio &&
+      (esCoordinadorApp || turno.fecha_inicio !== sumarDiasEditor(semanaDisponibilidadVistaEntrenadorInicio, 7)) // 30/11: + semana siguiente abierta (puentes)
     )
       return false;
 
