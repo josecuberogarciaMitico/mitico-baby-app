@@ -6,6 +6,7 @@ import { CoordinationLauncher } from './screens/CoordinationLauncher.tsx'
 import { PacoChat } from './screens/PacoChat.tsx'
 import { SecretariaPanel } from './screens/SecretariaPanel.tsx'
 import { instalarWhatsappEscritorio } from './lib/whatsappDesktop'
+import { PantallaAbrirInforme, codigoInformeDesdeUrl } from './screens/OpenFamilyReportScreen'
 
 // En ordenador, WhatsApp se abre directo en la app de escritorio (sin la página intermedia).
 instalarWhatsappEscritorio()
@@ -204,11 +205,20 @@ function prepararActualizacionPwa() {
 
 prepararActualizacionPwa()
 
+// 02/12: enlace corto de informe para familias (…/?informe=<codigo>): solo abre el PDF.
+const codigoInforme = codigoInformeDesdeUrl()
+
 createRoot(document.getElementById('root')!).render(
+  codigoInforme ? (
+    <StrictMode>
+      <PantallaAbrirInforme codigo={codigoInforme} />
+    </StrictMode>
+  ) : (
   <StrictMode>
     <App />
     <CoordinationLauncher />
     <PacoChat />
     <SecretariaPanel />
-  </StrictMode>,
+  </StrictMode>
+  ),
 )

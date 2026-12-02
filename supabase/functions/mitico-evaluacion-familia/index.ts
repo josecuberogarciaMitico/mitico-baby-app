@@ -12,6 +12,10 @@ import { pedirIA } from "./ia.ts";
 //  action "subir_pdf": guarda el PDF en el almacén privado
 //    «evaluaciones-familia» y devuelve un enlace firmado (caduca en 180 días)
 //    para mandarlo por WhatsApp.
+//  02/12: además crea un enlace CORTO de la app (…/?informe=<codigo>), que es el
+//    que va en el WhatsApp. action "abrir" (pública, sin sesión): dado el código,
+//    devuelve un enlace firmado al PDF que dura 1 hora. La tabla
+//    informes_familia_enlaces solo la usa esta función.
 // No envía nada a nadie.
 // ---------------------------------------------------------------------------
 
@@ -21,6 +25,14 @@ const S = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
 
 const BUCKET = "evaluaciones-familia";
 const CADUCA_S = 180 * 24 * 3600;
+const APP_URL = (Deno.env.get("APP_PUBLIC_URL") || "https://mitico-baby-app.pages.dev").replace(/\/$/, "");
+const CODIGO = /^[a-z0-9]{6,12}$/;
+const LETRAS = "abcdefghjkmnpqrstuvwxyz23456789"; // sin 0/o, 1/l/i para que no se confundan
+
+function codigoNuevo(n = 7) {
+  const r = crypto.getRandomValues(new Uint8Array(n));
+  return Array.from(r, (x) => LETRAS[x % LETRAS.length]).join("");
+}
 const ROLES = new Set(["coordinador_jefe", "sub_coordinador", "administracion", "coordinador"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -135,7 +147,43 @@ async function subirPdf(b: any) {
   });
   const rel = String(firmado?.signedURL || firmado?.signedUrl || "");
   if (!rel) throw new Error("sin enlace firmado");
-  return J({ ok: true, url: `${U}/storage/v1${rel.startsWith("/") ? rel : `/${rel}`}`, caduca_dias: 180 });
+  const larga = `${U}/storage/v1${rel.startsWith("/") ? rel : `/${rel}`}`;
+
+  // Enlace corto de la app (02/12). Si el código ya existe (rarísimo), se prueba otro.
+  let codigo = "";
+  for (let i = 0; i < 4 && !codigo; i++) {
+    const c = codigoNuevo();
+    try {
+      await admin(`/rest/v1/informes_familia_enlaces`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+        body: JSON.stringify({ codigo: c, ruta, intensivo_alumno_id: id, expira_at: new Date(Date.now() + CADUCA_S * 1000).toISOString() }),
+      });
+      codigo = c;
+    } catch (e) {
+      if (!String((e as Error)?.message || "").includes("409")) throw e;
+    }
+  }
+  if (!codigo) throw new Error("sin código corto");
+  return J({ ok: true, url: `${APP_URL}/?informe=${codigo}`, url_larga: larga, caduca_dias: 180 });
+}
+
+async function abrir(b: any) {
+  const codigo = String(b?.codigo || "").trim().toLowerCase();
+  if (!CODIGO.test(codigo)) return J({ ok: false, error: "Enlace no válido." }, 400);
+  const filas = await admin(
+    `/rest/v1/informes_familia_enlaces?select=ruta&codigo=eq.${codigo}&expira_at=gt.${encodeURIComponent(new Date().toISOString())}&limit=1`
+  );
+  const ruta = Array.isArray(filas) ? String(filas[0]?.ruta || "") : "";
+  if (!ruta) return J({ ok: false, error: "Este enlace ha caducado o no existe." }, 404);
+  const firmado = await admin(`/storage/v1/object/sign/${BUCKET}/${ruta}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ expiresIn: 3600 }),
+  });
+  const rel = String(firmado?.signedURL || firmado?.signedUrl || "");
+  if (!rel) throw new Error("sin enlace firmado");
+  return J({ ok: true, url: `${U}/storage/v1${rel.startsWith("/") ? rel : `/${rel}`}` });
 }
 
 Deno.serve(async (req) => {
@@ -143,8 +191,10 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return J({ ok: false, error: "Método no permitido." }, 405);
   if (!U || !K || !S) return J({ ok: false, error: "Servicio no disponible." }, 503);
   try {
-    if (!(await autorizado(req))) return J({ ok: false, error: "Solo coordinación." }, 403);
     const b = await req.json().catch(() => ({}));
+    // Pública: la familia abre su informe con el enlace corto (sin sesión).
+    if (b?.action === "abrir") return await abrir(b);
+    if (!(await autorizado(req))) return J({ ok: false, error: "Solo coordinación." }, 403);
     if (b?.action === "redactar") return await redactar(b);
     if (b?.action === "subir_pdf") return await subirPdf(b);
     return J({ ok: false, error: "Acción no reconocida." }, 400);
