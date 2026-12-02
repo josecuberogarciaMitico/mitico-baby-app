@@ -23,7 +23,8 @@ export function claveChipDiaEntrenador(
   semanaVigente: string,
   fecha: string
 ) {
-  return semanaInicio === semanaVigente ? `dia:${fecha}` : `semana:${semanaInicio}`;
+  // 2/12: lunes/martes de la semana siguiente (puentes) van como días normales.
+  return semanaInicio >= semanaVigente ? `dia:${fecha}` : `semana:${semanaInicio}`;
 }
 
 export function tituloDiaCortoEntrenador(fecha: string) {
@@ -47,12 +48,12 @@ export function chipsDiasEntrenador<G extends GrupoConFecha>(
 ): ChipDiaEntrenador<G>[] {
   const anteriores: ChipDiaEntrenador<G>[] = [];
   const actuales: ChipDiaEntrenador<G>[] = [];
-  const semanasAnteriores = semanas.filter((semana) => semana.inicio !== semanaVigente);
+  const semanasAnteriores = semanas.filter((semana) => semana.inicio < semanaVigente);
 
   semanas.forEach((semana) => {
     if (semana.grupos.length === 0) return;
 
-    if (semana.inicio !== semanaVigente) {
+    if (semana.inicio < semanaVigente) {
       const pendientes = semana.grupos.filter(tienePendientes).length;
       anteriores.push({
         clave: claveChipDiaEntrenador(semana.inicio, semanaVigente, ''),

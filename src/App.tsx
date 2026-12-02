@@ -461,7 +461,7 @@ import {
   turnosTrabajoDiaAgenda,
 } from './features/agenda/agendaCalendar';
 import { AgendaScreen } from './features/agenda/AgendaScreen';
-import { buildAgendaOperationalSessions, ordenarGruposPorNivel } from './features/agenda/agendaSessions';
+import { buildAgendaOperationalSessions, ordenarGruposPorNivel, disponibilidadSemanaCacheada } from './features/agenda/agendaSessions';
 import type {
   AgendaAlumnoSesionApp,
   AgendaFormState,
@@ -12783,19 +12783,16 @@ async function abrirGestionOperativaIntensivoDia(
         return inicio < finObjetivo && inicioObjetivo < fin;
       });
 
-      const lotes = await Promise.all(
-        sesionesSolapadas.map((sesion) =>
-          consultarSupabase<AgendaGrupoSesionApp>(
+      // 02/12: una sola consulta para todas las sesiones del turno (antes, una por sesión en cada clic).
+      const idsSolapadas = sesionesSolapadas.map((sesion) => sesion.sesion_id).filter(Boolean);
+      const lotes = idsSolapadas.length
+        ? await consultarSupabase<AgendaGrupoSesionApp>(
             'v_grupos_sesion_operativa_app',
-            `select=*&sesion_id=${encodeURIComponent(
-              `eq.${sesion.sesion_id}`
-            )}&order=nombre_grupo.asc`
+            `select=*&sesion_id=${encodeURIComponent(`in.(${idsSolapadas.join(',')})`)}&order=nombre_grupo.asc`
           )
-        )
-      );
+        : [];
 
       const grupos = lotes
-        .flat()
         .filter(
           (grupo, indice, todos) =>
             todos.findIndex((otro) => otro.grupo_id === grupo.grupo_id) ===
@@ -12829,11 +12826,11 @@ async function abrirGestionOperativaIntensivoDia(
     const semanaSesion = inicioSemanaAgenda(fecha);
 
     try {
-      const respuesta =
-        await ejecutarFuncionAuthJson<RespuestaDisponibilidadPublicadaEntrenadoresEditor>(
+      const respuesta = await disponibilidadSemanaCacheada(semanaSesion, () => // 02/12: 60 s por semana
+        ejecutarFuncionAuthJson<RespuestaDisponibilidadPublicadaEntrenadoresEditor>(
           'obtener_disponibilidad_publicada_entrenadores_editor_app',
           { p_semana_inicio: semanaSesion }
-        );
+        ));
 
       setDisponibilidadSesionAgenda(
         (respuesta?.turnos || []).map((turno) => ({
@@ -17861,7 +17858,7 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
     ? claveFechaAgenda(
         new Date(
           crearFechaAgenda(semanaVistaEntrenadorInicio).getTime() +
-            6 * 24 * 60 * 60 * 1000
+            8 * 24 * 60 * 60 * 1000 // hasta el martes siguiente (puentes 12–14)
         )
       )
     : '';

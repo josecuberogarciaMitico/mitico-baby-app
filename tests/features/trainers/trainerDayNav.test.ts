@@ -91,3 +91,16 @@ test('edad del niño: texto corto y nada si no hay dato válido', () => {
   equal(textoEdadNino(-1), null, 'negativa');
   equal(textoEdadNino(40), null, 'absurda');
 });
+
+test('lunes y martes de la semana siguiente (puente) salen como días normales', () => {
+  const chips = chipsDiasEntrenador(
+    [
+      { inicio: '2026-11-30', grupos: [g('a', '2026-12-05')] },
+      { inicio: '2026-12-07', grupos: [g('b', '2026-12-07'), g('c', '2026-12-08')] },
+    ],
+    '2026-11-30',
+    (grupo) => grupo.pendiente
+  );
+  equal(chips.map((chip) => chip.clave), ['dia:2026-12-05', 'dia:2026-12-07', 'dia:2026-12-08'], 'claves');
+  equal(chips.some((chip) => chip.esAnterior), false, 'ninguno es semana anterior');
+});
