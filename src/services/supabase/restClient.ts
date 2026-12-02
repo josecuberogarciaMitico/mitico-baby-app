@@ -48,6 +48,8 @@ async function readResponse<T>(
   return payload as T;
 }
 
+const PAGINA_SUPABASE = 1000;
+
 export function createSupabaseRestClient(options: SupabaseRestClientOptions) {
   const baseUrl = options.supabaseUrl.replace(/\/$/, '');
   const fetcher = options.fetcher || fetch;
@@ -66,7 +68,24 @@ export function createSupabaseRestClient(options: SupabaseRestClientOptions) {
       `${baseUrl}/rest/v1/${tableOrView}?${queryString}`,
       { headers: await authenticatedHeaders() }
     );
-    return readResponse<T[]>(response, `No se pudo consultar ${tableOrView}.`);
+    const filas = await readResponse<T[]>(response, `No se pudo consultar ${tableOrView}.`);
+    // 02/12: Supabase devuelve como máximo 1000 filas por consulta. Si llegan
+    // justo 1000 (y no se pidió un límite), se piden las siguientes páginas
+    // para no perder datos (p. ej. los niños de las fechas más nuevas).
+    if (!Array.isArray(filas) || filas.length < PAGINA_SUPABASE || /(^|&)(limit|offset)=/.test(queryString)) {
+      return filas;
+    }
+    const todas = [...filas];
+    for (let offset = PAGINA_SUPABASE; offset < PAGINA_SUPABASE * 50; offset += PAGINA_SUPABASE) {
+      const siguiente = await fetcher(
+        `${baseUrl}/rest/v1/${tableOrView}?${queryString}&limit=${PAGINA_SUPABASE}&offset=${offset}`,
+        { headers: await authenticatedHeaders() }
+      );
+      const pagina = await readResponse<T[]>(siguiente, `No se pudo consultar ${tableOrView}.`);
+      todas.push(...pagina);
+      if (pagina.length < PAGINA_SUPABASE) break;
+    }
+    return todas;
   }
 
   async function rpcJson<T>(functionName: string, body: object): Promise<T> {

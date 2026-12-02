@@ -16780,41 +16780,29 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
     (sesion) => sesion.fecha === fechaResumenDiaActiva
   );
 
+  // 02/12: solo en «Resumen del día», una consulta para todas las sesiones y solo si cambian
+  // las sesiones (antes se repetía en cualquier pantalla cada vez que se recargaba la agenda).
+  const idsSesionesResumenDia = pantalla === 'resumenDia' ? agendaSesionesDirectas.filter((sesion) => sesion.fecha === fechaResumenDiaActiva).map((sesion) => sesion.sesion_id).filter(Boolean).join(',') : '';
   useEffect(() => {
     let cancelado = false;
-    const sesionesOperativasDia = agendaSesionesDirectas.filter(
-      (sesion) => sesion.fecha === fechaResumenDiaActiva
-    );
-
-    if (sesionesOperativasDia.length === 0) {
-      setGruposOperativosResumenDia({});
+    if (!idsSesionesResumenDia) {
+      if (pantalla === 'resumenDia') setGruposOperativosResumenDia({});
       return () => {
         cancelado = true;
       };
     }
-
-    Promise.all(
-      sesionesOperativasDia.map(async (sesion) => {
-        try {
-          const filtroSesion = encodeURIComponent(`eq.${sesion.sesion_id}`);
-          const grupos = await consultarSupabase<AgendaGrupoSesionApp>(
-            'v_grupos_sesion_operativa_app',
-            `select=*&sesion_id=${filtroSesion}&order=nombre_grupo.asc`
-          );
-          return [sesion.sesion_id, grupos] as const;
-        } catch {
-          return [sesion.sesion_id, [] as AgendaGrupoSesionApp[]] as const;
-        }
-      })
-    ).then((resultados) => {
-      if (cancelado) return;
-      setGruposOperativosResumenDia(Object.fromEntries(resultados));
-    });
-
+    consultarSupabase<AgendaGrupoSesionApp>('v_grupos_sesion_operativa_app', `select=*&sesion_id=${encodeURIComponent(`in.(${idsSesionesResumenDia})`)}&order=nombre_grupo.asc`)
+      .catch(() => [] as AgendaGrupoSesionApp[])
+      .then((grupos) => {
+        if (cancelado) return;
+        const porSesion: Record<string, AgendaGrupoSesionApp[]> = Object.fromEntries(idsSesionesResumenDia.split(',').map((id) => [id, [] as AgendaGrupoSesionApp[]]));
+        grupos.forEach((grupo) => porSesion[grupo.sesion_id]?.push(grupo));
+        setGruposOperativosResumenDia(porSesion);
+      });
     return () => {
       cancelado = true;
     };
-  }, [fechaResumenDiaActiva, agendaSesionesDirectas]);
+  }, [idsSesionesResumenDia, idsSesionesResumenDia ? agendaSesionesDirectas : null]);
   const reportesResumenDia = reportesPendientes.filter(
     (reporte) => reporte.fecha === fechaResumenDiaActiva
   );
