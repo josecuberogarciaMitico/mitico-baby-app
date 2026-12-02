@@ -1,5 +1,6 @@
 import React from 'react';
 import { CopiarHistorialesIntensivo } from '../features/intensivos/CopiarHistorialesIntensivo';
+import { EnviarInformesFamilias } from '../features/intensivos/EnviarInformesFamilias';
 import { GruposFijosIntensivo } from '../features/intensivos/GruposFijosIntensivo';
 import { composicionDesdeFilas, copiarComposicionADia, diaEditable, mismaComposicion, type FilaGrupoDia } from '../features/intensivos/copiarComposicionDias';
 import { CampoSelect } from '../lib/appHelpers';
@@ -3421,6 +3422,7 @@ export function PantallaIntensivos(ctx: any) {
                           </a>
                           : te devuelve los informes y los mensajes listos para enviar.
                         </li>
+                        <li>Con los PDF hechos, «📤 Enviar informes a las familias»: eliges los PDF y pulsas WhatsApp en cada familia.</li>
                         <li>Cuando estén todos revisados, «Finalizar intensivo».</li>
                       </ol>
 
@@ -3443,6 +3445,16 @@ export function PantallaIntensivos(ctx: any) {
                               )
                               .join('\n\n')
                           }
+                        />
+                        <EnviarInformesFamilias
+                          intensivoId={intensivo.intensivo_id}
+                          intensivo={intensivo.intensivo}
+                          estiloBoton={botonPrincipal}
+                          ninos={resumenFinal.map((registro) => ({
+                            intensivoAlumnoId: registro.intensivo_alumno_id,
+                            alumnoId: registro.alumno_id,
+                            nombre: registro.alumno,
+                          }))}
                         />
                         {esCerrado ? (
                           <button type="button" onClick={() => cambiarEstadoIntensivoCurso(intensivo, 'Abierto')} style={botonSecundario}>

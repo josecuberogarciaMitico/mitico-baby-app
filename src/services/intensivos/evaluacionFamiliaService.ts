@@ -75,3 +75,14 @@ export async function subirPdfFamilia(intensivoAlumnoId: string, nombre: string,
   });
   return String(r.url || '');
 }
+
+/** 02/12: teléfono de la ficha de cada niño, para el WhatsApp de la familia. */
+export async function cargarTelefonosAlumnos(alumnoIds: string[]): Promise<Record<string, string>> {
+  const ids = [...new Set(alumnoIds.filter(Boolean))];
+  if (!ids.length) return {};
+  const filas = await api.query<{ alumno_id: string; telefono: string | null }>(
+    'v_resumen_alumno_v2',
+    `select=alumno_id,telefono&alumno_id=in.(${ids.map(encodeURIComponent).join(',')})`
+  );
+  return Object.fromEntries(filas.map((f) => [f.alumno_id, String(f.telefono || '')]));
+}
