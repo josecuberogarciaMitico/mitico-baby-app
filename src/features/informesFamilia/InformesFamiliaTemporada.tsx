@@ -100,6 +100,7 @@ export function InformesFamiliaTemporada({ modalidad, tipo, alumnos, onClose, su
   );
   const [borrador, setBorrador] = React.useState<EdicionFamilia>(EDICION_VACIA);
   const [ocupado, setOcupado] = React.useState('');
+  const [confirmarRehacer, setConfirmarRehacer] = React.useState(false);
   const [error, setError] = React.useState('');
   const [telefonos, setTelefonos] = React.useState<Record<string, string> | null>(null);
   const [enlaces, setEnlaces] = React.useState<Record<string, Enlace>>({});
@@ -223,10 +224,16 @@ export function InformesFamiliaTemporada({ modalidad, tipo, alumnos, onClose, su
     };
   }
 
-  async function redactarNoAprobados() {
+  async function redactarNoAprobados(rehacer = false) {
     // 03/12 (Jose: «que redacte solo los que faltan, si no gasto tokens innecesarios»): solo los
     // que no tienen texto. Para rehacer uno ya redactado está «Rehacer con IA» en su ficha.
-    const faltan = ordenados.filter((a) => !edicionDe(a.alumno_id).valoracion && sesionesDe(a) > 0);
+    // 03/12 (2): «que los vuelva a regenerar cuando yo lo pida» (p. ej. con más días hasta
+    // Navidad): con rehacer, también los borradores por revisar (nunca los aprobados).
+    const faltan = ordenados.filter((a) => {
+      const e = edicionDe(a.alumno_id);
+      return !e.aprobado && (rehacer || !e.valoracion) && sesionesDe(a) > 0;
+    });
+    setConfirmarRehacer(false);
     setError('');
     let hechos = 0;
     for (const a of faltan) {
@@ -575,6 +582,18 @@ export function InformesFamiliaTemporada({ modalidad, tipo, alumnos, onClose, su
               <p className="ifa-nota">
                 Ya están redactados. Ábrelos uno a uno, léelos, retoca si quieres y pulsa «Aprobar y siguiente». Solo los aprobados se pueden enviar. Si uno no te convence, dentro tienes «Rehacer con IA».
               </p>
+            )}
+            {porRevisar.length > 0 && !ocupado && (
+              <button
+                type="button"
+                className="ifa-sec"
+                disabled={Boolean(cargandoReportes)}
+                onClick={() => (confirmarRehacer ? void redactarNoAprobados(true) : setConfirmarRehacer(true))}
+              >
+                {confirmarRehacer
+                  ? `Pulsa otra vez para rehacer ${porRevisar.length} borradores con los reportes de hoy`
+                  : `↻ Rehacer con IA los ${porRevisar.length} por revisar (con los reportes nuevos)`}
+              </button>
             )}
           </>
         )}
