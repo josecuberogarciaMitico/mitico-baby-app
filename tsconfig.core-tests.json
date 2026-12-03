@@ -17,6 +17,7 @@
     "src/features/ocio/**/*.ts",
     "src/features/intensivos/**/*.ts",
     "src/features/agenda/**/*.ts",
+    "src/features/informesFamilia/**/*.ts",
     "src/features/trainers/trainerDayNav.ts",
     "src/features/trainers/asistenciaRapida.ts",
     "src/features/dashboard/notificacionesLogic.ts",

@@ -86,3 +86,22 @@ export async function cargarTelefonosAlumnos(alumnoIds: string[]): Promise<Recor
   );
   return Object.fromEntries(filas.map((f) => [f.alumno_id, String(f.telefono || '')]));
 }
+
+/**
+ * 03/12: informe nuevo («Informes para familias»). La IA devuelve valoración,
+ * fase técnica y próximo reto a partir de datos estructurados (sin comentarios
+ * internos ni entrenadores). No guarda nada: lo guarda la pantalla tras revisarlo.
+ */
+export async function redactarInformeFamiliaIA(datos: object) {
+  const r = (await llamar({ action: 'redactar_v2', datos })) as RespuestaFuncion & {
+    valoracion?: string;
+    fase_tecnica?: string;
+    reto_titulo?: string;
+    reto_texto?: string;
+  };
+  return {
+    valoracion: String(r.valoracion || ''),
+    faseTecnica: String(r.fase_tecnica || ''),
+    reto: r.reto_titulo || r.reto_texto ? { titulo: String(r.reto_titulo || ''), texto: String(r.reto_texto || '') } : null,
+  };
+}

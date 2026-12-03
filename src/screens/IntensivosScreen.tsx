@@ -1,6 +1,5 @@
 import React from 'react';
-import { CopiarHistorialesIntensivo } from '../features/intensivos/CopiarHistorialesIntensivo';
-import { EnviarInformesFamilias } from '../features/intensivos/EnviarInformesFamilias';
+import { InformesFamiliaIntensivo } from '../features/informesFamilia/InformesFamiliaIntensivo';
 import { GruposFijosIntensivo } from '../features/intensivos/GruposFijosIntensivo';
 import { composicionDesdeFilas, copiarComposicionADia, diaEditable, mismaComposicion, type FilaGrupoDia } from '../features/intensivos/copiarComposicionDias';
 import { CampoSelect } from '../lib/appHelpers';
@@ -3416,13 +3415,9 @@ export function PantallaIntensivos(ctx: any) {
                       <ol style={{ margin: '10px 0 12px', paddingLeft: 20, color: '#334155', display: 'grid', gap: 4 }}>
                         <li>Confirma el nivel final de cada niño y ponlo en «Revisado».</li>
                         <li>
-                          Pulsa «Copiar historial de todos» (o el de un solo niño, en su tarjeta) y pégalo en la página{' '}
-                          <a href="https://claude.ai/artifact/QpjTkmYj332jEWX56z3tKP" target="_blank" rel="noreferrer" style={{ fontWeight: 800 }}>
-                            Evaluaciones del Intensivo ↗
-                          </a>
-                          : te devuelve los informes y los mensajes listos para enviar.
+                          «📄 Informes para familias»: la IA redacta cada informe, lo revisas, descargas el PDF si quieres y lo
+                          apruebas. Desde ahí mismo se envía por WhatsApp a cada familia.
                         </li>
-                        <li>Con los PDF hechos, «📤 Enviar informes a las familias»: eliges los PDF y pulsas WhatsApp en cada familia.</li>
                         <li>Cuando estén todos revisados, «Finalizar intensivo».</li>
                       </ol>
 
@@ -3430,31 +3425,23 @@ export function PantallaIntensivos(ctx: any) {
                         <button type="button" onClick={() => autoproponerNivelesDiploma(intensivo)} style={botonSecundario}>
                           Proponer niveles desde reportes
                         </button>
-                        <CopiarHistorialesIntensivo
-                          total={resumenFinal.length}
-                          estilo={botonPrincipal}
-                          texto={() =>
-                            resumenFinal
-                              .map((registro) =>
-                                textoBaseDiplomaIntensivo(
-                                  registro,
-                                  reportesDetalleAlumnoIntensivo(registro.intensivo_id, registro.alumno_id)
-                                )
-                                  .replace(/\s*\|\|\s*/g, ' ')
-                                  .trim()
-                              )
-                              .join('\n\n')
-                          }
-                        />
-                        <EnviarInformesFamilias
+                        <InformesFamiliaIntensivo
                           intensivoId={intensivo.intensivo_id}
                           intensivo={intensivo.intensivo}
                           estiloBoton={botonPrincipal}
-                          ninos={resumenFinal.map((registro) => ({
-                            intensivoAlumnoId: registro.intensivo_alumno_id,
-                            alumnoId: registro.alumno_id,
-                            nombre: registro.alumno,
-                          }))}
+                          registros={resumenFinal}
+                          dias={diasDelIntensivo(intensivo.intensivo_id)}
+                          reportesDe={(alumnoId: string) => reportesDetalleAlumnoIntensivo(intensivo.intensivo_id, alumnoId)}
+                          asistenciaDe={(alumnoId: string) =>
+                            Object.fromEntries(
+                              diasDelIntensivo(intensivo.intensivo_id).map((dia: any) => [
+                                dia.intensivo_dia_id,
+                                asistenciasDelIntensivoDia(intensivo.intensivo_id, dia.intensivo_dia_id).find(
+                                  (registro: any) => registro.alumno_id === alumnoId
+                                )?.estado || null,
+                              ])
+                            )
+                          }
                         />
                         {esCerrado ? (
                           <button type="button" onClick={() => cambiarEstadoIntensivoCurso(intensivo, 'Abierto')} style={botonSecundario}>
@@ -3514,17 +3501,6 @@ export function PantallaIntensivos(ctx: any) {
                                 <span style={{ fontSize: 12, fontWeight: 800, color: revisado ? '#166534' : '#9a3412' }}>
                                   {revisado ? '✓ Revisado' : 'Pendiente de revisar'}
                                 </span>
-                                <div style={{ flexBasis: '100%', display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                                  <CopiarHistorialesIntensivo
-                                    total={1}
-                                    etiqueta="📋 Copiar historial de este niño"
-                                    avisoCopiado={`Copiado el historial de ${registro.alumno}. Pégalo en «Evaluaciones del Intensivo».`}
-                                    estilo={{ ...botonSecundario, padding: '6px 10px', fontSize: 13 }}
-                                    texto={() =>
-                                      textoBaseDiplomaIntensivo(registro, reportesAlumno).replace(/\s*\|\|\s*/g, ' ').trim()
-                                    }
-                                  />
-                                </div>
                               </div>
                               <p style={{ margin: '4px 0 10px', color: '#475569', fontSize: 13 }}>
                                 Asistencia {registro.dias_presente || 0}/{registro.total_dias_intensivo || 0} · Niveles{' '}

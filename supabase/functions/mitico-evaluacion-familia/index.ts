@@ -9,13 +9,19 @@ import { pedirIA } from "./ia.ts";
 //    Gemini) redacta el texto del informe y el mensaje de WhatsApp a partir
 //    de los datos estructurados del niño. Se guardan en intensivo_alumnos.
 //    Nunca recibe observaciones ni comentarios internos de los entrenadores.
+//  action "redactar_v2" (03/12): para el informe nuevo con el diseño aprobado
+//    (pantalla «Informes para familias»). Devuelve valoración, fase técnica y
+//    próximo reto. NO guarda: coordinación lo revisa y lo guarda la app.
 //  action "subir_pdf": guarda el PDF en el almacén privado
-//    «evaluaciones-familia» y devuelve un enlace firmado (caduca en 180 días)
+//    «evaluaciones-familia» y devuelve un enlace firmado (03/12: caduca en 30 días)
 //    para mandarlo por WhatsApp.
 //  02/12: además crea un enlace CORTO de la app (…/?informe=<codigo>), que es el
 //    que va en el WhatsApp. action "abrir" (pública, sin sesión): dado el código,
 //    devuelve un enlace firmado al PDF que dura 1 hora. La tabla
 //    informes_familia_enlaces solo la usa esta función.
+//  03/12: los PDF no se guardan para siempre. Al abrirse por primera vez caducan
+//    a los 7 días; si nunca se abren, a los 30 días de enviarse. action "limpiar"
+//    (solo el cron diario, con x-mitico-cron-secret) borra los caducados.
 // No envía nada a nadie.
 // ---------------------------------------------------------------------------
 
@@ -24,7 +30,8 @@ const K = Deno.env.get("SUPABASE_ANON_KEY") || "";
 const S = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
 
 const BUCKET = "evaluaciones-familia";
-const CADUCA_S = 180 * 24 * 3600;
+const CADUCA_S = 30 * 24 * 3600; // si la familia no lo abre (03/12: antes 180 días)
+const TRAS_ABRIR_S = 7 * 24 * 3600; // desde la primera vez que lo abre
 const APP_URL = (Deno.env.get("APP_PUBLIC_URL") || "https://mitico-baby-app.pages.dev").replace(/\/$/, "");
 const CODIGO = /^[a-z0-9]{6,12}$/;
 const LETRAS = "abcdefghjkmnpqrstuvwxyz23456789"; // sin 0/o, 1/l/i para que no se confundan
@@ -124,6 +131,66 @@ async function redactar(b: any) {
   return J({ ok: true, texto_familia: informe, mensaje_familia: whatsapp, modelo: r.modelo });
 }
 
+// 03/12 (Jose): tono de club de competición, cercano pero técnico; nada de «flower power».
+const SYSTEM_V2 = `Eres el equipo técnico de Mítico Club, club y escuela de esquí de competición para niños en Madrid SnowZone. Redactas el informe final de un alumno para su familia. Lo leerán familias y también otras escuelas: tiene que sonar a club serio.
+
+TONO: español de España. Cercano pero técnico y profesional, sin exageraciones ni frases de relleno («¡increíble!», «es un sol», «ha brillado»). Nombra la técnica por su nombre (cuña, viraje fundamental, paralelo, apoyo en el esquí exterior, conducción, bastoneo…) y, si hace falta, explícala en pocas palabras. A la familia, de «vosotros» solo si hace falta; al niño, por su nombre de pila. Positivo y honesto: lo conseguido primero; lo que falta, como trabajo en curso, nunca como fallo. Si la asistencia es baja o el avance ha sido corto, dilo con tacto y en positivo, sin ocultarlo.
+
+REGLAS (obligatorias):
+1. Usa SOLO los DATOS. No inventes habilidades, anécdotas, sesiones, entrenadores, pistas, fechas ni niveles.
+2. Nunca menciones entrenadores, comentarios internos, comportamiento ni incidencias.
+3. No hagas diario por sesión («el primer día…, el segundo…»): resume la evolución del curso.
+4. "valoracion": UN párrafo de 60 a 100 palabras, sin saludo, sin despedida, sin firma, sin emojis, sin listas. Qué ha trabajado, qué ha consolidado y en qué nivel termina.
+5. "fase_tecnica": la fase técnica principal trabajada, 2 a 4 palabras (p. ej. «Viraje fundamental», «Paralelo básico»).
+6. "reto_titulo": el siguiente paso técnico, 2 a 5 palabras, atractivo y concreto (p. ej. «Pasar al paralelo»).
+7. "reto_texto": 1 o 2 frases (máx. 40 palabras): qué es ese paso y por qué le hará avanzar (qué podrá hacer en la nieve gracias a él). Sale de las habilidades «En progreso» o «Seguimos trabajándolo» y de los próximos objetivos.
+8. No menciones otros cursos, precios, ni a nadie del club: la app añade eso.
+9. Devuelve SOLO JSON: {"valoracion":"...","fase_tecnica":"...","reto_titulo":"...","reto_texto":"..."}`;
+
+function limpiarDatosV2(x: any) {
+  const t = (v: unknown, n = 200) => String(v ?? "").slice(0, n);
+  const lista = (v: unknown, n = 12) => (Array.isArray(v) ? v.slice(0, n).map((y) => t(y, 120)) : []);
+  return {
+    nombre: t(x?.nombre, 60),
+    modalidad: t(x?.modalidad, 120),
+    periodo: t(x?.periodo, 120),
+    asistencia: t(x?.asistencia, 40),
+    nivel_inicio: t(x?.nivel_inicio, 20),
+    nivel_final: t(x?.nivel_final, 20),
+    habilidades: Array.isArray(x?.habilidades)
+      ? x.habilidades.slice(0, 16).map((h: any) => ({ habilidad: t(h?.habilidad, 80), como_va: t(h?.como_va, 40), que_es: t(h?.que_es, 200) }))
+      : [],
+    actitud: t(x?.actitud, 80),
+    autonomia: t(x?.autonomia, 80),
+    proximos_objetivos: lista(x?.proximos_objetivos, 6),
+  };
+}
+
+async function redactarV2(b: any) {
+  const datos = limpiarDatosV2(b?.datos);
+  if (!datos.nombre) return J({ ok: false, error: "Faltan los datos del alumno." }, 400);
+  const r = await pedirIA({
+    system: SYSTEM_V2,
+    user: `DATOS:\n${JSON.stringify(datos, null, 2)}`,
+    json: true,
+    nivel: "pensar",
+    temperatura: 0.5,
+    maxTokens: 900,
+    totalMs: 45000,
+  });
+  const out = JSON.parse(r.texto);
+  const valoracion = String(out?.valoracion || "").trim().slice(0, 1500);
+  if (!valoracion) throw new Error("respuesta incompleta");
+  return J({
+    ok: true,
+    valoracion,
+    fase_tecnica: String(out?.fase_tecnica || "").trim().slice(0, 60),
+    reto_titulo: String(out?.reto_titulo || "").trim().slice(0, 80),
+    reto_texto: String(out?.reto_texto || "").trim().slice(0, 400),
+    modelo: r.modelo,
+  });
+}
+
 async function subirPdf(b: any) {
   const id = String(b?.intensivo_alumno_id || "");
   if (!UUID.test(id)) return J({ ok: false, error: "Falta el alumno del intensivo." }, 400);
@@ -165,17 +232,28 @@ async function subirPdf(b: any) {
     }
   }
   if (!codigo) throw new Error("sin código corto");
-  return J({ ok: true, url: `${APP_URL}/?informe=${codigo}`, url_larga: larga, caduca_dias: 180 });
+  return J({ ok: true, url: `${APP_URL}/?informe=${codigo}`, url_larga: larga, caduca_dias: 30 });
 }
 
 async function abrir(b: any) {
   const codigo = String(b?.codigo || "").trim().toLowerCase();
   if (!CODIGO.test(codigo)) return J({ ok: false, error: "Enlace no válido." }, 400);
   const filas = await admin(
-    `/rest/v1/informes_familia_enlaces?select=ruta&codigo=eq.${codigo}&expira_at=gt.${encodeURIComponent(new Date().toISOString())}&limit=1`
+    `/rest/v1/informes_familia_enlaces?select=ruta,abierto_at,expira_at&codigo=eq.${codigo}&expira_at=gt.${encodeURIComponent(new Date().toISOString())}&limit=1`
   );
-  const ruta = Array.isArray(filas) ? String(filas[0]?.ruta || "") : "";
-  if (!ruta) return J({ ok: false, error: "Este enlace ha caducado o no existe." }, 404);
+  const fila = Array.isArray(filas) ? filas[0] : null;
+  const ruta = String(fila?.ruta || "");
+  if (!ruta) return J({ ok: false, error: "Este informe ya no está disponible." }, 404);
+  if (!fila.abierto_at) {
+    // Primera vez que la familia lo abre: se borrará 7 días después (o antes si ya tocaba).
+    const ahora = Date.now();
+    const expira = Math.min(new Date(fila.expira_at).getTime(), ahora + TRAS_ABRIR_S * 1000);
+    await admin(`/rest/v1/informes_familia_enlaces?codigo=eq.${codigo}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify({ abierto_at: new Date(ahora).toISOString(), expira_at: new Date(expira).toISOString() }),
+    }).catch(() => {});
+  }
   const firmado = await admin(`/storage/v1/object/sign/${BUCKET}/${ruta}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -186,6 +264,47 @@ async function abrir(b: any) {
   return J({ ok: true, url: `${U}/storage/v1${rel.startsWith("/") ? rel : `/${rel}`}` });
 }
 
+async function esCron(req: Request) {
+  const secreto = req.headers.get("x-mitico-cron-secret") || "";
+  if (!secreto) return false;
+  const filas = await admin(`/rest/v1/push_internal_config_app?select=valor&clave=eq.report_reminder_cron_secret&limit=1`);
+  const valor = Array.isArray(filas) ? String(filas[0]?.valor || "") : "";
+  return Boolean(valor) && valor === secreto;
+}
+
+/** Borra del almacén los PDF caducados (y sus enlaces) y los antiguos sin enlace de más de 30 días. */
+async function limpiar() {
+  const caducados = await admin(
+    `/rest/v1/informes_familia_enlaces?select=codigo,ruta&expira_at=lt.${encodeURIComponent(new Date().toISOString())}&limit=200`
+  );
+  const huerfanos = await admin(`/rest/v1/rpc/informes_familia_pdf_huerfanos`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ p_limite: 200 }),
+  });
+  const rutas = [
+    ...new Set([
+      ...(Array.isArray(caducados) ? caducados.map((f: any) => String(f.ruta || "")) : []),
+      ...(Array.isArray(huerfanos) ? huerfanos.map((f: any) => String(f.ruta || "")) : []),
+    ].filter(Boolean)),
+  ];
+  if (rutas.length) {
+    await admin(`/storage/v1/object/${BUCKET}`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prefixes: rutas }),
+    });
+  }
+  const codigos = Array.isArray(caducados) ? caducados.map((f: any) => String(f.codigo)).filter((c: string) => CODIGO.test(c)) : [];
+  if (codigos.length) {
+    await admin(`/rest/v1/informes_familia_enlaces?codigo=in.(${codigos.join(",")})`, {
+      method: "DELETE",
+      headers: { Prefer: "return=minimal" },
+    });
+  }
+  return J({ ok: true, borrados: rutas.length });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return J({ ok: false, error: "Método no permitido." }, 405);
@@ -194,8 +313,11 @@ Deno.serve(async (req) => {
     const b = await req.json().catch(() => ({}));
     // Pública: la familia abre su informe con el enlace corto (sin sesión).
     if (b?.action === "abrir") return await abrir(b);
+    // Cron diario (03/12): borra los PDF caducados.
+    if (b?.action === "limpiar") return (await esCron(req)) ? await limpiar() : J({ ok: false, error: "No autorizado." }, 403);
     if (!(await autorizado(req))) return J({ ok: false, error: "Solo coordinación." }, 403);
     if (b?.action === "redactar") return await redactar(b);
+    if (b?.action === "redactar_v2") return await redactarV2(b);
     if (b?.action === "subir_pdf") return await subirPdf(b);
     return J({ ok: false, error: "Acción no reconocida." }, 400);
   } catch (e) {

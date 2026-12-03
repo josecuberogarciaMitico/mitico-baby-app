@@ -1,0 +1,143 @@
+import { writeFileSync } from 'node:fs';
+import {
+  EDICION_VACIA,
+  avisosIntensivo,
+  etiquetaDia,
+  guardarEdicion,
+  informeFamiliaIntensivo,
+  leerEdicion,
+  modalidadIntensivo,
+  nombreArchivoFamilia,
+  textoPeriodo,
+} from '../../../src/core/evaluations/familyReport';
+import type { ReporteDetalleIntensivoApp, ResumenFinalIntensivoApp } from '../../../src/core/evaluations/evaluationTypes';
+import { habilidadesDelNivel } from '../../../src/lib/adaptiveReport';
+import { generarPdfInformeFamilia } from '../../../src/features/informesFamilia/informeFamiliaPdf';
+
+function equal<T>(actual: T, expected: T, label: string) {
+  if (actual !== expected) throw new Error(`${label}: esperado ${String(expected)}, recibido ${String(actual)}`);
+}
+function test(name: string, run: () => void) {
+  run();
+  console.log(`OK  ${name}`);
+}
+
+test('informe familia: periodo y etiquetas de días', () => {
+  equal(textoPeriodo(['2026-11-29', '2026-11-08', '2026-11-15', '2026-11-22']), 'Domingos 8, 15, 22 y 29 de noviembre de 2026', 'domingos');
+  equal(textoPeriodo(['2026-12-05', '2026-12-06']), '5 y 6 de diciembre de 2026', 'mismo mes, días distintos');
+  equal(textoPeriodo(['2026-12-28', '2027-01-03']), 'Del 28 de diciembre de 2026 al 3 de enero de 2027', 'dos meses');
+  equal(textoPeriodo(['2026-12-05', '2026-12-12']), 'Sábados 5 y 12 de diciembre de 2026', 'sábados');
+  equal(etiquetaDia('2026-11-08'), 'Dom 08/11', 'etiqueta');
+  equal(modalidadIntensivo('INTENSIVO NOV DOMINGOS'), 'Intensivo Nov Domingos', 'modalidad');
+  equal(nombreArchivoFamilia('Ainhoa Montero Calzadilla', 'Intensivo Nov Domingos'), 'Informe Ainhoa Montero Calzadilla - Intensivo Nov Domingos.pdf', 'archivo');
+});
+
+test('informe familia: la revisión se guarda y se lee igual', () => {
+  const e = {
+    valoracion: 'Texto de la valoración.',
+    faseTecnica: 'Viraje fundamental',
+    reto: { titulo: 'Pasar al paralelo', texto: 'Unir los giros en paralelo.' },
+    objetivos: { 'Giro en cuña': 'conseguido' as const },
+    aprobado: true,
+  };
+  const g = guardarEdicion(e);
+  const l = leerEdicion(g.texto, g.mensaje);
+  equal(l.valoracion, e.valoracion, 'valoracion');
+  equal(l.faseTecnica, e.faseTecnica, 'fase');
+  equal(l.reto?.titulo, 'Pasar al paralelo', 'reto');
+  equal(l.objetivos['Giro en cuña'], 'conseguido', 'objetivo');
+  equal(l.aprobado, true, 'aprobado');
+  // Mensaje antiguo (WhatsApp de la IA del 10/11): no es JSON, se ignora.
+  const viejo = leerEdicion('Algo', 'Hola familia, os envío…');
+  equal(viejo.aprobado, false, 'texto antiguo no cuenta como aprobado');
+  equal(viejo.reto, null, 'sin reto');
+  // Sin valoración no puede estar aprobado.
+  equal(leerEdicion('', guardarEdicion({ ...EDICION_VACIA, aprobado: true }).mensaje).aprobado, false, 'vacío no aprobado');
+});
+
+const habs = habilidadesDelNivel('B+').slice(0, 4);
+const registro = {
+  intensivo_alumno_id: 'ia1',
+  intensivo_id: 'i1',
+  intensivo: 'INTENSIVO NOV DOMINGOS',
+  alumno_id: 'a1',
+  alumno: 'AINHOA MONTERO CALZADILLA',
+  total_dias_intensivo: 4,
+  dias_presente: 3,
+  total_reportes: 3,
+  nivel_ultimo_reporte: 'B+',
+  nivel_final_confirmado: 'B+',
+  nivel_final_confirmado_id: 'n1',
+  autonomia_ultimo_reporte: 'Pista grande',
+  estado_diploma: 'Revisado',
+} as unknown as ResumenFinalIntensivoApp;
+const rep = (dia: string, fecha: string, estados: string[]): ReporteDetalleIntensivoApp =>
+  ({
+    intensivo_dia_id: dia,
+    numero_dia: Number(dia.slice(1)),
+    fecha,
+    alumno_id: 'a1',
+    nivel_reportado: 'B+',
+    autonomia: 'Pista grande',
+    actitud: 'Muy buena',
+    evaluacion_tecnica: Object.fromEntries(habs.map((h, i) => [h.id, estados[i] || 'En desarrollo'])),
+  }) as unknown as ReporteDetalleIntensivoApp;
+const reportes = [
+  rep('d1', '2026-11-08', ['En desarrollo', 'En desarrollo', 'Necesita mejorar']),
+  rep('d2', '2026-11-15', ['Consolidado', 'En desarrollo', 'En desarrollo']),
+  rep('d4', '2026-11-29', ['Consolidado', 'Consolidado', 'En desarrollo']),
+];
+const dias = [
+  { intensivo_dia_id: 'd1', numero_dia: 1, fecha: '2026-11-08' },
+  { intensivo_dia_id: 'd2', numero_dia: 2, fecha: '2026-11-15' },
+  { intensivo_dia_id: 'd3', numero_dia: 3, fecha: '2026-11-22' },
+  { intensivo_dia_id: 'd4', numero_dia: 4, fecha: '2026-11-29' },
+];
+
+test('informe familia: intensivo con asistencia por jornada y objetivos de los reportes', () => {
+  const inf = informeFamiliaIntensivo({
+    registro,
+    reportes,
+    dias,
+    asistencia: { d1: 'PRESENTE', d3: 'NO_PRESENTADO' },
+    edicion: { ...EDICION_VACIA, objetivos: { [habs[2].nombre]: 'conseguido' } },
+  });
+  equal(inf.nombre, 'Ainhoa Montero Calzadilla', 'nombre');
+  equal(inf.modalidad, 'Intensivo Nov Domingos', 'modalidad');
+  equal(inf.dias.map((d) => String(d.asistio)).join(','), 'true,true,false,true', 'asistencia: d2 y d4 por reporte, d3 falta');
+  equal(`${inf.kpis[0].valor}${inf.kpis[0].sufijo}`, '3/4', 'días');
+  equal(inf.kpis[1].valor, '75', 'porcentaje');
+  equal(inf.kpis[2].valor, 'B+', 'nivel');
+  equal(inf.objetivos.find((o) => o.texto === habs[0].nombre)?.estado, 'conseguido', 'consolidado = conseguido');
+  equal(inf.objetivos.find((o) => o.texto === habs[2].nombre)?.estado, 'conseguido', 'cambio manual manda');
+  equal(avisosIntensivo(registro, inf).length, 0, 'sin avisos');
+  const sinLista = informeFamiliaIntensivo({ registro, reportes: [], dias, asistencia: {}, edicion: EDICION_VACIA });
+  equal(sinLista.dias.every((d) => d.asistio === null), true, 'sin lista ni reporte: pendiente');
+});
+
+test('informe familia: PDF de una página con el enlace a Raquel', () => {
+  const inf = informeFamiliaIntensivo({
+    registro,
+    reportes,
+    dias,
+    asistencia: { d1: 'PRESENTE', d3: 'NO_PRESENTADO' },
+    edicion: {
+      valoracion:
+        'Ainhoa ha completado tres de las cuatro jornadas. Empezó encadenando giros en cuña y desde el segundo domingo trabajó ya el viraje fundamental con autonomía en pista grande. Ha trabajado con muy buena actitud y sus entrenadores la sitúan en B+.',
+      faseTecnica: 'Viraje fundamental',
+      reto: { titulo: 'Pasar al paralelo', texto: 'El siguiente paso es unir los giros en paralelo, apoyándose en el esquí exterior. Es lo que le falta para dar el salto a C.' },
+      objetivos: {},
+      aprobado: true,
+    },
+  });
+  const pdf = generarPdfInformeFamilia(inf, null);
+  const texto = Buffer.from(pdf).toString('latin1');
+  equal(texto.startsWith('%PDF-1.4'), true, 'cabecera PDF');
+  equal((texto.match(/\/Type \/Page\b/g) || []).length, 1, 'una sola página');
+  equal(texto.includes('https://wa.me/34680826481?text='), true, 'enlace a Raquel');
+  equal(texto.includes('Equipo M\\355tico Club'), true, 'firma del equipo');
+  // Texto muy largo: sigue en una página.
+  const largo = generarPdfInformeFamilia({ ...inf, valoracion: inf.valoracion.repeat(4) }, null);
+  equal((Buffer.from(largo).toString('latin1').match(/\/Type \/Page\b/g) || []).length, 1, 'texto largo: una página');
+  if (process.env.INFORME_PDF_SALIDA) writeFileSync(process.env.INFORME_PDF_SALIDA, pdf);
+});

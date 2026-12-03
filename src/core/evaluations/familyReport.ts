@@ -1,0 +1,250 @@
+/**
+ * Informe para las familias (02/12/2026, Jose): «quiero que salga de la app ya
+ * listo, con botón de enviar a WhatsApp, sin pasar por Claude».
+ *
+ * Este archivo es la parte pura (sin pantalla ni red):
+ * - el modelo de datos del informe que pinta el PDF con el diseño aprobado;
+ * - cómo se construye para un Intensivo con lo que ya hay en la app
+ *   (resumen final, reportes, días y asistencia);
+ * - cómo se guarda lo que coordinación revisa (valoración, fase técnica,
+ *   próximo reto, objetivos y «aprobado») en las columnas que ya existen
+ *   (intensivo_alumnos.texto_familia y mensaje_familia), sin migraciones.
+ *
+ * Reglas de contenido (Jose): solo datos de los reportes, nunca comentarios
+ * internos ni nombres de entrenadores, sin diario por sesión, cercano pero
+ * técnico y profesional.
+ */
+import { construirInformeIntensivo, nombreBonito } from './intensiveFamilyReport';
+import type { ReporteDetalleIntensivoApp, ResumenFinalIntensivoApp } from './evaluationTypes';
+
+export type EstadoObjetivo = 'conseguido' | 'en_progreso';
+export type DiaInforme = { jornada: number; etiqueta: string; asistio: boolean | null };
+export type KpiInforme = { valor: string; sufijo?: string; etiqueta: string };
+export type RetoInforme = { titulo: string; texto: string };
+
+export type InformeFamilia = {
+  /** Nombre completo, bonito («Ainhoa Montero Calzadilla»). */
+  nombre: string;
+  nombrePila: string;
+  /** «Intensivo Nov Domingos» o «Mítico Ocio». */
+  modalidad: string;
+  /** «Domingos 8, 15, 22 y 29 de noviembre de 2026». */
+  periodo: string;
+  dias: DiaInforme[];
+  kpis: KpiInforme[];
+  faseTecnica: string;
+  objetivos: { texto: string; estado: EstadoObjetivo }[];
+  valoracion: string;
+  reto: RetoInforme | null;
+};
+
+/** Lo que coordinación revisa y se guarda por niño. */
+export type EdicionFamilia = {
+  valoracion: string;
+  faseTecnica: string;
+  reto: RetoInforme | null;
+  /** Cambios de estado de objetivos hechos a mano: { «Viraje fundamental»: 'conseguido' }. */
+  objetivos: Record<string, EstadoObjetivo>;
+  aprobado: boolean;
+};
+
+export const EDICION_VACIA: EdicionFamilia = { valoracion: '', faseTecnica: '', reto: null, objetivos: {}, aprobado: false };
+
+// ---------------------------------------------------------------------------
+// Guardado en las columnas existentes:
+//   texto_familia   = la valoración (texto normal, legible desde cualquier sitio);
+//   mensaje_familia = {"v":2, fase, reto, objetivos, aprobado} en JSON.
+// mensaje_familia era el WhatsApp redactado por la IA (10/11); desde la app 249 el
+// mensaje lo pone la app, así que ese campo queda libre. Si contiene texto antiguo
+// (no JSON), se ignora y se trata como «sin revisar».
+// ---------------------------------------------------------------------------
+export function leerEdicion(textoFamilia: string | null | undefined, mensajeFamilia: string | null | undefined): EdicionFamilia {
+  const valoracion = String(textoFamilia || '').trim();
+  let extra: Record<string, unknown> = {};
+  try {
+    const parsed = JSON.parse(String(mensajeFamilia || ''));
+    if (parsed && typeof parsed === 'object' && (parsed as { v?: unknown }).v === 2) extra = parsed as Record<string, unknown>;
+  } catch {
+    /* texto antiguo: se ignora */
+  }
+  const retoCrudo = extra.reto as { titulo?: unknown; texto?: unknown } | null | undefined;
+  const reto =
+    retoCrudo && (String(retoCrudo.titulo || '').trim() || String(retoCrudo.texto || '').trim())
+      ? { titulo: String(retoCrudo.titulo || '').trim(), texto: String(retoCrudo.texto || '').trim() }
+      : null;
+  const objetivos: Record<string, EstadoObjetivo> = {};
+  const crudos = (extra.objetivos || {}) as Record<string, unknown>;
+  for (const [k, v] of Object.entries(crudos)) if (v === 'conseguido' || v === 'en_progreso') objetivos[k] = v;
+  return {
+    valoracion,
+    faseTecnica: String(extra.fase || '').trim(),
+    reto,
+    objetivos,
+    aprobado: Boolean(extra.aprobado) && Boolean(valoracion),
+  };
+}
+
+export function guardarEdicion(e: EdicionFamilia): { texto: string; mensaje: string } {
+  return {
+    texto: e.valoracion.trim(),
+    mensaje: JSON.stringify({
+      v: 2,
+      fase: e.faseTecnica.trim(),
+      reto: e.reto && (e.reto.titulo.trim() || e.reto.texto.trim()) ? { titulo: e.reto.titulo.trim(), texto: e.reto.texto.trim() } : null,
+      objetivos: e.objetivos,
+      aprobado: e.aprobado && Boolean(e.valoracion.trim()),
+    }),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Fechas
+// ---------------------------------------------------------------------------
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const DIAS_CORTOS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+
+function fechaIso(iso: string): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
+  return m ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))) : null;
+}
+
+/** «2026-11-08» → «Dom 08/11». */
+export function etiquetaDia(iso: string): string {
+  const d = fechaIso(iso);
+  if (!d) return '';
+  return `${DIAS_CORTOS[d.getUTCDay()]} ${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+function unirY(partes: string[]) {
+  return partes.length <= 1 ? partes.join('') : `${partes.slice(0, -1).join(', ')} y ${partes[partes.length - 1]}`;
+}
+
+/**
+ * «Domingos 8, 15, 22 y 29 de noviembre de 2026» si todos caen el mismo día de la
+ * semana y mes; si no, «8, 9 y 10 de diciembre de 2026» o «Del 28 de diciembre de
+ * 2026 al 3 de enero de 2027».
+ */
+export function textoPeriodo(fechas: string[]): string {
+  const ds = fechas.map(fechaIso).filter((d): d is Date => Boolean(d)).sort((a, b) => a.getTime() - b.getTime());
+  if (!ds.length) return '';
+  const primero = ds[0];
+  const ultimo = ds[ds.length - 1];
+  const mismoMes = ds.every((d) => d.getUTCMonth() === primero.getUTCMonth() && d.getUTCFullYear() === primero.getUTCFullYear());
+  if (mismoMes) {
+    const numeros = unirY(ds.map((d) => String(d.getUTCDate())));
+    const cola = `de ${MESES[primero.getUTCMonth()]} de ${primero.getUTCFullYear()}`;
+    const mismoDia = ds.length > 1 && ds.every((d) => d.getUTCDay() === primero.getUTCDay());
+    if (mismoDia) {
+      const dia = DIAS[primero.getUTCDay()];
+      const plural = dia.endsWith('s') ? dia : `${dia}s`;
+      return `${plural.charAt(0).toUpperCase()}${plural.slice(1)} ${numeros} ${cola}`;
+    }
+    return `${numeros} ${cola}`;
+  }
+  const f = (d: Date) => `${d.getUTCDate()} de ${MESES[d.getUTCMonth()]} de ${d.getUTCFullYear()}`;
+  return `Del ${f(primero)} al ${f(ultimo)}`;
+}
+
+// ---------------------------------------------------------------------------
+// Intensivo
+// ---------------------------------------------------------------------------
+export type DiaIntensivo = { intensivo_dia_id: string; numero_dia: number; fecha: string };
+/** Estado de asistencia guardado para ese niño y día (PRESENTE, NO_PRESENTADO, BAJA_AVISADA) o null si no hay registro. */
+export type AsistenciaPorDia = Record<string, string | null | undefined>;
+
+const ESTADOS_FALTA = new Set(['NO_PRESENTADO', 'BAJA_AVISADA', 'AUSENTE']);
+
+/** Quita la palabra «Intensivo» repetida y pone mayúscula inicial en cada palabra. */
+export function modalidadIntensivo(nombre: string): string {
+  const t = String(nombre || '')
+    .toLowerCase()
+    .replace(/(^|\s)\p{L}/gu, (m) => m.toUpperCase())
+    .trim();
+  return /^intensivo\b/i.test(t) ? t : `Intensivo ${t}`.trim();
+}
+
+export function informeFamiliaIntensivo(args: {
+  registro: ResumenFinalIntensivoApp;
+  reportes: ReporteDetalleIntensivoApp[];
+  dias: DiaIntensivo[];
+  asistencia: AsistenciaPorDia;
+  edicion: EdicionFamilia;
+}): InformeFamilia {
+  const { registro, reportes, edicion } = args;
+  const base = construirInformeIntensivo(registro, reportes, { fechas: '' });
+  const diasOrden = [...args.dias].sort((a, b) => (a.numero_dia || 0) - (b.numero_dia || 0) || String(a.fecha).localeCompare(String(b.fecha)));
+  const fechasConReporte = new Set(reportes.map((r) => String(r.fecha).slice(0, 10)));
+
+  const dias: DiaInforme[] = diasOrden.map((d, i) => {
+    const estado = String(args.asistencia[d.intensivo_dia_id] || '').toUpperCase();
+    const fecha = String(d.fecha).slice(0, 10);
+    let asistio: boolean | null;
+    if (estado === 'PRESENTE') asistio = true;
+    else if (ESTADOS_FALTA.has(estado)) asistio = false;
+    else if (fechasConReporte.has(fecha)) asistio = true;
+    else asistio = null; // sin pasar lista todavía: «Pendiente»
+    return { jornada: d.numero_dia || i + 1, etiqueta: etiquetaDia(fecha), asistio };
+  });
+
+  const hechos = dias.filter((d) => d.asistio !== null);
+  const asistidos = hechos.filter((d) => d.asistio).length;
+  const pct = hechos.length ? Math.round((100 * asistidos) / hechos.length) : 0;
+
+  const objetivos = base.habilidades.slice(0, 5).map((h) => {
+    const automatico: EstadoObjetivo = h.estado === 'Lo consigue' ? 'conseguido' : 'en_progreso';
+    return { texto: h.nombre, estado: edicion.objetivos[h.nombre] || automatico };
+  });
+
+  return {
+    nombre: nombreBonito(registro.alumno),
+    nombrePila: base.nombre,
+    modalidad: modalidadIntensivo(registro.intensivo),
+    periodo: textoPeriodo(diasOrden.map((d) => d.fecha)),
+    dias,
+    kpis: [
+      { valor: String(asistidos), sufijo: `/${hechos.length || dias.length}`, etiqueta: 'Días entrenados' },
+      { valor: String(pct), sufijo: '%', etiqueta: 'Asistencia' },
+      { valor: base.nivelFinal || '—', etiqueta: 'Nivel' },
+      { valor: base.autonomia || '—', etiqueta: 'Autonomía' },
+    ],
+    faseTecnica: edicion.faseTecnica,
+    objetivos,
+    valoracion: edicion.valoracion,
+    reto: edicion.reto,
+  };
+}
+
+/** Avisos que conviene mirar antes de aprobar (no bloquean). */
+export function avisosIntensivo(registro: ResumenFinalIntensivoApp, informe: InformeFamilia): string[] {
+  const avisos: string[] = [];
+  if (!registro.nivel_final_confirmado && !registro.nivel_final_confirmado_id) avisos.push('Falta confirmar el nivel final');
+  if (!Number(registro.total_reportes || 0)) avisos.push('Sin reportes de los entrenadores');
+  else if (!informe.objetivos.length) avisos.push('Los reportes no tienen habilidades valoradas');
+  if (informe.dias.some((d) => d.asistio === null)) avisos.push('Hay jornadas sin asistencia');
+  return avisos;
+}
+
+/** Datos que se mandan a la IA: solo estructurados, nunca comentarios internos ni entrenadores. */
+export function datosParaIA(registro: ResumenFinalIntensivoApp, reportes: ReporteDetalleIntensivoApp[], informe: InformeFamilia) {
+  const base = construirInformeIntensivo(registro, reportes, { fechas: informe.periodo });
+  return {
+    nombre: informe.nombrePila,
+    modalidad: informe.modalidad,
+    periodo: informe.periodo,
+    asistencia: `${informe.kpis[0].valor}${informe.kpis[0].sufijo || ''} jornadas`,
+    nivel_inicio: base.nivelInicio,
+    nivel_final: base.nivelFinal,
+    habilidades: base.habilidades.map((h) => ({ habilidad: h.nombre, como_va: h.estado, que_es: h.ayuda })),
+    actitud: base.actitud,
+    autonomia: base.autonomia,
+    proximos_objetivos: base.objetivos,
+  };
+}
+
+/** «Informe Ainhoa Montero Calzadilla - Intensivo Nov Domingos.pdf» (sin tildes). */
+export function nombreArchivoFamilia(nombre: string, modalidad: string) {
+  const limpio = (t: string) =>
+    String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 ._-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return `Informe ${limpio(nombre) || 'Alumno'} - ${limpio(modalidad)}.pdf`;
+}
