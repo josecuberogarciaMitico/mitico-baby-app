@@ -888,13 +888,32 @@ export function PantallaIntensivos(ctx: any) {
                       >
                         {intensivoCursoAbierto ? 'Ocultar gestión' : 'Gestionar intensivo'}
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => borrarIntensivoCompleto(intensivo)}
-                        style={botonPeligro}
-                      >
-                        Eliminar intensivo
-                      </button>
+                      {/* 03/12: lo poco frecuente va en «Más opciones» para no llenar la cabecera de botones. */}
+                      <details style={{ position: 'relative' }}>
+                        <summary style={{ ...botonSecundario, listStyle: 'none', cursor: 'pointer' }}>Más opciones ⋯</summary>
+                        <div
+                          style={{
+                            position: 'absolute',
+                            right: 0,
+                            top: 'calc(100% + 6px)',
+                            zIndex: 20,
+                            background: '#fff',
+                            border: '1px solid #e2e8f0',
+                            borderRadius: 12,
+                            padding: 8,
+                            boxShadow: '0 10px 30px rgba(15,23,42,.15)',
+                            minWidth: 200,
+                          }}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => borrarIntensivoCompleto(intensivo)}
+                            style={{ ...botonPeligro, width: '100%' }}
+                          >
+                            Eliminar intensivo
+                          </button>
+                        </div>
+                      </details>
                     </div>
                   </div>
 
@@ -1051,51 +1070,130 @@ export function PantallaIntensivos(ctx: any) {
                             )}
                           </div>
 
-                          <div
-                            id={`intensivo-opciones-${intensivo.intensivo_id}`}
-                            style={{
-                              ...barraPasosIntensivo,
-                              scrollMarginTop: 16,
-                              display: 'grid',
-                              gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-                              gap: 8,
-                              width: '100%',
-                              maxWidth: '100%',
-                              minWidth: 0,
-                              overflow: 'visible',
-                              marginTop: 0,
-                            }}
-                          >
-                            <button
-                              type="button"
-                              onClick={() => (bloque === 'preparar' ? cerrarPanelesIntensivo() : abrir('dias'))}
-                              style={botonPasoIntensivo(bloque === 'preparar')}
-                            >
-                              Preparar
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => (bloque === 'dias' ? cerrarPanelesIntensivo() : abrir('grupos'))}
-                              style={botonPasoIntensivo(bloque === 'dias')}
-                            >
-                              Días y grupos
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => (bloque === 'seguimiento' ? cerrarPanelesIntensivo() : abrir('revision'))}
-                              style={botonPasoIntensivo(bloque === 'seguimiento')}
-                            >
-                              Seguimiento
-                            </button>
-                          </div>
+                          {/* 03/12 (Jose: «muchos botones desorganizados»): el intensivo en 4 pasos con su
+                              estado. Solo se ve lo del paso abierto. Antes: 3 pestañas + subpestañas + chips. */}
+                          {(() => {
+                            const total = estadosDias.length;
+                            const hechos = estadosDias.filter((e) => e.estado === 'hecho').length;
+                            const listos = estadosDias.filter((e) => e.estado === 'hecho' || e.estado === 'publicado').length;
+                            const revisados = Math.max(resumenFinal.length - diplomasPendientes, 0);
+                            const pasoActivo =
+                              bloque === 'preparar' ? 1 : bloque === 'dias' ? 2 : gestorDiplomasAbierto ? 4 : bloque === 'seguimiento' ? 3 : 0;
+                            const pasos = [
+                              {
+                                n: 1,
+                                titulo: 'Alumnos',
+                                texto: `${alumnosInscritosIntensivo.length} inscritos · ${diasIntensivo.length} días`,
+                                ok: alumnosInscritosIntensivo.length > 0 && diasIntensivo.length > 0,
+                                aviso: false,
+                                ir: () => (pasoActivo === 1 ? cerrarPanelesIntensivo() : abrir('alumnos')),
+                              },
+                              {
+                                n: 2,
+                                titulo: 'Días y grupos',
+                                texto: total ? `${hechos} de ${total} días hechos` : 'Sin días',
+                                ok: total > 0 && listos === total,
+                                aviso: false,
+                                ir: () => (pasoActivo === 2 ? cerrarPanelesIntensivo() : abrir('grupos')),
+                              },
+                              {
+                                n: 3,
+                                titulo: 'Durante el intensivo',
+                                texto:
+                                  recuperacionesPendientesIntensivo > 0
+                                    ? `${recuperacionesPendientesIntensivo} falta${recuperacionesPendientesIntensivo === 1 ? '' : 's'} por recuperar`
+                                    : 'Faltas al día',
+                                ok: recuperacionesPendientesIntensivo === 0 && hechos > 0,
+                                aviso: recuperacionesPendientesIntensivo > 0,
+                                ir: () => (pasoActivo === 3 ? cerrarPanelesIntensivo() : abrir('asistencia')),
+                              },
+                              {
+                                n: 4,
+                                titulo: 'Cierre',
+                                texto: resumenFinal.length ? `Niveles ${revisados}/${resumenFinal.length} · informes` : 'Al terminar los días',
+                                ok: esCerrado,
+                                aviso: false,
+                                ir: () => (pasoActivo === 4 ? cerrarPanelesIntensivo() : abrir('diplomas')),
+                              },
+                            ];
+                            return (
+                              <div
+                                id={`intensivo-opciones-${intensivo.intensivo_id}`}
+                                style={{
+                                  scrollMarginTop: 16,
+                                  display: 'grid',
+                                  gridTemplateColumns: esVistaMovilApp ? 'repeat(2, minmax(0, 1fr))' : 'repeat(4, minmax(0, 1fr))',
+                                  gap: 8,
+                                  width: '100%',
+                                  minWidth: 0,
+                                }}
+                              >
+                                {pasos.map((p) => {
+                                  const activo = pasoActivo === p.n;
+                                  return (
+                                    <button
+                                      key={p.n}
+                                      type="button"
+                                      onClick={p.ir}
+                                      aria-pressed={activo}
+                                      style={{
+                                        display: 'grid',
+                                        gap: 4,
+                                        minWidth: 0,
+                                        padding: '12px 14px',
+                                        borderRadius: 14,
+                                        border: `1.5px solid ${activo ? '#0f172a' : p.aviso ? '#fdba74' : '#e2e8f0'}`,
+                                        background: activo ? '#0f172a' : '#fff',
+                                        color: activo ? '#fff' : '#0f172a',
+                                        textAlign: 'left',
+                                        cursor: 'pointer',
+                                        fontFamily: 'inherit',
+                                      }}
+                                    >
+                                      <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 850, fontSize: 15 }}>
+                                        <span
+                                          style={{
+                                            width: 24,
+                                            height: 24,
+                                            flex: 'none',
+                                            borderRadius: 999,
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            fontSize: 12,
+                                            fontWeight: 900,
+                                            background: activo ? '#fff' : p.ok ? '#dcfce7' : p.aviso ? '#fff7ed' : '#f1f5f9',
+                                            color: activo ? '#0f172a' : p.ok ? '#166534' : p.aviso ? '#9a3412' : '#475569',
+                                          }}
+                                        >
+                                          {p.ok && !activo ? '✓' : p.n}
+                                        </span>
+                                        {p.titulo}
+                                      </span>
+                                      <span
+                                        style={{
+                                          fontSize: 12,
+                                          fontWeight: 700,
+                                          color: activo ? '#cbd5e1' : p.aviso ? '#9a3412' : '#64748b',
+                                          overflowWrap: 'anywhere',
+                                        }}
+                                      >
+                                        {p.texto}
+                                      </span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            );
+                          })()}
 
                           {bloque === 'preparar' && (
                             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                              <button type="button" onClick={() => abrir('dias')} style={subBoton(formularioDiaAbierto)}>
-                                Fechas ({diasIntensivo.length}/4)
-                              </button>
                               <button type="button" onClick={() => abrir('alumnos')} style={subBoton(gestorAlumnosAbierto)}>
                                 Alumnos ({alumnosInscritosIntensivo.length})
+                              </button>
+                              <button type="button" onClick={() => abrir('dias')} style={subBoton(formularioDiaAbierto)}>
+                                Fechas ({diasIntensivo.length}/4)
                               </button>
                             </div>
                           )}
@@ -1116,16 +1214,13 @@ export function PantallaIntensivos(ctx: any) {
                             </div>
                           )}
 
-                          {bloque === 'seguimiento' && (
+                          {bloque === 'seguimiento' && !gestorDiplomasAbierto && (
                             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                              <button type="button" onClick={() => abrir('revision')} style={subBoton(gestorRevisionAbierto)}>
-                                Revisión entre días
-                              </button>
                               <button type="button" onClick={() => abrir('asistencia')} style={subBoton(gestorAsistenciaAbierto || gestorMásAbierto)}>
                                 Faltas y recuperaciones{recuperacionesPendientesIntensivo > 0 ? ` (${recuperacionesPendientesIntensivo})` : ''}
                               </button>
-                              <button type="button" onClick={() => abrir('diplomas')} style={subBoton(gestorDiplomasAbierto)}>
-                                Evaluación{resumenFinal.length > 0 ? ` (${Math.max(resumenFinal.length - diplomasPendientes, 0)}/${resumenFinal.length})` : ''}
+                              <button type="button" onClick={() => abrir('revision')} style={subBoton(gestorRevisionAbierto)}>
+                                Revisión entre días
                               </button>
                             </div>
                           )}
@@ -1133,69 +1228,7 @@ export function PantallaIntensivos(ctx: any) {
                       );
                     })()}
 
-                    <div
-                      style={{
-                        display: 'flex',
-                        gap: 8,
-                        flexWrap: 'wrap',
-                        alignItems: 'center',
-                      }}
-                    >
-                      {recuperacionesPendientesIntensivo > 0 ? (
-                        <button
-                          type="button"
-                          onClick={() => abrirPanelIntensivo(intensivo, 'asistencia')}
-                          style={{
-                            ...botonSecundario,
-                            padding: '7px 10px',
-                            borderColor: '#fed7aa',
-                            background: '#fff7ed',
-                            color: '#9a3412',
-                          }}
-                        >
-                          {recuperacionesPendientesIntensivo} recuperación{recuperacionesPendientesIntensivo === 1 ? '' : 'es'} pendiente{recuperacionesPendientesIntensivo === 1 ? '' : 's'}
-                        </button>
-                      ) : (
-                        <span
-                          style={{
-                            ...agendaBadgeModalidad,
-                            background: '#ecfdf5',
-                            color: '#166534',
-                            borderColor: '#bbf7d0',
-                          }}
-                        >
-                          ✓ Recuperaciones al día
-                        </span>
-                      )}
-
-                      {resumenFinal.length > 0 && diplomasPendientes > 0 ? (
-                        <button
-                          type="button"
-                          onClick={() => abrirPanelIntensivo(intensivo, 'diplomas')}
-                          style={{
-                            ...botonSecundario,
-                            padding: '7px 10px',
-                            borderColor: '#fed7aa',
-                            background: '#fff7ed',
-                            color: '#9a3412',
-                          }}
-                        >
-                          Evaluación · {Math.max(resumenFinal.length - diplomasPendientes, 0)}/{resumenFinal.length} revisadas
-                        </button>
-                      ) : resumenFinal.length > 0 ? (
-                        <span
-                          style={{
-                            ...agendaBadgeModalidad,
-                            background: '#ecfdf5',
-                            color: '#166534',
-                            borderColor: '#bbf7d0',
-                          }}
-                        >
-                          ✓ Evaluación {resumenFinal.length}/{resumenFinal.length}
-                        </span>
-                      ) : null}
-                    </div>
-
+                    {/* 03/12: los avisos de recuperaciones y evaluación ya están en las tarjetas de los 4 pasos. */}
                     {/* 12/11: el «Resumen del intensivo» repetía los días de arriba; se quita. */}
                   </div>
 
@@ -3394,68 +3427,161 @@ export function PantallaIntensivos(ctx: any) {
                         overflow: 'hidden',
                       }}
                     >
-                      {/* 11/11: evaluación simplificada. Aquí solo se confirma el nivel de cada niño;
-                          los informes para las familias se sacan en la página «Evaluaciones del Intensivo». */}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-                        <h4 style={{ margin: 0 }}>Evaluación final · {intensivo.intensivo}</h4>
-                        <span
-                          style={{
-                            fontSize: 13,
-                            fontWeight: 800,
-                            padding: '4px 10px',
-                            borderRadius: 999,
-                            background: diplomasPendientes === 0 && resumenFinal.length ? '#dcfce7' : '#fff7ed',
-                            color: diplomasPendientes === 0 && resumenFinal.length ? '#166534' : '#9a3412',
-                          }}
-                        >
-                          {Math.max(resumenFinal.length - diplomasPendientes, 0)}/{resumenFinal.length} revisados
-                        </span>
-                      </div>
-
-                      <ol style={{ margin: '10px 0 12px', paddingLeft: 20, color: '#334155', display: 'grid', gap: 4 }}>
-                        <li>Confirma el nivel final de cada niño y ponlo en «Revisado».</li>
-                        <li>
-                          «📄 Informes para familias»: la IA redacta cada informe, lo revisas, descargas el PDF si quieres y lo
-                          apruebas. Desde ahí mismo se envía por WhatsApp a cada familia.
-                        </li>
-                        <li>Cuando estén todos revisados, «Finalizar intensivo».</li>
-                      </ol>
-
-                      <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-                        <button type="button" onClick={() => autoproponerNivelesDiploma(intensivo)} style={botonSecundario}>
-                          Proponer niveles desde reportes
-                        </button>
-                        <InformesFamiliaIntensivo
-                          intensivoId={intensivo.intensivo_id}
-                          intensivo={intensivo.intensivo}
-                          estiloBoton={botonPrincipal}
-                          registros={resumenFinal}
-                          dias={diasDelIntensivo(intensivo.intensivo_id)}
-                          reportesDe={(alumnoId: string) => reportesDetalleAlumnoIntensivo(intensivo.intensivo_id, alumnoId)}
-                          asistenciaDe={(alumnoId: string) =>
-                            Object.fromEntries(
-                              diasDelIntensivo(intensivo.intensivo_id).map((dia: any) => [
-                                dia.intensivo_dia_id,
-                                asistenciasDelIntensivoDia(intensivo.intensivo_id, dia.intensivo_dia_id).find(
-                                  (registro: any) => registro.alumno_id === alumnoId
-                                )?.estado || null,
-                              ])
-                            )
+                      {/* 03/12 (Jose): «Cierre» en 3 bloques en orden: niveles → informes → finalizar.
+                          Solo se resalta el bloque que toca. */}
+                      {(() => {
+                        const revisadosCierre = Math.max(resumenFinal.length - diplomasPendientes, 0);
+                        const nivelesListos = resumenFinal.length > 0 && diplomasPendientes === 0;
+                        const sinConfirmar = resumenFinal.filter(
+                          (r: any) => String(r.estado_diploma || '').toLowerCase() !== 'revisado'
+                        );
+                        const confirmarTodos = async () => {
+                          const conPropuesta = sinConfirmar.filter((r: any) => r.nivel_final_confirmado_id || r.nivel_final_propuesto_id || r.nivel_mas_alto_id);
+                          if (!conPropuesta.length) return;
+                          if (!window.confirm(`¿Confirmar el nivel propuesto de ${conPropuesta.length} niño${conPropuesta.length === 1 ? '' : 's'} y marcarlos como revisados?`)) return;
+                          ctx.setCargando(true);
+                          ctx.setError('');
+                          try {
+                            for (const r of conPropuesta) {
+                              const propuesto = r.nivel_final_propuesto_id || r.nivel_mas_alto_id || null;
+                              await ctx.ejecutarFuncion('actualizar_diploma_intensivo_app', {
+                                p_intensivo_alumno_id: r.intensivo_alumno_id,
+                                p_nivel_final_propuesto_id: propuesto,
+                                p_nivel_final_confirmado_id: r.nivel_final_confirmado_id || propuesto,
+                                p_recomendacion_siguiente_paso: r.recomendacion_siguiente_paso || null,
+                                p_estado_diploma: 'Revisado',
+                              });
+                            }
+                          } catch (err) {
+                            ctx.setError(err instanceof Error ? err.message : 'No se han podido confirmar todos los niveles.');
                           }
-                        />
-                        {esCerrado ? (
-                          <button type="button" onClick={() => cambiarEstadoIntensivoCurso(intensivo, 'Abierto')} style={botonSecundario}>
-                            Reabrir intensivo
-                          </button>
-                        ) : diplomasPendientes === 0 && resumenFinal.length > 0 ? (
-                          <button type="button" onClick={() => cambiarEstadoIntensivoCurso(intensivo, 'Cerrado')} style={botonPrincipal}>
-                            Finalizar intensivo
-                          </button>
-                        ) : null}
-                        <button type="button" onClick={() => setGestionarDiplomasIntensivoId(null)} style={botonSecundario}>
-                          Cerrar
-                        </button>
-                      </div>
+                          await ctx.cargarIntensivos();
+                          ctx.setCargando(false);
+                        };
+                        const bloqueCierre = (activo: boolean): React.CSSProperties => ({
+                          display: 'grid',
+                          alignContent: 'start',
+                          gap: 8,
+                          padding: 16,
+                          borderRadius: 16,
+                          background: '#fff',
+                          border: `${activo ? 2 : 1.5}px solid ${activo ? '#0f172a' : '#e2e8f0'}`,
+                          minWidth: 0,
+                        });
+                        const numero = (n: number, activo: boolean, hecho: boolean) => (
+                          <span
+                            style={{
+                              width: 28,
+                              height: 28,
+                              borderRadius: 999,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              fontWeight: 900,
+                              fontSize: 13,
+                              background: hecho ? '#dcfce7' : activo ? '#0f172a' : '#f1f5f9',
+                              color: hecho ? '#166534' : activo ? '#fff' : '#475569',
+                              flex: 'none',
+                            }}
+                          >
+                            {hecho ? '✓' : n}
+                          </span>
+                        );
+                        return (
+                          <>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+                              <h4 style={{ margin: 0, fontSize: 20 }}>Cierre del intensivo</h4>
+                              <button type="button" onClick={() => setGestionarDiplomasIntensivoId(null)} style={botonSecundario}>
+                                Cerrar
+                              </button>
+                            </div>
+
+                            <div
+                              style={{
+                                display: 'grid',
+                                gridTemplateColumns: esVistaMovilApp ? '1fr' : 'repeat(3, minmax(0, 1fr))',
+                                gap: 10,
+                                margin: '12px 0 14px',
+                              }}
+                            >
+                              <div style={bloqueCierre(!nivelesListos)}>
+                                <strong style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 16 }}>
+                                  {numero(1, !nivelesListos, nivelesListos)} Niveles finales
+                                </strong>
+                                <span style={{ fontSize: 13, color: '#475569' }}>
+                                  {revisadosCierre}/{resumenFinal.length} confirmados. La app propone el nivel según los reportes; revísalo abajo.
+                                </span>
+                                {sinConfirmar.length > 0 && (
+                                  <button type="button" onClick={() => void confirmarTodos()} style={botonPrincipal}>
+                                    Confirmar los {sinConfirmar.length} propuestos
+                                  </button>
+                                )}
+                                <button type="button" onClick={() => autoproponerNivelesDiploma(intensivo)} style={{ ...botonSecundario, fontSize: 13 }}>
+                                  Volver a proponer desde reportes
+                                </button>
+                              </div>
+
+                              <div style={bloqueCierre(nivelesListos && !esCerrado)}>
+                                <strong style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 16 }}>
+                                  {numero(2, nivelesListos && !esCerrado, false)} Informes para familias
+                                </strong>
+                                <span style={{ fontSize: 13, color: '#475569' }}>
+                                  Claude redacta cada informe con los reportes. Lo lees, retocas si quieres, descargas el PDF y lo apruebas. Desde ahí se envía por WhatsApp.
+                                </span>
+                                <InformesFamiliaIntensivo
+                                  intensivoId={intensivo.intensivo_id}
+                                  intensivo={intensivo.intensivo}
+                                  estiloBoton={nivelesListos ? botonPrincipal : botonSecundario}
+                                  registros={resumenFinal}
+                                  dias={diasDelIntensivo(intensivo.intensivo_id)}
+                                  reportesDe={(alumnoId: string) => reportesDetalleAlumnoIntensivo(intensivo.intensivo_id, alumnoId)}
+                                  asistenciaDe={(alumnoId: string) =>
+                                    Object.fromEntries(
+                                      diasDelIntensivo(intensivo.intensivo_id).map((dia: any) => [
+                                        dia.intensivo_dia_id,
+                                        asistenciasDelIntensivoDia(intensivo.intensivo_id, dia.intensivo_dia_id).find(
+                                          (registro: any) => registro.alumno_id === alumnoId
+                                        )?.estado || null,
+                                      ])
+                                    )
+                                  }
+                                />
+                              </div>
+
+                              <div style={bloqueCierre(false)}>
+                                <strong style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 16 }}>
+                                  {numero(3, false, esCerrado)} Finalizar
+                                </strong>
+                                <span style={{ fontSize: 13, color: '#475569' }}>
+                                  {esCerrado
+                                    ? 'El intensivo está finalizado.'
+                                    : nivelesListos
+                                      ? 'Cuando hayas enviado los informes, finaliza el intensivo.'
+                                      : 'Se activa cuando estén todos los niveles confirmados.'}
+                                </span>
+                                {esCerrado ? (
+                                  <button type="button" onClick={() => cambiarEstadoIntensivoCurso(intensivo, 'Abierto')} style={botonSecundario}>
+                                    Reabrir intensivo
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    disabled={!nivelesListos}
+                                    onClick={() => cambiarEstadoIntensivoCurso(intensivo, 'Cerrado')}
+                                    style={{ ...botonSecundario, opacity: nivelesListos ? 1 : 0.5 }}
+                                  >
+                                    Finalizar intensivo
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+
+                            {resumenFinal.length > 0 && (
+                              <h5 style={{ margin: '0 0 8px', fontSize: 14, color: '#334155' }}>Nivel de cada niño</h5>
+                            )}
+                          </>
+                        );
+                      })()}
 
                       {resumenFinal.length === 0 && (
                         <div style={avisoNeutral}>
@@ -3489,28 +3615,30 @@ export function PantallaIntensivos(ctx: any) {
                           return (
                             <div
                               key={registro.intensivo_alumno_id}
-                              style={{ ...miniTarjetaBlanca, borderLeft: `4px solid ${revisado ? '#16a34a' : '#f59e0b'}` }}
+                              style={{ ...miniTarjetaBlanca, padding: '10px 12px', borderLeft: `4px solid ${revisado ? '#16a34a' : '#f59e0b'}` }}
                             >
-                              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', alignItems: 'baseline' }}>
-                                <strong style={{ fontSize: 15 }}>
-                                  {registro.alumno}
-                                  {edadEvaluacion !== null && edadEvaluacion !== undefined
-                                    ? ` · ${Number(edadEvaluacion).toFixed(1)} años`
-                                    : ''}
-                                </strong>
-                                <span style={{ fontSize: 12, fontWeight: 800, color: revisado ? '#166534' : '#9a3412' }}>
-                                  {revisado ? '✓ Revisado' : 'Pendiente de revisar'}
-                                </span>
-                              </div>
-                              <p style={{ margin: '4px 0 10px', color: '#475569', fontSize: 13 }}>
-                                Asistencia {registro.dias_presente || 0}/{registro.total_dias_intensivo || 0} · Niveles{' '}
-                                {registro.niveles_reportados || '-'} · Reportes {registro.total_reportes || 0}
-                                {registro.autonomia_ultimo_reporte ? ` · ${registro.autonomia_ultimo_reporte}` : ''}
-                              </p>
-
-                              <div style={{ ...gridFormulario }}>
-                                <label style={labelCampo}>
-                                  Nivel propuesto
+                              {/* 03/12: fila compacta (nombre · propuesto · confirmado · revisado); lo demás en «Más». */}
+                              <div
+                                style={{
+                                  display: 'grid',
+                                  gridTemplateColumns: esVistaMovilApp ? '1fr 1fr' : 'minmax(0, 2fr) 110px 130px 130px',
+                                  gap: 8,
+                                  alignItems: 'center',
+                                }}
+                              >
+                                <div style={{ minWidth: 0, gridColumn: esVistaMovilApp ? '1 / -1' : undefined }}>
+                                  <strong style={{ fontSize: 15 }}>
+                                    {registro.alumno}
+                                    {edadEvaluacion !== null && edadEvaluacion !== undefined
+                                      ? ` · ${Number(edadEvaluacion).toFixed(1)} años`
+                                      : ''}
+                                  </strong>
+                                  <div style={{ color: '#475569', fontSize: 12 }}>
+                                    {registro.dias_presente || 0}/{registro.total_dias_intensivo || 0} días · reportes: {registro.niveles_reportados || '-'}
+                                  </div>
+                                </div>
+                                <label style={{ ...labelCampo, fontSize: 11 }}>
+                                  Propuesto
                                   <select
                                     value={nivelPropuestoActual}
                                     onChange={(e) =>
@@ -3531,9 +3659,8 @@ export function PantallaIntensivos(ctx: any) {
                                     ))}
                                   </select>
                                 </label>
-
-                                <label style={labelCampo}>
-                                  Nivel confirmado
+                                <label style={{ ...labelCampo, fontSize: 11 }}>
+                                  Confirmado
                                   <select
                                     value={nivelConfirmadoActual}
                                     onChange={(e) =>
@@ -3542,7 +3669,7 @@ export function PantallaIntensivos(ctx: any) {
                                         nivelPropuestoActual,
                                         e.target.value,
                                         registro.recomendacion_siguiente_paso || '',
-                                        registro.estado_diploma || 'Pendiente'
+                                        e.target.value ? 'Revisado' : registro.estado_diploma || 'Pendiente'
                                       )
                                     }
                                     style={selectCampo}
@@ -3554,38 +3681,49 @@ export function PantallaIntensivos(ctx: any) {
                                     ))}
                                   </select>
                                 </label>
-
-                                <CampoSelect
-                                  label="Estado evaluación"
-                                  value={registro.estado_diploma || 'Pendiente'}
-                                  opciones={opcionesEstadoDiplomaIntensivo}
-                                  onChange={(valor) =>
+                                <button
+                                  type="button"
+                                  onClick={() =>
                                     actualizarDiplomaIntensivo(
                                       registro,
                                       nivelPropuestoActual,
-                                      nivelConfirmadoActual,
+                                      nivelConfirmadoActual || nivelPropuestoActual,
                                       registro.recomendacion_siguiente_paso || '',
-                                      valor
+                                      revisado ? 'Pendiente' : 'Revisado'
                                     )
                                   }
-                                />
-
-                                <CampoSelect
-                                  label="Destino comunicado por familia · opcional"
-                                  value={registro.recomendacion_siguiente_paso || ''}
-                                  opciones={opcionesRecomendacionIntensivo}
-                                  onChange={(valor) =>
-                                    actualizarDiplomaIntensivo(
-                                      registro,
-                                      nivelPropuestoActual,
-                                      nivelConfirmadoActual,
-                                      valor,
-                                      registro.estado_diploma || 'Pendiente'
-                                    )
-                                  }
-                                />
+                                  style={{
+                                    ...botonSecundario,
+                                    alignSelf: 'end',
+                                    gridColumn: esVistaMovilApp ? '1 / -1' : undefined,
+                                    fontSize: 13,
+                                    borderColor: revisado ? '#86efac' : '#fdba74',
+                                    background: revisado ? '#f0fdf4' : '#fff7ed',
+                                    color: revisado ? '#166534' : '#9a3412',
+                                  }}
+                                >
+                                  {revisado ? '✓ Confirmado' : 'Confirmar'}
+                                </button>
                               </div>
 
+                              <details style={{ marginTop: 8 }}>
+                                <summary style={{ cursor: 'pointer', fontWeight: 700, fontSize: 12, color: '#64748b' }}>Más</summary>
+                                <div style={{ marginTop: 8 }}>
+                                  <CampoSelect
+                                    label="Destino comunicado por familia · opcional"
+                                    value={registro.recomendacion_siguiente_paso || ''}
+                                    opciones={opcionesRecomendacionIntensivo}
+                                    onChange={(valor) =>
+                                      actualizarDiplomaIntensivo(
+                                        registro,
+                                        nivelPropuestoActual,
+                                        nivelConfirmadoActual,
+                                        valor,
+                                        registro.estado_diploma || 'Pendiente'
+                                      )
+                                    }
+                                  />
+                                </div>
                               <details style={{ marginTop: 10 }}>
                                 <summary style={{ cursor: 'pointer', fontWeight: 700, fontSize: 13, color: '#334155' }}>
                                   Ver detalle de los reportes ({reportesAlumno.length})
@@ -3609,6 +3747,7 @@ export function PantallaIntensivos(ctx: any) {
                                     Abrir ficha maestra
                                   </button>
                                 </div>
+                              </details>
                               </details>
                             </div>
                           );

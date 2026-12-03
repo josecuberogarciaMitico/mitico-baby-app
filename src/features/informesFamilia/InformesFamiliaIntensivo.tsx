@@ -510,17 +510,17 @@ export function InformesFamiliaIntensivo({ intensivoId, intensivo, registros, di
             <b>{sinTexto}</b> sin redactar
           </span>
         </div>
-        {sinTexto > 0 && (
-          <button type="button" className="ifa-principal" disabled={Boolean(ocupado)} onClick={() => void redactarFaltan()}>
-            {ocupado || `✨ Redactar con IA los que faltan (${sinTexto})`}
+        {/* 03/12: un solo botón, siempre visible: redacta todos los que no están aprobados
+            (los que no tienen texto y los borradores). Los aprobados no se tocan. */}
+        {ordenados.length - aprobados.length > 0 && (
+          <button type="button" className="ifa-principal" disabled={Boolean(ocupado)} onClick={() => void redactarFaltan(true)}>
+            {ocupado || `✨ Redactar con IA los no aprobados (${ordenados.length - aprobados.length})`}
           </button>
         )}
-        {sinTexto === 0 && conTexto - aprobados.length > 0 && (
-          <button type="button" className="ifa-sec" style={{ width: '100%' }} disabled={Boolean(ocupado)} onClick={() => void redactarFaltan(true)}>
-            {ocupado || `Rehacer con IA los que no están aprobados (${conTexto - aprobados.length})`}
-          </button>
-        )}
-        <p className="ifa-nota">La IA usa solo asistencia, niveles y habilidades de los reportes. Nunca comentarios internos ni nombres de entrenadores.</p>
+        <p className="ifa-nota">
+          La IA lee los reportes de cada jornada (técnica, nivel, pista, autonomía y notas) y escribe en positivo. Nunca pone nombres de entrenadores
+          ni nada que pueda preocupar a los padres. Los aprobados no se vuelven a redactar.
+        </p>
         <ul className="ifa-ninos">
           {ordenados.map((r) => {
             const e = edicionDe(r.intensivo_alumno_id);

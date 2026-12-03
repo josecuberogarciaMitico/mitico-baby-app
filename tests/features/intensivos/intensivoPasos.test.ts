@@ -55,6 +55,8 @@ test('terminado con evaluaciones pendientes', () => {
   const g = () => [{ publicado: true }];
   const estados = estadosDiasIntensivo(dias, g, '2026-12-01');
   equal(siguientePasoIntensivo({ ...base, estados, evaluacionesPendientes: 3 }).tipo, 'evaluacion', 'tipo');
+  // 03/12: con todos los días hechos, las faltas pendientes no tapan el cierre.
+  equal(siguientePasoIntensivo({ ...base, estados, evaluacionesPendientes: 3, recuperacionesPendientes: 6 }).tipo, 'evaluacion', 'faltas no tapan el cierre');
 });
 
 test('faltan fechas o alumnos', () => {

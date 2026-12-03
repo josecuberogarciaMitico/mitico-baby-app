@@ -115,7 +115,8 @@ export function siguientePasoIntensivo(input: {
       diaId: estados[0].diaId,
     };
   }
-  if (input.recuperacionesPendientes > 0) {
+  // 03/12: con todos los días hechos, las faltas ya no son «antes del siguiente día»: toca el cierre.
+  if (input.recuperacionesPendientes > 0 && futuros.length > 0) {
     const n = input.recuperacionesPendientes;
     return {
       tipo: 'recuperaciones',
@@ -144,8 +145,8 @@ export function siguientePasoIntensivo(input: {
     const n = input.evaluacionesPendientes;
     return {
       tipo: 'evaluacion',
-      texto: `Intensivo terminado: ${n} evaluación${n === 1 ? '' : 'es'} por revisar.`,
-      boton: 'Revisar evaluaciones',
+      texto: `Intensivo terminado: toca el cierre (${n} nivel${n === 1 ? '' : 'es'} por confirmar e informes).`,
+      boton: 'Ir al cierre',
     };
   }
   return {
