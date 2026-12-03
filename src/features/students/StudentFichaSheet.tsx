@@ -14,9 +14,7 @@ import {
   resumenProgreso,
 } from '../../core/reports/skillProgress';
 import { cerrarFichaAlumno, abrirFichaAlumno, useFichaAlumnoAbierta } from './studentFichaStore';
-import { FamilyLetterPanel } from './FamilyLetterPanel';
-import { RawStudentDump } from '../reports/RawStudentDump';
-import { textoBrutoAlumno } from '../../core/reports/rawStudentExport';
+import { InformesFamiliaTemporada } from '../informesFamilia/InformesFamiliaTemporada';
 
 /**
  * Ficha única del alumno (fase 2, 01/10/2026). La misma para Baby, Ocio e
@@ -165,32 +163,26 @@ export function StudentFichaSheet(props: Props) {
           <div><b>{nivel ? `${resumen.focosConseguidos}/${resumen.focos}` : '—'}</b><span>focos conseguidos</span></div>
         </div>
 
-        {cartaAbierta ? (
-          <FamilyLetterPanel
-            alumnoId={alumnoId}
-            datos={{ nombre, edad: perfil?.age ?? null, nivel, reportes, progreso, formatDate: props.formatDate }}
+        {/* 03/12 (Jose): el informe para la familia con el sistema nuevo (IA → revisar → PDF → WhatsApp).
+            Sustituye a «Carta para la familia» (ChatGPT) y «Todo en bruto». En Baby solo se hace si lo piden. */}
+        <button
+          type="button"
+          className="ficha-letter-open"
+          onClick={() => setCartaAbierta(true)}
+          disabled={reportes.length === 0 || (cuentas.OCIO === 0 && cuentas.BABY === 0)}
+        >
+          📄 Informe para la familia
+        </button>
+        {cartaAbierta && (
+          <InformesFamiliaTemporada
+            modalidad={cuentas.OCIO > 0 || ocio ? 'OCIO' : 'BABY'}
+            tipo="PUNTUAL"
+            unico
+            subtitulo={`Ficha de ${nombre}`}
+            alumnos={[{ alumno_id: alumnoId, alumno: nombre, dia: ocio?.dia_fijo || ocio?.grupo_dia || null }]}
             onClose={() => setCartaAbierta(false)}
           />
-        ) : (
-          <button type="button" className="ficha-letter-open" onClick={() => setCartaAbierta(true)} disabled={reportes.length === 0}>
-            ✉️ Carta para la familia
-          </button>
         )}
-
-        <RawStudentDump
-          key={alumnoId}
-          construir={async () => {
-            const recargados = await props.cargarHistorial(alumnoId, true);
-            return textoBrutoAlumno({
-              alumno: nombre,
-              edad: perfil?.age ?? null,
-              nivelFicha: nivel,
-              reportes: Array.isArray(recargados) ? (recargados as HistorialReporteAlumnoFichaApp[]) : reportes,
-              formatDate: props.formatDate,
-            });
-          }}
-        />
-
         <section className="ficha-skills" aria-label="Habilidades del nivel">
           <div className="ficha-skills__title">
             <h3>{nivel ? `Habilidades de ${nombreNivel(nivel)}` : 'Habilidades'}</h3>

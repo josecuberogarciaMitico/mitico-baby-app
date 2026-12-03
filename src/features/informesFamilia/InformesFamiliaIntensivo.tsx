@@ -28,7 +28,7 @@ import {
   redactarInformeFamiliaIA,
   subirPdfFamilia,
 } from '../../services/intensivos/evaluacionFamiliaService';
-import { esMovil, whatsappDirecto } from '../agenda/GruposTableroAgenda';
+import { AVISO_WHATSAPP_ORDENADOR, FilaEnvioFamilia } from './FilaEnvioFamilia';
 import { agruparFamilias, mensajeFamilia, nombrePila, type NinoEnvio } from '../intensivos/envioInformesLogic';
 import { generarPdfInformeFamilia } from './informeFamiliaPdf';
 import { cargarLogoInforme } from './logoInforme';
@@ -438,6 +438,7 @@ export function InformesFamiliaIntensivo({ intensivoId, intensivo, registros, di
           Solo van los informes aprobados ({aprobados.length} de {ordenados.length}). Cada botón abre WhatsApp con el mensaje y un enlace corto al PDF.
           No se envía nada solo. Para no gastar espacio, el PDF se borra 7 días después de que la familia lo abra (o a los 30 días si no lo abre).
         </p>
+        <p className="ifa-aviso">⚠️ {AVISO_WHATSAPP_ORDENADOR}</p>
         {faltanEnlace.length > 0 && (
           <button type="button" className="ifa-principal" disabled={Boolean(ocupado)} onClick={() => void prepararEnlaces()}>
             {ocupado || `Preparar los PDF y enlaces (${faltanEnlace.length})`}
@@ -447,33 +448,19 @@ export function InformesFamiliaIntensivo({ intensivoId, intensivo, registros, di
           <p className="ifa-nota">Cargando teléfonos…</p>
         ) : (
           <ul className="ifa-familias">
-            {familias.map((fam) => {
-              const informes = fam.ninos.map((n) => ({ nombre: n.nombre, url: urlVigente(n.intensivoAlumnoId) }));
-              const listo = informes.every((i) => i.url);
-              const enviado = enviados.includes(fam.telefono);
-              return (
-                <li key={fam.telefono} className={enviado ? 'is-enviado' : ''}>
-                  <div>
-                    <b>{fam.ninos.map((n) => nombrePila(n.nombre)).join(' y ')}</b>
-                    <span>
-                      {fam.ninos.length > 1 ? `Un mensaje · ${fam.ninos.length} informes · ` : ''}+{fam.telefono}
-                    </span>
-                  </div>
-                  {listo ? (
-                    <a
-                      className="ifa-wa"
-                      href={whatsappDirecto(`https://wa.me/${fam.telefono}?text=${encodeURIComponent(mensajeFamilia(intensivo, informes))}`)}
-                      {...(esMovil() ? { target: '_blank', rel: 'noreferrer' } : {})}
-                      onClick={() => marcarEnviado(fam.telefono)}
-                    >
-                      {enviado ? '✓ Abierto' : 'WhatsApp'}
-                    </a>
-                  ) : (
-                    <span className="ifa-espera">Prepara los PDF</span>
-                  )}
-                </li>
-              );
-            })}
+            {familias.map((fam) => (
+              <FilaEnvioFamilia
+                key={fam.telefono}
+                telefono={fam.telefono}
+                ninos={fam.ninos.map((n) => ({ nombre: n.nombre, url: urlVigente(n.intensivoAlumnoId) }))}
+                mensaje={mensajeFamilia(
+                  intensivo,
+                  fam.ninos.map((n) => ({ nombre: n.nombre, url: urlVigente(n.intensivoAlumnoId) }))
+                )}
+                enviado={enviados.includes(fam.telefono)}
+                onEnviado={() => marcarEnviado(fam.telefono)}
+              />
+            ))}
           </ul>
         )}
         {telefonos && sinTelefono.length > 0 && (

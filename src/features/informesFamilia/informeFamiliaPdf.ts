@@ -149,6 +149,8 @@ function lineasDe(texto: string, tam: number, max: number, negrita = false) {
   for (const parrafo of String(texto || '').split(/\n+/)) {
     const p = parrafo.trim();
     if (!p) continue;
+    // 03/12: una línea en blanco entre párrafos (los informes de Ocio llevan dos).
+    if (lineas.length) lineas.push('');
     for (const l of partirEnLineas([{ text: p, bold: negrita }], tam, max)) lineas.push(l.map((s) => s.text).join(''));
   }
   return lineas;
@@ -162,6 +164,7 @@ function cabeceraSeccion(c: Lienzo, y: number, titulo: string) {
 
 function urlWhatsappRaquel(nombrePila: string) {
   const texto = `Hola Raquel, me gustaría información sobre los intensivos y Mítico Ocio para ${nombrePila || 'mi hijo/a'}.`;
+  // (el mismo texto vale para Ocio y Baby: Raquel informa de todo)
   return `https://wa.me/${WHATSAPP_RAQUEL}?text=${encodeURIComponent(texto)}`;
 }
 
@@ -291,13 +294,29 @@ function cuerpo(c: Lienzo, inf: InformeFamilia, e: number) {
   const pad = 3.5 * MM;
   const txtW = CW - 5 * MM - 4 * MM - bw - 5 * MM;
   const tamO = 8.8;
-  const runs = [
-    { text: 'Durante la temporada tenemos ', bold: false },
-    { text: 'más intensivos', bold: true },
-    { text: ' y también ', bold: false },
-    { text: 'Mítico Ocio', bold: true },
-    { text: ', nuestro curso con un día fijo a la semana (jueves, sábado o domingo).', bold: false },
-  ];
+  // 03/12: en Ocio no se le ofrece Ocio (ya está); en Baby, Ocio e intensivos.
+  const runs =
+    inf.promo === 'ocio'
+      ? [
+          { text: 'Durante la temporada también tenemos ', bold: false },
+          { text: 'intensivos', bold: true },
+          { text: ' de cuatro jornadas para dar un empujón a su técnica.', bold: false },
+        ]
+      : inf.promo === 'baby'
+        ? [
+            { text: 'Cuando quiera dar el siguiente paso, tenemos ', bold: false },
+            { text: 'Mítico Ocio', bold: true },
+            { text: ', nuestro curso con un día fijo a la semana (jueves, sábado o domingo), y ', bold: false },
+            { text: 'intensivos', bold: true },
+            { text: ' durante la temporada.', bold: false },
+          ]
+        : [
+            { text: 'Durante la temporada tenemos ', bold: false },
+            { text: 'más intensivos', bold: true },
+            { text: ' y también ', bold: false },
+            { text: 'Mítico Ocio', bold: true },
+            { text: ', nuestro curso con un día fijo a la semana (jueves, sábado o domingo).', bold: false },
+          ];
   const lo = partirEnLineas(runs, tamO, txtW);
   const altoTxt = 10 + lo.length * tamO * 1.45;
   const ho = Math.max(bh, altoTxt) + 2 * pad;

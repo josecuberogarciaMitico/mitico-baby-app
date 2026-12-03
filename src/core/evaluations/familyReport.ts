@@ -36,6 +36,8 @@ export type InformeFamilia = {
   objetivos: { texto: string; estado: EstadoObjetivo }[];
   valoracion: string;
   reto: RetoInforme | null;
+  /** 03/12: qué se ofrece en «Por si os interesa» (por defecto, el del intensivo). */
+  promo?: 'intensivo' | 'ocio' | 'baby';
 };
 
 /** Lo que coordinación revisa y se guarda por niño. */

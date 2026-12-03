@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { botonOcio, filaOcio, tarjetaOcio } from './OcioUI';
 import type { OcioAlumnoApp, OcioGrupoApp, OcioPrepararResultadoApp } from './ocioTypes';
 import { applyOcioRelocationsToStableGroup } from './ocioRelocation';
 import {
@@ -150,7 +151,7 @@ export function OcioWeekPreparationPanel({ ctx }: Props) {
 
   if (!rosterReady || !exactRosterSlot) {
     return (
-      <article style={agendaBloqueBlanco}>
+      <article style={tarjetaOcio}>
         <strong>Primero consulta AimHarder o pega el listado de este día y horario.</strong>
         <p style={{ margin: '6px 0 0', color: '#64748b' }}>
           Preparar semana solo cargará los alumnos reales de la semana seleccionada.
@@ -161,7 +162,7 @@ export function OcioWeekPreparationPanel({ ctx }: Props) {
 
   return (
     <>
-      <article style={agendaBloqueBlanco}>
+      <article style={tarjetaOcio}>
         <div style={agendaCabeceraLinea}>
           <div>
             <strong style={{ fontSize: 17 }}>Composición temporal · {ocioTurnoVista}</strong>
@@ -169,7 +170,7 @@ export function OcioWeekPreparationPanel({ ctx }: Props) {
               {comingCount} alumnos de {sourceLabel}. Moverlos aquí no cambia sus grupos estables.
             </p>
           </div>
-          <button type="button" onClick={addTemporaryGroup} style={botonSecundario}>
+          <button type="button" onClick={addTemporaryGroup} style={botonOcio()}>
             + Grupo temporal
           </button>
         </div>
@@ -177,7 +178,7 @@ export function OcioWeekPreparationPanel({ ctx }: Props) {
 
       <div style={{ display: 'grid', gap: 12 }}>
         {weeklyGroups.map((group) => (
-          <article key={group.weeklyGroupId} style={tarjeta}>
+          <article key={group.weeklyGroupId} style={{ ...filaOcio, display: 'block', background: '#ffffff', border: '1px solid #e2e8f0' }}>
             <div style={agendaCabeceraLinea}>
               <div>
                 <input
@@ -251,7 +252,7 @@ export function OcioWeekPreparationPanel({ ctx }: Props) {
         ))}
       </div>
 
-      <article style={agendaBloqueBlanco}>
+      <article style={tarjetaOcio}>
         <div style={agendaCabeceraLinea}>
           <div>
             <strong>Composición final: {comingCount} alumnos</strong>
@@ -259,18 +260,18 @@ export function OcioWeekPreparationPanel({ ctx }: Props) {
               Se enviará al núcleo común de Días de entrenamiento.
             </p>
           </div>
-          <button type="button" onClick={submit} style={botonPrincipal}>
+          <button type="button" onClick={submit} style={botonOcio('principal')}>
             VOLCAR A DÍAS DE ENTRENAMIENTO
           </button>
         </div>
       </article>
 
       {prepared.length > 0 && (
-        <article id="ocio-grupos-preparados-semana" style={agendaBloqueBlanco}>
+        <article id="ocio-grupos-preparados-semana" style={tarjetaOcio}>
           <strong>Volcado realizado · {prepared.length} grupos</strong>
           <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
             {prepared.map((result, index) => (
-              <div key={`${result.grupo_id || result.grupo_estable}-${index}`} style={tarjeta}>
+              <div key={`${result.grupo_id || result.grupo_estable}-${index}`} style={{ ...filaOcio, display: 'block', background: '#ffffff', border: '1px solid #e2e8f0' }}>
                 <div style={agendaCabeceraLinea}>
                   <div>
                     <strong>{result.grupo_estable}</strong>
@@ -301,14 +302,14 @@ export function OcioWeekPreparationPanel({ ctx }: Props) {
                     <button
                       type="button"
                       onClick={() => abrirGrupoOcioEnTrabajoSemanal(result)}
-                      style={botonPrincipal}
+                      style={botonOcio('principal')}
                     >
                       Abrir en Días de entrenamiento
                     </button>
                     <button
                       type="button"
                       onClick={() => void deshacerPreparacionOcio(result)}
-                      style={botonSecundario}
+                      style={botonOcio()}
                     >
                       Deshacer volcado
                     </button>

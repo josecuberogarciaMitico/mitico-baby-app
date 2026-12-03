@@ -117,6 +117,9 @@
 .ifa-familias li.is-enviado { opacity: 0.75; }
 .ifa-wa { flex: none; min-height: 44px; display: inline-flex; align-items: center; padding: 0 16px; border-radius: 10px; background: #1f9d55; color: #fff; font-weight: 800; text-decoration: none; }
 .ifa-familias li.is-enviado .ifa-wa { background: #e6f6ec; color: #156b3a; }
+.ifa-comprobar { display: block; margin-top: 3px; font-size: 11px !important; color: #6b7280 !important; overflow-wrap: anywhere; }
+.ifa-envio-btns { flex: none; display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.ifa-copiar { min-height: 32px; padding: 0 10px; border-radius: 10px; border: 1px solid #cfd6de; background: #fff; font-weight: 700; font-size: 12px; cursor: pointer; }
 .ifa-espera { flex: none; font-size: 12px; color: #8a5300; font-weight: 700; }
 .ifa-sintel { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
 

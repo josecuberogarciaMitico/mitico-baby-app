@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { botonOcio, selectOcio, tarjetaOcio } from './OcioUI';
 import type { OcioAlumnoApp, OcioGrupoApp } from './ocioTypes';
 import { OcioRelocationRecommender } from './OcioRelocationRecommender';
 import { OcioWeekPreparationPanel } from './OcioWeekPreparationPanel';
@@ -350,7 +351,7 @@ export function OcioGroupsScreen({ ctx }: OcioGroupsScreenProps) {
               textTransform: 'uppercase',
             }}
           >
-            OCIO · TEMPORADA
+            MÍTICO OCIO
           </p>
           <h2
             style={{
@@ -363,9 +364,11 @@ export function OcioGroupsScreen({ ctx }: OcioGroupsScreenProps) {
             Grupos estables
           </h2>
           {renderAyudaRapidaPantallaApp()}
-          <p style={{ margin: '7px 0 0', color: '#cbd5e1', lineHeight: 1.45 }}>
-            Selecciona el día de Ocio y trabaja con sus alumnos y grupos estables.
-          </p>
+          {!esVistaMovilApp && (
+            <p style={{ margin: '7px 0 0', color: '#cbd5e1', lineHeight: 1.45 }}>
+              Elige el día y trabaja con sus grupos estables, la semana real y los informes.
+            </p>
+          )}
         </div>
 
         <div
@@ -491,13 +494,13 @@ export function OcioGroupsScreen({ ctx }: OcioGroupsScreenProps) {
             }}
           >
             <span style={{ display: 'block', color: '#cbd5e1', fontWeight: 800, fontSize: 10, textTransform: 'uppercase', letterSpacing: '.06em' }}>
-              EVALUACIONES
+              FAMILIAS
             </span>
             <strong style={{ display: 'block', marginTop: 4, fontSize: 20, lineHeight: 1.05, fontWeight: 950 }}>
-              Temporada
+              Informes
             </strong>
             <span style={{ display: 'block', marginTop: 5, color: '#d1fae5', fontSize: 12 }}>
-              Puntual · Navidad · Final
+              Navidad · Final de temporada
             </span>
           </button>
         </div>
@@ -506,18 +509,17 @@ export function OcioGroupsScreen({ ctx }: OcioGroupsScreenProps) {
       <article
         style={{
           ...agendaBloqueBlanco,
-          padding: 10,
-          border: '1px solid #dbeafe',
-          background: '#ffffff',
+          padding: 4,
+          border: 0,
+          borderRadius: 16,
+          background: '#e2e8f0',
         }}
       >
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: esVistaMovilApp
-              ? 'minmax(0, 1fr)'
-              : 'repeat(3, minmax(0, 1fr))',
-            gap: 8,
+            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+            gap: 4,
           }}
         >
           {[
@@ -531,8 +533,8 @@ export function OcioGroupsScreen({ ctx }: OcioGroupsScreenProps) {
             {
               clave: 'cambios' as const,
               etiqueta: 'SEMANA REAL',
-              titulo: 'AimHarder',
-              subtitulo: 'Quién viene esta semana',
+              titulo: 'Esta semana',
+              subtitulo: 'Quién viene (AimHarder)',
               onClick: abrirAimHarder,
             },
             {
@@ -544,47 +546,41 @@ export function OcioGroupsScreen({ ctx }: OcioGroupsScreenProps) {
             },
           ].map((pestana) => {
             const activa = ocioPestanaProceso === pestana.clave;
+            // 03/12: pestañas tipo «segmentos» (más limpias que tres tarjetas con etiqueta).
             return (
               <button
                 key={pestana.clave}
                 type="button"
                 onClick={pestana.onClick}
+                aria-pressed={activa}
                 style={{
-                  border: activa
-                    ? '2px solid #16a34a'
-                    : '1px solid #e2e8f0',
-                  background: activa ? '#f0fdf4' : '#ffffff',
-                  color: activa ? '#166534' : '#334155',
-                  borderRadius: 14,
-                  padding: '11px 10px',
+                  border: 0,
+                  background: activa ? '#ffffff' : 'transparent',
+                  boxShadow: activa ? '0 2px 8px rgba(15,23,42,.10)' : 'none',
+                  color: activa ? '#0f172a' : '#475569',
+                  borderRadius: 12,
+                  padding: '10px 12px',
                   cursor: 'pointer',
-                  textAlign: 'left',
+                  textAlign: 'center',
                   minWidth: 0,
                 }}
               >
-                <span
-                  style={{
-                    fontSize: 10,
-                    fontWeight: 950,
-                    color: activa ? '#16a34a' : '#94a3b8',
-                    letterSpacing: '.06em',
-                  }}
-                >
-                  {pestana.etiqueta}
-                </span>
-                <strong style={{ display: 'block', marginTop: 3, fontSize: 14 }}>
+                <strong style={{ display: 'block', fontSize: 14 }}>
                   {pestana.titulo}
                 </strong>
-                <span
-                  style={{
-                    display: 'block',
-                    marginTop: 3,
-                    fontSize: 11,
-                    color: '#64748b',
-                  }}
-                >
-                  {pestana.subtitulo}
-                </span>
+                {!esVistaMovilApp && (
+                  <span
+                    style={{
+                      display: 'block',
+                      marginTop: 2,
+                      fontSize: 11,
+                      color: activa ? '#16a34a' : '#94a3b8',
+                      fontWeight: 700,
+                    }}
+                  >
+                    {pestana.subtitulo}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -904,8 +900,13 @@ export function OcioGroupsScreen({ ctx }: OcioGroupsScreenProps) {
                         <strong style={{ fontSize: 17 }}>
                           {grupo.nombre_grupo}
                         </strong>
-                        <div style={{ marginTop: 5, color: '#64748b', fontSize: 14 }}>
-                          {ocioLevelRange(miembrosGrupo)} · {grupo.pista || '-'}
+                        <div style={{ marginTop: 6, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          <span style={{ padding: '2px 9px', borderRadius: 999, background: '#eff6ff', color: '#1d4ed8', fontSize: 12, fontWeight: 800 }}>
+                            Nivel {ocioLevelRange(miembrosGrupo)}
+                          </span>
+                          <span style={{ padding: '2px 9px', borderRadius: 999, background: '#f1f5f9', color: '#334155', fontSize: 12, fontWeight: 800 }}>
+                            Pista {String(grupo.pista || '-').toLowerCase()}
+                          </span>
                         </div>
                       </div>
                       <strong
@@ -924,18 +925,20 @@ export function OcioGroupsScreen({ ctx }: OcioGroupsScreenProps) {
 
                     <label
                       style={{
-                        display: 'grid',
-                        gap: 4,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 8,
                         marginTop: 10,
-                        fontSize: 13,
+                        fontSize: 12,
                         fontWeight: 800,
-                        color: '#334155',
+                        color: '#64748b',
                       }}
                     >
-                      Entrenador fijo
+                      <span style={{ flex: 'none' }}>👤 Entrenador fijo</span>
                       <select
                         value={grupo.entrenador_fijo_id || ''}
                         disabled={guardandoFijoGrupoId === grupo.grupo_id}
+                        style={{ flex: 1, minWidth: 0, padding: '6px 8px', borderRadius: 9, border: '1px solid #cbd5e1', background: '#fff', fontWeight: 700, color: '#0f172a' }}
                         onChange={(e) =>
                           void cambiarEntrenadorFijoGrupo(grupo, e.target.value)
                         }
@@ -975,39 +978,45 @@ export function OcioGroupsScreen({ ctx }: OcioGroupsScreenProps) {
                       {miembrosGrupo.length === 0 ? (
                         <div style={agendaVacioMini}>Sin alumnos asignados.</div>
                       ) : (
+                        // 03/12 (Jose: «está viejo»): una línea por niño (nombre, nivel y «Mover»),
+                        // en lugar de tarjeta + desplegable a todo el ancho.
                         miembrosGrupo.map((alumno) => (
                           <div
                             key={`${grupo.grupo_id}-${alumno.alumno_id}`}
                             style={{
-                              ...agendaAlumnoLinea,
-                              display: 'grid',
-                              gridTemplateColumns: 'minmax(0,1fr)',
-                              gap: 7,
-                              alignItems: 'start',
-                              width: '100%',
-                              boxSizing: 'border-box',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 8,
+                              padding: '8px 10px',
+                              borderRadius: 12,
+                              background: '#f8fafc',
+                              border: '1px solid #eef2f7',
+                              minWidth: 0,
                             }}
                           >
-                            <div style={{ minWidth: 0 }}>
-                              <strong style={{ overflowWrap: 'anywhere' }}>
-                                {alumno.alumno}
-                              </strong>
-                              <div
-                                style={{
-                                  marginTop: 3,
-                                  color: '#64748b',
-                                  fontSize: 13,
-                                }}
-                              >
-                                Nivel {alumno.nivel_usado || alumno.nivel || '-'}
-                              </div>
-                            </div>
-
-                            <label style={{ ...labelCampo, marginTop: 1 }}>
-                              Mover a
+                            <span
+                              style={{
+                                flex: 'none',
+                                minWidth: 34,
+                                textAlign: 'center',
+                                padding: '3px 7px',
+                                borderRadius: 999,
+                                background: '#ecfdf5',
+                                color: '#065f46',
+                                fontWeight: 900,
+                                fontSize: 12,
+                              }}
+                            >
+                              {alumno.nivel_usado || alumno.nivel || '–'}
+                            </span>
+                            <strong style={{ flex: 1, minWidth: 0, fontSize: esVistaMovilApp ? 13 : 14, overflowWrap: 'break-word' }}>
+                              {alumno.alumno}
+                            </strong>
+                            {gruposTurno.length > 1 && (
                               <select
                                 value={grupo.grupo_id}
                                 aria-label={`Mover permanentemente a ${alumno.alumno}`}
+                                title="Mover a otro grupo estable"
                                 onChange={(e) =>
                                   moverAlumnoPermanente(
                                     alumno,
@@ -1015,17 +1024,28 @@ export function OcioGroupsScreen({ ctx }: OcioGroupsScreenProps) {
                                     e.currentTarget.value
                                   )
                                 }
+                                style={{
+                                  flex: 'none',
+                                  width: esVistaMovilApp ? 78 : 120,
+                                  padding: '5px 6px',
+                                  borderRadius: 9,
+                                  border: '1px solid #cbd5e1',
+                                  background: '#fff',
+                                  fontSize: 12,
+                                  fontWeight: 700,
+                                  color: '#334155',
+                                }}
                               >
                                 {gruposTurno.map((destino) => (
                                   <option
                                     key={destino.grupo_id}
                                     value={destino.grupo_id}
                                   >
-                                    {etiquetaGrupoDestino(destino)}
+                                    {destino.grupo_id === grupo.grupo_id ? 'Mover ▾' : etiquetaGrupoDestino(destino)}
                                   </option>
                                 ))}
                               </select>
-                            </label>
+                            )}
                           </div>
                         ))
                       )}
@@ -1081,20 +1101,23 @@ export function OcioGroupsScreen({ ctx }: OcioGroupsScreenProps) {
                       <button
                         type="button"
                         onClick={() => editarGrupoOcio(grupo)}
-                        style={botonSecundario}
+                        style={{ ...botonSecundario, padding: '7px 12px', fontSize: 13 }}
                       >
-                        Editar grupo
+                        ✏️ Editar
                       </button>
                       <button
                         type="button"
                         onClick={() => eliminarGrupoOcio(grupo)}
                         style={{
                           ...botonSecundario,
+                          padding: '7px 12px',
+                          fontSize: 13,
                           color: '#b91c1c',
                           borderColor: '#fecaca',
+                          marginLeft: 'auto',
                         }}
                       >
-                        Borrar grupo estable
+                        Borrar
                       </button>
                     </div>
                   </article>
@@ -1358,81 +1381,56 @@ export function OcioGroupsScreen({ ctx }: OcioGroupsScreenProps) {
           id="ocio-panel-operativo"
           style={{ display: 'grid', gap: 14, scrollMarginTop: 18 }}
         >
-          <article style={agendaBloqueBlanco}>
-            <div style={agendaCabeceraLinea}>
-              <div>
-                <span
-                  style={{
-                    color: '#16a34a',
-                    fontWeight: 900,
-                    fontSize: 12,
-                    textTransform: 'uppercase',
-                  }}
-                >
-                  Ocio · semana operativa
-                </span>
-                <h3 style={{ margin: '3px 0 0' }}>
-                  {ocioPestanaProceso === 'cambios'
-                    ? 'AimHarder y cambios'
-                    : 'Preparar semana'}
-                </h3>
-              </div>
-            </div>
-
-            <div style={{ ...gridFormulario, marginTop: 12 }}>
-              <label style={labelCampo}>
-                Temporada
-                <select
-                  value={anioInicioTemporadaAgenda}
-                  onChange={(e) => {
-                    setAnioInicioTemporadaAgenda(Number(e.target.value));
-                    setSemanaAgendaInicio('');
-                  }}
-                >
-                  {opcionesTemporadaAgenda.map((anio: number) => (
-                    <option key={anio} value={anio}>
-                      {anio}/{anio + 1}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label style={labelCampo}>
-                Mes
-                <select
-                  value={mesAgendaActivo}
-                  onChange={(e) => {
-                    setMesAgenda(e.target.value);
-                    setSemanaAgendaInicio('');
-                  }}
-                >
-                  {mesesAgenda.map((mes: string) => (
-                    <option key={mes} value={mes}>
-                      {capitalizarPrimera(nombreMesAgendaDesdeClave(mes))}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label style={labelCampo}>
-                Semana lunes-domingo
-                <select
-                  value={semanaAgendaActiva}
-                  onChange={(e) => setSemanaAgendaInicio(e.target.value)}
-                >
-                  {semanasAgenda.map((semana: string) => (
-                    <option key={semana} value={semana}>
-                      Semana {rangoSemanaAgenda(semana)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
+          {/* 03/12: selector de semana compacto, igual que en Preparar semana y Cambios. */}
+          <article style={{ ...tarjetaOcio, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+            <strong style={{ fontSize: 14 }}>📅 Semana</strong>
+            <select
+              value={semanaAgendaActiva}
+              onChange={(e) => setSemanaAgendaInicio(e.target.value)}
+              aria-label="Semana (lunes a domingo)"
+              style={{ ...selectOcio, flex: '2 1 220px' }}
+            >
+              {semanasAgenda.map((semana: string) => (
+                <option key={semana} value={semana}>
+                  {rangoSemanaAgenda(semana)}
+                </option>
+              ))}
+            </select>
+            <select
+              value={mesAgendaActivo}
+              onChange={(e) => {
+                setMesAgenda(e.target.value);
+                setSemanaAgendaInicio('');
+              }}
+              aria-label="Mes"
+              style={{ ...selectOcio, flex: '1 1 130px' }}
+            >
+              {mesesAgenda.map((mes: string) => (
+                <option key={mes} value={mes}>
+                  {capitalizarPrimera(nombreMesAgendaDesdeClave(mes))}
+                </option>
+              ))}
+            </select>
+            <select
+              value={anioInicioTemporadaAgenda}
+              onChange={(e) => {
+                setAnioInicioTemporadaAgenda(Number(e.target.value));
+                setSemanaAgendaInicio('');
+              }}
+              aria-label="Temporada"
+              style={{ ...selectOcio, flex: '0 1 120px' }}
+            >
+              {opcionesTemporadaAgenda.map((anio: number) => (
+                <option key={anio} value={anio}>
+                  {anio}/{anio + 1}
+                </option>
+              ))}
+            </select>
           </article>
 
           {ocioPestanaProceso === 'cambios' && (
             <>
-              <article style={agendaBloqueBlanco}>
+              <article style={tarjetaOcio}>
                 <div style={agendaCabeceraLinea}>
                   <div>
                     <strong style={{ fontSize: 17 }}>
@@ -1446,7 +1444,7 @@ export function OcioGroupsScreen({ ctx }: OcioGroupsScreenProps) {
                     type="button"
                     onClick={actualizarSemanaOcioDesdeAimHarder}
                     disabled={ocioAimHarderCargando}
-                    style={botonPrincipal}
+                    style={botonOcio('principal')}
                   >
                     {ocioAimHarderCargando
                       ? 'Consultando AimHarder…'
@@ -1554,7 +1552,7 @@ export function OcioGroupsScreen({ ctx }: OcioGroupsScreenProps) {
                                             turno
                                           )
                                         }
-                                        style={botonPrincipal}
+                                        style={botonOcio('principal')}
                                       >
                                         Crear Alta / Test
                                       </button>
@@ -1570,7 +1568,7 @@ export function OcioGroupsScreen({ ctx }: OcioGroupsScreenProps) {
                                             turno
                                           )
                                         }
-                                        style={botonSecundario}
+                                        style={botonOcio()}
                                       >
                                         {pasandoAOcio ? 'Pasando…' : 'Pasar a Ocio'}
                                       </button>
@@ -1580,7 +1578,7 @@ export function OcioGroupsScreen({ ctx }: OcioGroupsScreenProps) {
                                       <button
                                         type="button"
                                         onClick={abrirGrupos}
-                                        style={botonSecundario}
+                                        style={botonOcio()}
                                       >
                                         Colocar en grupo estable
                                       </button>
@@ -1606,7 +1604,7 @@ export function OcioGroupsScreen({ ctx }: OcioGroupsScreenProps) {
                 )}
               </article>
 
-              <article style={agendaBloqueBlanco}>
+              <article style={tarjetaOcio}>
                 <div style={agendaCabeceraLinea}>
                   <div>
                     <h3 style={{ margin: 0 }}>Cambios de esta semana</h3>
@@ -1617,7 +1615,7 @@ export function OcioGroupsScreen({ ctx }: OcioGroupsScreenProps) {
                   <button
                     type="button"
                     onClick={() => abrirFormularioCambioOcio()}
-                    style={botonPrincipal}
+                    style={botonOcio('principal')}
                   >
                     + Cambio puntual
                   </button>
@@ -1729,14 +1727,14 @@ export function OcioGroupsScreen({ ctx }: OcioGroupsScreenProps) {
                           !ocioCambioForm.diaDestino ||
                           !ocioCambioForm.grupoDestinoId
                         }
-                        style={botonPrincipal}
+                        style={botonOcio('principal')}
                       >
                         Confirmar cambio puntual
                       </button>
                       <button
                         type="button"
                         onClick={limpiarFormularioCambioOcio}
-                        style={botonSecundario}
+                        style={botonOcio()}
                       >
                         Cancelar
                       </button>
@@ -1786,7 +1784,7 @@ export function OcioGroupsScreen({ ctx }: OcioGroupsScreenProps) {
                               <button
                                 type="button"
                                 onClick={() => abrirFormularioCambioOcio(cambio)}
-                                style={botonSecundario}
+                                style={botonOcio()}
                               >
                                 Modificar
                               </button>

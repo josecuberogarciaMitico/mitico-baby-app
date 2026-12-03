@@ -92,3 +92,21 @@ export function mensajeFamilia(intensivo: string, informes: { nombre: string; ur
   ];
   return lineas.join('\n');
 }
+
+/**
+ * 03/12: mensaje para los informes de temporada (Ocio / Baby).
+ * «Hola 👋 Os enviamos el informe de Navidad de Valeria en Mítico Ocio.»
+ */
+export function mensajeFamiliaCurso(detalle: string, curso: string, informes: { nombre: string; url: string }[]): string {
+  const nombres = informes.map((i) => nombrePila(i.nombre));
+  const uno = informes.length === 1;
+  const que = `${uno ? 'el informe' : 'los informes'}${detalle ? ` ${detalle}` : ''}`;
+  const lineas = [
+    `Hola 👋 Os enviamos ${que} de ${unir(nombres)} en ${curso}.`,
+    '',
+    ...informes.map((i) => (uno ? `📄 ${i.url}` : `📄 ${nombrePila(i.nombre)}: ${i.url}`)),
+    '',
+    '¡Gracias por confiar en Mítico Club! 💚',
+  ];
+  return lineas.join('\n');
+}

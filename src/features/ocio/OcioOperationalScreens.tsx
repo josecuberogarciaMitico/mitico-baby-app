@@ -1,4 +1,5 @@
 import React from 'react';
+import { OcioCabecera, OcioSegmentos, botonOcio, chipOcio, filaOcio, selectOcio, tarjetaOcio } from './OcioUI';
 import { OcioRelocationRecommender } from './OcioRelocationRecommender';
 import { OcioWeekPreparationPanel } from './OcioWeekPreparationPanel';
 import { abrirFichaAlumno } from '../students/studentFichaStore';
@@ -46,170 +47,108 @@ export function OcioReviewScreen({ ctx }: OcioOperationalScreenProps) {
 
   return (
     <>
-      {pantalla === 'revisionOcio' && (
-        <section>
-          <div style={cabeceraPantallaMovil}>
-            <div>
-              <p style={etiquetaSuperior}>OCIO · EVOLUCIÓN</p>
-              <h2 style={{ margin: 0 }}>Revisión Ocio</h2>
-              {renderAyudaRapidaPantallaApp()}
-              <p style={{ margin: '8px 0 0', color: '#555' }}>
-                Niños que pueden necesitar cambio de grupo, alumnos sin grupo y
-                alumnos sin reportes.
-              </p>
-            </div>
-            <button
-              onClick={() => {
-                cargarOcioAlumnos();
-                cargarOcioGrupos();
-                cargarOcioCambios();
-              }}
-              style={botonSecundario}
+      {pantalla === 'revisionOcio' && (() => {
+        // 03/12 (Jose: «está viejo»): mismo estilo que Grupos estables. Los tres contadores
+        // son ahora los filtros (antes: tarjetas + desplegable aparte). Misma lógica.
+        const cuenta = {
+          cambios: ocioRevisionBase.filter((alumno) => alumno.necesita_cambio_revision).length,
+          sin_grupo: ocioRevisionBase.filter((alumno) => alumno.sin_grupo_revision).length,
+          sin_reportes: ocioRevisionBase.filter((alumno) => alumno.sin_reportes_revision).length,
+        };
+        return (
+          <section style={{ display: 'grid', gap: 14 }}>
+            <OcioCabecera
+              titulo="Revisión de grupos"
+              subtitulo="Niños que pueden necesitar cambio de grupo, sin grupo estable o sin reportes."
+              ayuda={renderAyudaRapidaPantallaApp()}
             >
-              Actualizar revisión
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={() => {
+                  cargarOcioAlumnos();
+                  cargarOcioGrupos();
+                  cargarOcioCambios();
+                }}
+                style={botonOcio('claro')}
+              >
+                ↻ Actualizar
+              </button>
+            </OcioCabecera>
 
-          <div style={{ ...tarjeta, marginTop: 16 }}>
-            <div style={gridFormulario}>
-              <label style={labelCampo}>
-                Buscar
-                <input
-                  value={busquedaRevisionOcio}
-                  onChange={(e) => setBusquedaRevisionOcio(e.target.value)}
-                  style={inputCampo}
-                  placeholder="Nombre, nivel o grupo"
-                />
-              </label>
-              <label style={labelCampo}>
-                Filtro
-                <select
-                  value={filtroRevisionOcio}
-                  onChange={(e) => setFiltroRevisionOcio(e.target.value as any)}
-                  style={selectCampo}
-                >
-                  <option value="cambios">Solo posibles cambios</option>
-                  <option value="sin_grupo">Sin grupo estable</option>
-                  <option value="sin_reportes">Sin reportes</option>
-                  <option value="todos">Todos</option>
-                </select>
-              </label>
-            </div>
-          </div>
+            <OcioSegmentos
+              valor={filtroRevisionOcio}
+              onCambio={(v) => setFiltroRevisionOcio(v as any)}
+              opciones={[
+                { valor: 'cambios', titulo: 'Posibles cambios', detalle: String(cuenta.cambios), tono: cuenta.cambios ? 'naranja' : undefined },
+                { valor: 'sin_grupo', titulo: 'Sin grupo', detalle: String(cuenta.sin_grupo), tono: cuenta.sin_grupo ? 'rojo' : undefined },
+                { valor: 'sin_reportes', titulo: 'Sin reportes', detalle: String(cuenta.sin_reportes), tono: cuenta.sin_reportes ? 'naranja' : undefined },
+                { valor: 'todos', titulo: 'Todos', detalle: String(ocioRevisionBase.length) },
+              ]}
+            />
 
-          <div style={gridResumenInicio}>
-            <div style={tarjetaInicioAlerta}>
-              <strong>Posibles cambios</strong>
-              <br />
-              <span style={{ fontSize: 26, fontWeight: 900 }}>
-                {
-                  ocioRevisionBase.filter(
-                    (alumno) => alumno.necesita_cambio_revision
-                  ).length
-                }
-              </span>
-            </div>
-            <div style={tarjetaInicioRojo}>
-              <strong>Sin grupo</strong>
-              <br />
-              <span style={{ fontSize: 26, fontWeight: 900 }}>
-                {
-                  ocioRevisionBase.filter((alumno) => alumno.sin_grupo_revision)
-                    .length
-                }
-              </span>
-            </div>
-            <div style={tarjetaInicioAlerta}>
-              <strong>Sin reportes</strong>
-              <br />
-              <span style={{ fontSize: 26, fontWeight: 900 }}>
-                {
-                  ocioRevisionBase.filter(
-                    (alumno) => alumno.sin_reportes_revision
-                  ).length
-                }
-              </span>
-            </div>
-          </div>
+            <input
+              type="search"
+              value={busquedaRevisionOcio}
+              onChange={(e) => setBusquedaRevisionOcio(e.target.value)}
+              placeholder="Buscar por nombre, nivel o grupo…"
+              aria-label="Buscar"
+              style={{ ...selectOcio, padding: '12px 14px', fontWeight: 600 }}
+            />
 
-          <div style={{ display: 'grid', gap: 12, marginTop: 16 }}>
-            {ocioRevisionFiltrada.length === 0 ? (
-              <article style={tarjetaMovilVacia}>
-                No hay alumnos en este filtro.
-              </article>
-            ) : (
-              ocioRevisionFiltrada.map((alumno) => (
-                <article key={alumno.alumno_id} style={tarjetaEntrenadorMovil}>
-                  <div style={agendaCabeceraLinea}>
-                    <div>
-                      <h3 style={{ margin: 0 }}>{alumno.alumno}</h3>
-                      <p style={{ margin: '6px 0 0', color: '#555' }}>
-                        Nivel {alumno.nivel_usado || alumno.nivel || '-'} ·
-                        Grupo actual: {alumno.grupo_estable || 'Sin grupo'}
-                      </p>
+            <div style={{ display: 'grid', gap: 10 }}>
+              {ocioRevisionFiltrada.length === 0 ? (
+                <article style={{ ...tarjetaOcio, color: '#64748b' }}>No hay alumnos en este filtro.</article>
+              ) : (
+                ocioRevisionFiltrada.map((alumno) => (
+                  <article key={alumno.alumno_id} style={{ ...tarjetaOcio, gap: 10 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                      <span style={chipOcio('verde')}>{alumno.nivel_usado || alumno.nivel || '–'}</span>
+                      <strong style={{ flex: 1, minWidth: 160, fontSize: 15 }}>{alumno.alumno}</strong>
+                      <span style={chipOcio(alumno.recomendacion_revision === 'OK' ? 'verde' : 'naranja')}>
+                        {alumno.recomendacion_revision}
+                      </span>
                     </div>
-                    <span
-                      style={
-                        alumno.recomendacion_revision === 'OK'
-                          ? miniBadgeVerde
-                          : miniBadge
-                      }
-                    >
-                      {alumno.recomendacion_revision}
-                    </span>
-                  </div>
-
-                  <div style={gridFormulario}>
-                    <label style={labelCampo}>
-                      Grupo destino sugerido/manual
+                    <div style={{ color: '#64748b', fontSize: 13 }}>
+                      Grupo actual: <b style={{ color: '#0f172a' }}>{alumno.grupo_estable || 'Sin grupo'}</b>
+                    </div>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                       <select
                         value={destinoRevisionOcio[alumno.alumno_id] || ''}
+                        aria-label={`Grupo destino para ${alumno.alumno}`}
                         onChange={(e) =>
                           setDestinoRevisionOcio({
                             ...destinoRevisionOcio,
                             [alumno.alumno_id]: e.target.value,
                           })
                         }
-                        style={selectCampo}
+                        style={{ ...selectOcio, flex: 1, minWidth: 200 }}
                       >
-                        <option value="">Elegir grupo...</option>
+                        <option value="">Mover a…</option>
                         {ocioGrupos.map((grupo) => (
                           <option key={grupo.grupo_id} value={grupo.grupo_id}>
-                            {grupo.nombre_grupo} · {grupo.dia_semana}{' '}
-                            {horaCorta(grupo.hora_inicio)} ·{' '}
-                            {grupo.total_alumnos} niños
+                            {grupo.nombre_grupo} · {grupo.dia_semana} {horaCorta(grupo.hora_inicio)} · {grupo.total_alumnos} niños
                           </option>
                         ))}
                       </select>
-                    </label>
-                  </div>
-
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                    <button
-                      onClick={() => abrirFichaAlumno(alumno.alumno_id)}
-                      style={botonSecundario}
-                    >
-                      Ver ficha
-                    </button>
-                    <button
-                      onClick={() =>
-                        asignarAlumnoGrupoOcio(
-                          alumno.alumno_id,
-                          destinoRevisionOcio[alumno.alumno_id]
-                        )
-                      }
-                      disabled={!destinoRevisionOcio[alumno.alumno_id]}
-                      style={botonPrincipal}
-                    >
-                      Aceptar cambio de grupo
-                    </button>
-                  </div>
-                </article>
-              ))
-            )}
-          </div>
-        </section>
-      )}
+                      <button
+                        type="button"
+                        onClick={() => asignarAlumnoGrupoOcio(alumno.alumno_id, destinoRevisionOcio[alumno.alumno_id])}
+                        disabled={!destinoRevisionOcio[alumno.alumno_id]}
+                        style={{ ...botonOcio('principal'), opacity: destinoRevisionOcio[alumno.alumno_id] ? 1 : 0.45 }}
+                      >
+                        Aplicar cambio
+                      </button>
+                      <button type="button" onClick={() => abrirFichaAlumno(alumno.alumno_id)} style={botonOcio()}>
+                        Ficha
+                      </button>
+                    </div>
+                  </article>
+                ))
+              )}
+            </div>
+          </section>
+        );
+      })()}
 
     </>
   );
@@ -277,87 +216,76 @@ export function OcioChangesScreen({ ctx }: OcioOperationalScreenProps) {
     <>
       {pantalla === 'ocioCambios' && (
         <section style={{ display: 'grid', gap: 18 }}>
-          <article style={agendaHeroOcio}>
-            <div>
-              <p style={etiquetaSuperior}>OCIO · SEMANA</p>
-              <h2 style={{ margin: 0 }}>Cambios puntuales</h2>
-              {renderAyudaRapidaPantallaApp()}
+          <OcioCabecera
+            titulo="Cambios puntuales"
+            subtitulo="Un niño que esta semana entrena otro día u otro grupo, sin tocar su grupo estable."
+            ayuda={renderAyudaRapidaPantallaApp()}
+          >
+            <button type="button" onClick={() => abrirFormularioCambioOcio()} style={botonOcio('principal')}>
+              + Cambio puntual
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                cargarOcioAlumnos();
+                cargarOcioGrupos();
+                cargarOcioCambios();
+              }}
+              style={botonOcio('claro')}
+            >
+              ↻ Actualizar
+            </button>
+          </OcioCabecera>
 
-            </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button
-                onClick={() => abrirFormularioCambioOcio()}
-                style={botonPrincipal}
-              >
-                + Cambio puntual
-              </button>
-              <button
-                onClick={() => {
-                  cargarOcioAlumnos();
-                  cargarOcioGrupos();
-                  cargarOcioCambios();
-                }}
-                style={botonSecundario}
-              >
-                Actualizar
-              </button>
-            </div>
-          </article>
-
-          <article style={agendaBloqueBlanco}>
-            <h3 style={{ marginTop: 0 }}>Semana</h3>
-            <div style={gridFormulario}>
-              <label style={labelCampo}>
-                Temporada
-                <select
-                  value={anioInicioTemporadaAgenda}
-                  onChange={(e) => {
-                    setAnioInicioTemporadaAgenda(Number(e.target.value));
-                    setSemanaAgendaInicio('');
-                  }}
-                >
-                  {opcionesTemporadaAgenda.map((anio) => (
-                    <option key={anio} value={anio}>
-                      {anio}/{anio + 1}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label style={labelCampo}>
-                Mes
-                <select
-                  value={mesAgendaActivo}
-                  onChange={(e) => {
-                    setMesAgenda(e.target.value);
-                    setSemanaAgendaInicio('');
-                  }}
-                >
-                  {mesesAgenda.map((mes) => (
-                    <option key={mes} value={mes}>
-                      {capitalizarPrimera(nombreMesAgendaDesdeClave(mes))}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label style={labelCampo}>
-                <span>Semana lunes-domingo</span>
-                <select
-                  value={semanaAgendaActiva}
-                  onChange={(e) => setSemanaAgendaInicio(e.target.value)}
-                  style={selectCampo}
-                >
-                  {semanasAgenda.map((semana) => (
-                    <option key={semana} value={semana}>
-                      Semana {rangoSemanaAgenda(semana)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
+          {/* 03/12: selector de semana compacto (antes: tarjeta con tres campos con etiqueta). */}
+          <article style={{ ...tarjetaOcio, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+            <strong style={{ fontSize: 14 }}>📅 Semana</strong>
+            <select
+              value={semanaAgendaActiva}
+              onChange={(e) => setSemanaAgendaInicio(e.target.value)}
+              aria-label="Semana (lunes a domingo)"
+              style={{ ...selectOcio, flex: '2 1 220px' }}
+            >
+              {semanasAgenda.map((semana) => (
+                <option key={semana} value={semana}>
+                  {rangoSemanaAgenda(semana)}
+                </option>
+              ))}
+            </select>
+            <select
+              value={mesAgendaActivo}
+              onChange={(e) => {
+                setMesAgenda(e.target.value);
+                setSemanaAgendaInicio('');
+              }}
+              aria-label="Mes"
+              style={{ ...selectOcio, flex: '1 1 130px' }}
+            >
+              {mesesAgenda.map((mes) => (
+                <option key={mes} value={mes}>
+                  {capitalizarPrimera(nombreMesAgendaDesdeClave(mes))}
+                </option>
+              ))}
+            </select>
+            <select
+              value={anioInicioTemporadaAgenda}
+              onChange={(e) => {
+                setAnioInicioTemporadaAgenda(Number(e.target.value));
+                setSemanaAgendaInicio('');
+              }}
+              aria-label="Temporada"
+              style={{ ...selectOcio, flex: '0 1 120px' }}
+            >
+              {opcionesTemporadaAgenda.map((anio) => (
+                <option key={anio} value={anio}>
+                  {anio}/{anio + 1}
+                </option>
+              ))}
+            </select>
           </article>
 
           {mostrarFormularioOcioCambio && (
-            <article style={{ ...tarjeta, border: '2px solid #111' }}>
+            <article style={{ ...tarjetaOcio, border: '2px solid #16a34a' }}>
               <h3 style={{ marginTop: 0 }}>
                 {ocioCambioForm.id
                   ? 'Modificar cambio puntual'
@@ -491,13 +419,13 @@ export function OcioChangesScreen({ ctx }: OcioOperationalScreenProps) {
                     !ocioCambioForm.diaDestino ||
                     !ocioCambioForm.grupoDestinoId
                   }
-                  style={botonPrincipal}
+                  style={botonOcio('principal')}
                 >
                   Confirmar cambio puntual
                 </button>
                 <button
                   onClick={limpiarFormularioCambioOcio}
-                  style={botonSecundario}
+                  style={botonOcio()}
                 >
                   Cancelar
                 </button>
@@ -505,21 +433,21 @@ export function OcioChangesScreen({ ctx }: OcioOperationalScreenProps) {
             </article>
           )}
 
-          <article style={agendaBloqueBlanco}>
+          <article style={tarjetaOcio}>
             <div style={agendaCabeceraLinea}>
               <div>
                 <h3 style={{ marginTop: 0, marginBottom: 6 }}>
                   Cambios de la semana{' '}
                   {rangoSemanaAgenda(semanaAgendaActiva || semanaActualAgenda)}
                 </h3>
-                <p style={{ margin: 0, color: '#555' }}>
+                <p style={{ margin: 0, color: '#64748b' }}>
                   Al preparar semana, el alumno sale de su grupo habitual y
                   entra en el grupo destino.
                 </p>
               </div>
               <button
                 onClick={() => setPantalla('ocioSemana')}
-                style={botonSecundario}
+                style={botonOcio()}
               >
                 Ir a Preparar semana
               </button>
@@ -534,7 +462,7 @@ export function OcioChangesScreen({ ctx }: OcioOperationalScreenProps) {
                 {cambiosOcioSemana.map((cambio) => (
                   <div
                     key={`cambio-${cambio.reubicacion_id}`}
-                    style={miniTarjetaBlanca}
+                    style={{ ...filaOcio, display: 'block' }}
                   >
                     <div style={agendaCabeceraLinea}>
                       <div>
@@ -545,14 +473,14 @@ export function OcioChangesScreen({ ctx }: OcioOperationalScreenProps) {
                           {cambio.grupo_origen || 'Origen'} →{' '}
                           <strong>{cambio.grupo_destino}</strong>
                         </p>
-                        <p style={{ margin: '5px 0 0', color: '#555' }}>
+                        <p style={{ margin: '5px 0 0', color: '#64748b' }}>
                           Destino: {cambio.destino_dia_semana || '-'}{' '}
                           {horaCorta(cambio.destino_hora_inicio)}-
                           {horaCorta(cambio.destino_hora_fin)} · Punto{' '}
                           {cambio.destino_punto || '-'}
                         </p>
                         {cambio.motivo && (
-                          <p style={{ margin: '5px 0 0', color: '#555' }}>
+                          <p style={{ margin: '5px 0 0', color: '#64748b' }}>
                             {cambio.motivo}
                           </p>
                         )}
@@ -567,13 +495,13 @@ export function OcioChangesScreen({ ctx }: OcioOperationalScreenProps) {
                       >
                         <button
                           onClick={() => abrirFormularioCambioOcio(cambio)}
-                          style={botonSecundario}
+                          style={botonOcio()}
                         >
                           Modificar
                         </button>
                         <button
                           onClick={() => eliminarCambioPuntualOcio(cambio)}
-                          style={botonPeligroMini}
+                          style={botonOcio('peligro')}
                         >
                           Eliminar
                         </button>
@@ -590,7 +518,7 @@ export function OcioChangesScreen({ ctx }: OcioOperationalScreenProps) {
               Revisión de evolución Ocio
             </summary>
             <div style={gridResumenInicio}>
-              <div style={miniTarjetaBlanca}>
+              <div style={{ ...filaOcio, display: 'block' }}>
                 <strong>Posibles cambios</strong>
                 <br />
                 {
@@ -599,7 +527,7 @@ export function OcioChangesScreen({ ctx }: OcioOperationalScreenProps) {
                   ).length
                 }
               </div>
-              <div style={miniTarjetaBlanca}>
+              <div style={{ ...filaOcio, display: 'block' }}>
                 <strong>Sin grupo</strong>
                 <br />
                 {
@@ -607,7 +535,7 @@ export function OcioChangesScreen({ ctx }: OcioOperationalScreenProps) {
                     .length
                 }
               </div>
-              <div style={miniTarjetaBlanca}>
+              <div style={{ ...filaOcio, display: 'block' }}>
                 <strong>Sin reportes</strong>
                 <br />
                 {
@@ -627,7 +555,7 @@ export function OcioChangesScreen({ ctx }: OcioOperationalScreenProps) {
                 )
                 .slice(0, 6)
                 .map((alumno) => (
-                  <div key={`rev-int-${alumno.alumno_id}`} style={avisoNeutral}>
+                  <div key={`rev-int-${alumno.alumno_id}`} style={{ ...filaOcio, display: 'block' }}>
                     <strong>{alumno.alumno}</strong> · Nivel{' '}
                     {alumno.nivel_usado || '-'} ·{' '}
                     {alumno.recomendacion_revision}
@@ -653,7 +581,18 @@ export function OcioChangesScreen({ ctx }: OcioOperationalScreenProps) {
 }
 
 export function OcioWeekScreen({ ctx }: OcioOperationalScreenProps) {
-  return <OcioWeekPreparationPanel ctx={ctx} />;
+  // 03/12: misma cabecera que el resto de Ocio. El panel es el mismo que la pestaña
+  // «Preparar semana» de Grupos estables.
+  return (
+    <section style={{ display: 'grid', gap: 14 }}>
+      <OcioCabecera
+        titulo="Preparar semana"
+        subtitulo="Los grupos de esta semana a partir de los estables, con los cambios puntuales y los entrenadores."
+        ayuda={ctx.renderAyudaRapidaPantallaApp?.()}
+      />
+      <OcioWeekPreparationPanel ctx={ctx} />
+    </section>
+  );
 
   const {
     abrirWhatsappSemanaOcio,
@@ -717,101 +656,89 @@ export function OcioWeekScreen({ ctx }: OcioOperationalScreenProps) {
     <>
       {pantalla === 'ocioSemana' && (
         <section style={{ display: 'grid', gap: 18 }}>
-          <article style={agendaHero}>
-            <div>
-              <h2 style={{ margin: 0 }}>Ocio · Preparar semana</h2>
-              {renderAyudaRapidaPantallaApp()}
+          <OcioCabecera
+            titulo="Preparar semana"
+            subtitulo="Los grupos de esta semana a partir de los estables, con los cambios puntuales y los entrenadores."
+            ayuda={renderAyudaRapidaPantallaApp()}
+          >
+            <button type="button" onClick={() => prepararDiaOcioSemana(ocioTurnoVista)} style={botonOcio('principal')}>
+              Preparar {ocioTurnoVista}
+            </button>
+            <button type="button" onClick={abrirWhatsappSemanaOcio} style={botonOcio('claro')}>
+              Ver WhatsApp de la semana
+            </button>
+          </OcioCabecera>
 
-            </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button onClick={abrirWhatsappSemanaOcio} style={botonSecundario}>
-                Ver WhatsApp semana
-              </button>
-              <button
-                onClick={() => prepararDiaOcioSemana(ocioTurnoVista)}
-                style={botonPrincipal}
-              >
-                Preparar {ocioTurnoVista}
-              </button>
-            </div>
-          </article>
-
-          <article style={agendaBloqueBlanco}>
-            <h3 style={{ marginTop: 0 }}>Semana</h3>
-            <div style={gridFormulario}>
-              <label style={labelCampo}>
-                Temporada
-                <select
-                  value={anioInicioTemporadaAgenda}
-                  onChange={(e) => {
-                    setAnioInicioTemporadaAgenda(Number(e.target.value));
-                    setSemanaAgendaInicio('');
-                  }}
-                >
-                  {opcionesTemporadaAgenda.map((anio) => (
-                    <option key={anio} value={anio}>
-                      {anio}/{anio + 1}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label style={labelCampo}>
-                Mes
-                <select
-                  value={mesAgendaActivo}
-                  onChange={(e) => {
-                    setMesAgenda(e.target.value);
-                    setSemanaAgendaInicio('');
-                  }}
-                >
-                  {mesesAgenda.map((mes) => (
-                    <option key={mes} value={mes}>
-                      {capitalizarPrimera(nombreMesAgendaDesdeClave(mes))}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label style={labelCampo}>
-                Semana lunes-domingo
-                <select
-                  value={semanaAgendaActiva}
-                  onChange={(e) => setSemanaAgendaInicio(e.target.value)}
-                >
-                  {semanasAgenda.map((semana) => (
-                    <option key={semana} value={semana}>
-                      Semana {rangoSemanaAgenda(semana)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <p style={{ marginBottom: 0, color: '#555' }}>
-              Si todavía no pediste disponibilidad de entrenadores, ve a
-              Disponibilidad semanal y crea/manda los turnos antes de asignar
-              entrenador.
+          {/* 03/12: selector de semana compacto (antes: tarjeta con tres campos con etiqueta). */}
+          <article style={{ ...tarjetaOcio, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+            <strong style={{ fontSize: 14 }}>📅 Semana</strong>
+            <select
+              value={semanaAgendaActiva}
+              onChange={(e) => setSemanaAgendaInicio(e.target.value)}
+              aria-label="Semana (lunes a domingo)"
+              style={{ ...selectOcio, flex: '2 1 220px' }}
+            >
+              {semanasAgenda.map((semana) => (
+                <option key={semana} value={semana}>
+                  {rangoSemanaAgenda(semana)}
+                </option>
+              ))}
+            </select>
+            <select
+              value={mesAgendaActivo}
+              onChange={(e) => {
+                setMesAgenda(e.target.value);
+                setSemanaAgendaInicio('');
+              }}
+              aria-label="Mes"
+              style={{ ...selectOcio, flex: '1 1 130px' }}
+            >
+              {mesesAgenda.map((mes) => (
+                <option key={mes} value={mes}>
+                  {capitalizarPrimera(nombreMesAgendaDesdeClave(mes))}
+                </option>
+              ))}
+            </select>
+            <select
+              value={anioInicioTemporadaAgenda}
+              onChange={(e) => {
+                setAnioInicioTemporadaAgenda(Number(e.target.value));
+                setSemanaAgendaInicio('');
+              }}
+              aria-label="Temporada"
+              style={{ ...selectOcio, flex: '0 1 120px' }}
+            >
+              {opcionesTemporadaAgenda.map((anio) => (
+                <option key={anio} value={anio}>
+                  {anio}/{anio + 1}
+                </option>
+              ))}
+            </select>
+            <p style={{ margin: 0, flexBasis: '100%', color: '#64748b', fontSize: 13 }}>
+              Si todavía no has pedido la disponibilidad de los entrenadores, ve a Disponibilidad y manda los turnos antes de asignar entrenador.
             </p>
           </article>
 
-          <article style={agendaBloqueBlanco}>
+          <article style={tarjetaOcio}>
             <div style={agendaCabeceraLinea}>
               <div>
                 <h3 style={{ marginTop: 0, marginBottom: 6 }}>
                   Cambios puntuales de esta semana
                 </h3>
-                <p style={{ margin: 0, color: '#555' }}>
+                <p style={{ margin: 0, color: '#64748b' }}>
                   Estos cambios se aplican al preparar grupos, al WhatsApp
                   semanal y a la vista entrenador.
                 </p>
               </div>
               <button
                 onClick={() => setPantalla('ocioCambios')}
-                style={botonSecundario}
+                style={botonOcio()}
               >
                 Gestionar cambios
               </button>
             </div>
             {cambiosOcioSemana.length === 0 ? (
-              <p style={{ marginBottom: 0, color: '#555' }}>
+              <p style={{ marginBottom: 0, color: '#64748b' }}>
                 No hay cambios puntuales para la semana seleccionada.
               </p>
             ) : (
@@ -819,7 +746,7 @@ export function OcioWeekScreen({ ctx }: OcioOperationalScreenProps) {
                 {cambiosOcioSemana.map((cambio) => (
                   <div
                     key={`cambio-resumen-${cambio.reubicacion_id}`}
-                    style={avisoNeutral}
+                    style={{ ...filaOcio, display: 'block' }}
                   >
                     <strong>{cambio.alumno}</strong> ·{' '}
                     {formatearFecha(cambio.fecha)} ·{' '}
@@ -860,7 +787,7 @@ export function OcioWeekScreen({ ctx }: OcioOperationalScreenProps) {
                 return (
                   <article
                     key={`ocio-semana-${grupo.grupo_id}`}
-                    style={tarjeta}
+                    style={tarjetaOcio}
                   >
                     <div style={agendaCabeceraLinea}>
                       <div>
@@ -874,7 +801,7 @@ export function OcioWeekScreen({ ctx }: OcioOperationalScreenProps) {
                           {horaCorta(grupo.hora_fin)} · {categoria} · Punto{' '}
                           {grupo.punto_encuentro || '-'}
                         </p>
-                        <p style={{ margin: '6px 0 0', color: '#555' }}>
+                        <p style={{ margin: '6px 0 0', color: '#64748b' }}>
                           {presentes.length}/{alumnosGrupo.length} vienen esta
                           semana
                         </p>
@@ -889,7 +816,7 @@ export function OcioWeekScreen({ ctx }: OcioOperationalScreenProps) {
                       >
                         <button
                           onClick={() => prepararGrupoOcioSemana(grupo)}
-                          style={botonPrincipal}
+                          style={botonOcio('principal')}
                         >
                           Preparar grupo
                         </button>
@@ -961,7 +888,7 @@ export function OcioWeekScreen({ ctx }: OcioOperationalScreenProps) {
                           >
                             <div>
                               <strong>{alumno.alumno}</strong>
-                              <p style={{ margin: '4px 0 0', color: '#555' }}>
+                              <p style={{ margin: '4px 0 0', color: '#64748b' }}>
                                 Nivel {alumno.nivel_usado || '-'}
                                 {alumno.fecha_nacimiento
                                   ? ` · ${
@@ -1036,7 +963,7 @@ export function OcioWeekScreen({ ctx }: OcioOperationalScreenProps) {
           )}
 
           {ocioSemanaResultados.length > 0 && (
-            <article style={agendaBloqueBlanco}>
+            <article style={tarjetaOcio}>
               <h3 style={{ marginTop: 0 }}>Resultado de preparación</h3>
               <div style={{ display: 'grid', gap: 8 }}>
                 {ocioSemanaResultados.map((resultado, indice) => (

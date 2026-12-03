@@ -22,6 +22,10 @@ import { pedirIA } from "./ia.ts";
 //  03/12: los PDF no se guardan para siempre. Al abrirse por primera vez caducan
 //    a los 7 días; si nunca se abren, a los 30 días de enviarse. action "limpiar"
 //    (solo el cron diario, con x-mitico-cron-secret) borra los caducados.
+//  03/12 (2): informes de TEMPORADA (Ocio: Navidad y final; Baby: solo si la
+//    familia lo pide). action "redactar_temporada" (no guarda; con memoria del
+//    informe de Navidad y de intensivos anteriores) y "subir_pdf_temporada"
+//    (el PDF se guarda hasta que acaba la temporada; abrirlo no lo acorta).
 // No envía nada a nadie.
 // ---------------------------------------------------------------------------
 
@@ -331,15 +335,18 @@ async function abrir(b: any) {
   const codigo = String(b?.codigo || "").trim().toLowerCase();
   if (!CODIGO.test(codigo)) return J({ ok: false, error: "Enlace no válido." }, 400);
   const filas = await admin(
-    `/rest/v1/informes_familia_enlaces?select=ruta,abierto_at,expira_at&codigo=eq.${codigo}&expira_at=gt.${encodeURIComponent(new Date().toISOString())}&limit=1`
+    `/rest/v1/informes_familia_enlaces?select=ruta,abierto_at,expira_at,informe_temporada_id&codigo=eq.${codigo}&expira_at=gt.${encodeURIComponent(new Date().toISOString())}&limit=1`
   );
   const fila = Array.isArray(filas) ? filas[0] : null;
   const ruta = String(fila?.ruta || "");
   if (!ruta) return J({ ok: false, error: "Este informe ya no está disponible." }, 404);
   if (!fila.abierto_at) {
     // Primera vez que la familia lo abre: se borrará 7 días después (o antes si ya tocaba).
+    // Los de temporada (Ocio/Baby) se guardan hasta fin de temporada: no se acortan.
     const ahora = Date.now();
-    const expira = Math.min(new Date(fila.expira_at).getTime(), ahora + TRAS_ABRIR_S * 1000);
+    const expira = fila.informe_temporada_id
+      ? new Date(fila.expira_at).getTime()
+      : Math.min(new Date(fila.expira_at).getTime(), ahora + TRAS_ABRIR_S * 1000);
     await admin(`/rest/v1/informes_familia_enlaces?codigo=eq.${codigo}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
@@ -354,6 +361,214 @@ async function abrir(b: any) {
   const rel = String(firmado?.signedURL || firmado?.signedUrl || "");
   if (!rel) throw new Error("sin enlace firmado");
   return J({ ok: true, url: `${U}/storage/v1${rel.startsWith("/") ? rel : `/${rel}`}` });
+}
+
+// ---------------------------------------------------------------------------
+// Informes de TEMPORADA (03/12): Ocio (Navidad / final) y Baby (si lo piden).
+// Mismo formato y mismas reglas que el de intensivo, un poco más largo porque
+// hay muchas más sesiones. El final «recuerda» el de Navidad.
+// ---------------------------------------------------------------------------
+// 03/12 (Jose): «los de Ocio tienen que estar bien elaborados: pasan todo el año con nosotros;
+// no digas las sesiones que ha venido; con las peculiaridades de Ocio, no un copia-pega de
+// intensivos». Prompt propio: cuenta un PROCESO de temporada, no una foto de 4 días.
+const SYSTEM_TEMPORADA = `Eres el equipo técnico de Mítico Club, club y escuela de esquí de competición para niños en Madrid SnowZone. Escribes el informe de temporada de un alumno para sus padres a partir de lo que han anotado sus entrenadores durante la temporada.
+
+EL CURSO: normalmente es MÍTICO OCIO, el curso regular: un día fijo a la semana durante toda la temporada, en un grupo estable de su nivel. Si "curso" es «Mítico Baby», son niños pequeños: lenguaje aún más sencillo y foco en confianza, autonomía y primeros giros.
+
+QUÉ LO HACE DISTINTO DE UN INTENSIVO: el niño pasa toda la temporada con nosotros. El informe cuenta un PROCESO (de dónde partía, cómo ha ido evolucionando y en qué punto está), no la foto de un día. Lo que valoran los padres es ver esa progresión explicada con criterio de entrenador: concreta, técnica y fácil de entender.
+
+TIPO DE INFORME:
+- NAVIDAD: balance del primer trimestre (de septiembre a Navidad): cómo ha arrancado la temporada en su grupo estable, qué base técnica ha asentado, qué ha empezado a aparecer y en qué nos centraremos de enero al final de la temporada.
+- FINAL: balance de toda la temporada. Si hay informe de Navidad en la memoria, parte de él: lo que entonces era objetivo y ahora ya es una realidad. No repitas sus frases. Cierra con lo que conviene trabajar la próxima temporada.
+- PUNTUAL: resumen de cómo va hasta hoy (lo ha pedido la familia).
+
+LA VALORACIÓN: dos párrafos (110-170 palabras en total) separados por un salto de línea (\n).
+Párrafo 1 · El recorrido: nivel con el que empezó la temporada y nivel actual («empezó la temporada en B+ y ya trabaja en C»; si no cambia: «consolida su nivel C»). Después, la evolución técnica usando "evolucion_por_tramos" y "lo_que_mas_ha_trabajado": qué se trabajó al principio y qué hace ahora, con conceptos concretos («en otoño el foco estuvo en el paralelismo y el apoyo en el esquí exterior; ahora ya conduce el giro con más presión»). Si los datos lo dicen, su autonomía en pista grande y en los remontes (percha y silla).
+Párrafo 2 · Cómo es en la nieve y hacia dónde va: un rasgo positivo y real ("actitud_habitual" o una nota claramente positiva), solo si es claramente positivo. Si "encaje_en_su_grupo" dice que va por delante de su grupo, puedes decir que está preparado para retos más exigentes. Termina con el siguiente paso, enlazado con su reto.
+
+PROHIBIDO (obligatorio):
+- Número de sesiones, días, clases, asistencia o faltas: no los menciones nunca, ni aproximados («muchas sesiones», «todas las semanas»).
+- Entrenadores (ni nombres ni «su entrenador dice»: usa «el equipo técnico» si hace falta), comparaciones con otros niños, logística.
+- FILTRO: antes de cada frase pregúntate «¿podría molestar o preocupar a unos padres?». Si sí o quizá, no la escribas. Nunca: caídas, lesiones, miedo, cansancio, que necesita ayuda, que se distrae o no escucha, «revisar nivel», ni frases que resten («pese a», «aunque», «sin embargo»).
+- Frases hechas de IA («ha sido una gran temporada», «ha demostrado», «sólida base», «increíble», «brillante», «futuros avances», «mayor soltura»).
+
+NOTAS DE LOS ENTRENADORES ("notas_entrenadores"): son notas internas de trabajo y muchas son correcciones («le cuesta…», «no flexiona…»). Úsalas para entender en qué punto está y qué se está trabajando, pero NUNCA cuentes lo que no le sale: tradúcelo en lo siguiente que estamos trabajando («ahora el foco está en la flexión-extensión de piernas para…»). No cites las notas.
+
+VOCABULARIO TÉCNICO: usa los conceptos que vienen en los datos (paralelismo, apoyo exterior / presión, ritmo y coordinación, radio y trayectoria, canteo, rotación de piernas, equilibrio y centralidad, flexión-extensión, transición, conducción, angulación, uso del bastón, adaptación al terreno y la velocidad) y los de base (cuña, giros en cuña encadenados, control de la velocidad, viraje fundamental, paralelo elemental, paralelo consolidado). No inventes ejercicios. Si usas uno muy técnico, explica en pocas palabras qué significa en la nieve.
+
+NIVELES: de A (iniciación) a D; «B+» = entre B y C. Usa los niveles que vienen en los datos.
+
+ESTILO: español de España, frases claras, al niño por su nombre de pila, a los padres sin tratamiento directo. Sin saludo, despedida, firma ni emojis.
+
+RETO: "reto_titulo" (2-5 palabras, el siguiente paso técnico) y "reto_texto" (1 o 2 frases, máx. 40 palabras): qué es y qué podrá hacer en la nieve gracias a él. Sale de "recomendacion_entrenadores", "habilidades_en_progreso" y su técnica actual. En el FINAL, piensa en la próxima temporada.
+"fase_tecnica": la técnica principal en la que está ahora.
+"objetivos": 3 o 4 objetivos cortos (máx. 6 palabras) de sus habilidades y de lo que más ha trabajado: lo conseguido ("conseguido") y lo que está en marcha ("en_progreso").
+
+Devuelve SOLO JSON: {"valoracion":"...","fase_tecnica":"...","reto_titulo":"...","reto_texto":"...","objetivos":[{"texto":"...","estado":"conseguido"}]}
+
+EJEMPLO DEL TONO (alumna inventada, Navidad; no copies frases):
+{"valoracion":"Carla empezó la temporada en B+ y ya trabaja en C dentro de su grupo estable de los sábados. En los primeros meses el trabajo se centró en el paralelismo y en el apoyo sobre el esquí exterior, que es lo que da estabilidad al giro; ahora encadena giros en paralelo con un ritmo mucho más regular y se mueve sola por la pista grande y en percha y silla.\nEs una esquiadora constante, que escucha la corrección y la lleva a la siguiente bajada. De aquí a final de temporada el foco estará en el canteo: apoyar el canto del esquí para que el giro corte en lugar de derrapar.","fase_tecnica":"Paralelo elemental","reto_titulo":"Canteo en el giro","reto_texto":"Usar el canto del esquí para que el giro corte la nieve. Le dará control a más velocidad y en pendientes más exigentes.","objetivos":[{"texto":"Paralelismo","estado":"conseguido"},{"texto":"Apoyo en el esquí exterior","estado":"conseguido"},{"texto":"Ritmo en el giro","estado":"en_progreso"},{"texto":"Canteo","estado":"en_progreso"}]}`;
+
+function limpiarDatosTemporada(x: any) {
+  const t = (v: unknown, n = 200) => String(v ?? "").slice(0, n);
+  const lista = (v: unknown, n = 10, m = 80) => (Array.isArray(v) ? v.slice(0, n).map((y) => t(y, m)).filter(Boolean) : []);
+  return {
+    nombre: t(x?.nombre, 60),
+    curso: t(x?.curso, 60),
+    tipo_informe: t(x?.tipo_informe, 20),
+    periodo: t(x?.periodo, 120),
+    grupo_estable: t(x?.grupo_estable, 60),
+    nivel_inicio_temporada: t(x?.nivel_inicio_temporada, 20),
+    nivel_actual: t(x?.nivel_actual, 20),
+    evolucion_por_tramos: Array.isArray(x?.evolucion_por_tramos)
+      ? x.evolucion_por_tramos.slice(0, 4).map((j: any) => ({
+          cuando: t(j?.cuando, 60),
+          nivel: t(j?.nivel, 10),
+          tecnica: t(j?.tecnica, 80),
+          autonomia: t(j?.autonomia, 60),
+          lo_que_mas_mejoraba: lista(j?.lo_que_mas_mejoraba, 4),
+        }))
+      : [],
+    lo_que_mas_ha_trabajado: lista(x?.lo_que_mas_ha_trabajado, 6),
+    habilidades_conseguidas: lista(x?.habilidades_conseguidas, 12),
+    habilidades_en_progreso: lista(x?.habilidades_en_progreso, 12),
+    remontes: t(x?.remontes, 30),
+    pista: t(x?.pista, 20),
+    actitud_habitual: t(x?.actitud_habitual, 30),
+    encaje_en_su_grupo: t(x?.encaje_en_su_grupo, 60),
+    recomendacion_entrenadores: lista(x?.recomendacion_entrenadores, 3, 120),
+    notas_entrenadores: lista(x?.notas_entrenadores, 14, 300),
+  };
+}
+
+async function memoriaTemporada(alumnoId: string, temporadaId: string, tipo: string) {
+  const vacia = { anteriores: [] as string[], aprobados: [] as string[] };
+  if (!UUID.test(alumnoId)) return vacia;
+  try {
+    const propios = await admin(
+      `/rest/v1/informes_familia_temporada?select=tipo,texto,updated_at,temporada_id&alumno_id=eq.${alumnoId}&texto=not.is.null&order=updated_at.desc&limit=4`
+    );
+    const intensivos = await admin(
+      `/rest/v1/intensivo_alumnos?select=texto_familia,texto_familia_at&alumno_id=eq.${alumnoId}&texto_familia=not.is.null&order=texto_familia_at.desc&limit=2`
+    );
+    const aprobados = await admin(
+      `/rest/v1/informes_familia_temporada?select=texto&aprobado=eq.true&alumno_id=neq.${alumnoId}&order=updated_at.desc&limit=4`
+    );
+    const anteriores = [
+      ...(Array.isArray(propios) ? propios : [])
+        .filter((f: any) => !(f.temporada_id === temporadaId && f.tipo === tipo))
+        .map((f: any) => `(informe ${String(f.tipo).toLowerCase()}, ${String(f.updated_at || "").slice(0, 10)}) ${String(f.texto || "").slice(0, 1000)}`),
+      ...(Array.isArray(intensivos) ? intensivos : []).map(
+        (f: any) => `(informe de intensivo, ${String(f.texto_familia_at || "").slice(0, 10)}) ${String(f.texto_familia || "").slice(0, 900)}`
+      ),
+    ];
+    let ap = (Array.isArray(aprobados) ? aprobados : []).map((f: any) => String(f.texto || "").slice(0, 900)).filter(Boolean);
+    if (ap.length < 2) {
+      const extra = await admin(
+        `/rest/v1/intensivo_alumnos?select=texto_familia&mensaje_familia=like.${encodeURIComponent('*"aprobado":true*')}&order=texto_familia_at.desc&limit=3`
+      );
+      ap = ap.concat((Array.isArray(extra) ? extra : []).map((f: any) => String(f.texto_familia || "").slice(0, 900)).filter(Boolean));
+    }
+    return { anteriores, aprobados: ap.slice(0, 4) };
+  } catch (e) {
+    console.error("memoriaTemporada", e);
+    return vacia;
+  }
+}
+
+async function redactarTemporada(b: any) {
+  const datos = limpiarDatosTemporada(b?.datos);
+  if (!datos.nombre) return J({ ok: false, error: "Faltan los datos del alumno." }, 400);
+  const tipo = String(b?.tipo || datos.tipo_informe || "").toUpperCase();
+  const memoria = await memoriaTemporada(String(b?.alumno_id || ""), String(b?.temporada_id || ""), tipo);
+  const partes = [`TIPO DE INFORME: ${tipo}\n\nDATOS DE ${datos.nombre.toUpperCase()}:\n${JSON.stringify(datos, null, 2)}`];
+  if (memoria.anteriores.length)
+    partes.push(
+      `INFORMES ANTERIORES DE ${datos.nombre.toUpperCase()} (ya los recibió la familia): no repitas sus frases ni su forma de empezar. Cuenta el progreso desde entonces.\n- ${memoria.anteriores.join("\n- ")}`
+    );
+  if (memoria.aprobados.length)
+    partes.push(
+      `ÚLTIMOS INFORMES APROBADOS POR COORDINACIÓN (de otros alumnos; es el tono que le gusta: imita el estilo, no el contenido, y no copies frases):\n- ${memoria.aprobados.join("\n- ")}`
+    );
+  let out: any = null;
+  let modelo = "";
+  for (let intento = 0; intento < 2; intento++) {
+    const r = await pedirIA({
+      system: SYSTEM_TEMPORADA,
+      user:
+        partes.join("\n\n") +
+        (intento ? "\n\nIMPORTANTE: rellena TODOS los campos: valoracion, fase_tecnica, reto_titulo, reto_texto y objetivos (3 o 4)." : ""),
+      json: true,
+      nivel: "escribir",
+      temperatura: 0.5,
+      maxTokens: 1600,
+      totalMs: 58000,
+    });
+    out = JSON.parse(r.texto);
+    modelo = r.modelo;
+    const completo =
+      String(out?.valoracion || "").trim() &&
+      String(out?.reto_titulo || "").trim() &&
+      String(out?.reto_texto || "").trim() &&
+      Array.isArray(out?.objetivos) &&
+      out.objetivos.length > 0;
+    if (completo) break;
+  }
+  const valoracion = String(out?.valoracion || "").trim().slice(0, 2400);
+  if (!valoracion) throw new Error("respuesta incompleta");
+  const objetivos = (Array.isArray(out?.objetivos) ? out.objetivos : [])
+    .slice(0, 6)
+    .map((o: any) => ({ texto: String(o?.texto || "").trim().slice(0, 80), estado: o?.estado === "conseguido" ? "conseguido" : "en_progreso" }))
+    .filter((o: any) => o.texto);
+  return J({
+    ok: true,
+    valoracion,
+    fase_tecnica: String(out?.fase_tecnica || "").trim().slice(0, 60),
+    reto_titulo: String(out?.reto_titulo || "").trim().slice(0, 80),
+    reto_texto: String(out?.reto_texto || "").trim().slice(0, 400),
+    objetivos,
+    modelo,
+  });
+}
+
+async function subirPdfTemporada(b: any) {
+  const id = String(b?.informe_id || "");
+  if (!UUID.test(id)) return J({ ok: false, error: "Falta el informe." }, 400);
+  const base64 = String(b?.pdf_base64 || "");
+  if (!base64 || base64.length > 6_000_000) return J({ ok: false, error: "PDF no válido." }, 400);
+  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+  if (String.fromCharCode(...bytes.slice(0, 5)) !== "%PDF-") return J({ ok: false, error: "PDF no válido." }, 400);
+  const inf = await admin(`/rest/v1/informes_familia_temporada?select=temporada_id&id=eq.${id}&limit=1`);
+  const temporadaId = Array.isArray(inf) ? String(inf[0]?.temporada_id || "") : "";
+  if (!UUID.test(temporadaId)) return J({ ok: false, error: "Guarda el informe antes de enviarlo." }, 400);
+  const temp = await admin(`/rest/v1/temporadas?select=fecha_fin&id=eq.${temporadaId}&limit=1`);
+  // Se guarda hasta el final de la temporada (y como mínimo 30 días).
+  const fin = Array.isArray(temp) && temp[0]?.fecha_fin ? new Date(`${temp[0].fecha_fin}T23:59:59Z`).getTime() : 0;
+  const expira = Math.max(fin, Date.now() + CADUCA_S * 1000);
+
+  const nombre = String(b?.nombre || "Informe.pdf").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9._-]+/g, "_").slice(0, 120);
+  const ruta = `temporada/${id}/${crypto.randomUUID().slice(0, 8)}-${nombre.endsWith(".pdf") ? nombre : `${nombre}.pdf`}`;
+  await admin(`/storage/v1/object/${BUCKET}/${ruta}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/pdf", "x-upsert": "true" },
+    body: bytes,
+  });
+  let codigo = "";
+  for (let i = 0; i < 4 && !codigo; i++) {
+    const c = codigoNuevo();
+    try {
+      await admin(`/rest/v1/informes_familia_enlaces`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+        body: JSON.stringify({ codigo: c, ruta, informe_temporada_id: id, expira_at: new Date(expira).toISOString() }),
+      });
+      codigo = c;
+    } catch (e) {
+      if (!String((e as Error)?.message || "").includes("409")) throw e;
+    }
+  }
+  if (!codigo) throw new Error("sin código corto");
+  return J({ ok: true, url: `${APP_URL}/?informe=${codigo}`, expira_at: new Date(expira).toISOString() });
 }
 
 async function esCron(req: Request) {
@@ -410,10 +625,13 @@ Deno.serve(async (req) => {
     // 03/12: redactar_v2 solo devuelve texto (no guarda nada); además de coordinación,
     // se puede llamar desde la base de datos con el secreto del cron para probarlo.
     if (b?.action === "redactar_v2" && (await esCron(req))) return await redactarV2(b);
+    if (b?.action === "redactar_temporada" && (await esCron(req))) return await redactarTemporada(b);
     if (!(await autorizado(req))) return J({ ok: false, error: "Solo coordinación." }, 403);
     if (b?.action === "redactar") return await redactar(b);
     if (b?.action === "redactar_v2") return await redactarV2(b);
     if (b?.action === "subir_pdf") return await subirPdf(b);
+    if (b?.action === "redactar_temporada") return await redactarTemporada(b);
+    if (b?.action === "subir_pdf_temporada") return await subirPdfTemporada(b);
     return J({ ok: false, error: "Acción no reconocida." }, 400);
   } catch (e) {
     console.error("mitico-evaluacion-familia", e);
