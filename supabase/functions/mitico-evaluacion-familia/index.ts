@@ -409,6 +409,25 @@ Devuelve SOLO JSON: {"valoracion":"...","fase_tecnica":"...","reto_titulo":"..."
 EJEMPLO DEL TONO (alumna inventada, Navidad; no copies frases):
 {"valoracion":"Carla empezó la temporada en B+ y ya trabaja en C dentro de su grupo estable de los sábados. En los primeros meses el trabajo se centró en el paralelismo y en el apoyo sobre el esquí exterior, que es lo que da estabilidad al giro; ahora encadena giros en paralelo con un ritmo mucho más regular y se mueve sola por la pista grande y en percha y silla.\nEs una esquiadora constante, que escucha la corrección y la lleva a la siguiente bajada. De aquí a final de temporada el foco estará en el canteo: apoyar el canto del esquí para que el giro corte en lugar de derrapar.","fase_tecnica":"Paralelo elemental","reto_titulo":"Canteo en el giro","reto_texto":"Usar el canto del esquí para que el giro corte la nieve. Le dará control a más velocidad y en pendientes más exigentes.","objetivos":[{"texto":"Paralelismo","estado":"conseguido"},{"texto":"Apoyo en el esquí exterior","estado":"conseguido"},{"texto":"Ritmo en el giro","estado":"en_progreso"},{"texto":"Canteo","estado":"en_progreso"}]}`;
 
+const ESQUEMA_TEMPORADA = {
+  type: "object",
+  properties: {
+    valoracion: { type: "string", description: "Dos párrafos separados por \\n." },
+    fase_tecnica: { type: "string" },
+    reto_titulo: { type: "string" },
+    reto_texto: { type: "string" },
+    objetivos: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { texto: { type: "string" }, estado: { type: "string", enum: ["conseguido", "en_progreso"] } },
+        required: ["texto", "estado"],
+      },
+    },
+  },
+  required: ["valoracion", "fase_tecnica", "reto_titulo", "reto_texto", "objetivos"],
+};
+
 function limpiarDatosTemporada(x: any) {
   const t = (v: unknown, n = 200) => String(v ?? "").slice(0, n);
   const lista = (v: unknown, n = 10, m = 80) => (Array.isArray(v) ? v.slice(0, n).map((y) => t(y, m)).filter(Boolean) : []);
@@ -501,8 +520,11 @@ async function redactarTemporada(b: any) {
       json: true,
       nivel: "escribir",
       temperatura: 0.5,
-      maxTokens: 1600,
+      // 03/12: 1600 se quedaba corto en algunos niños (respuesta cortada → «respuesta incompleta»).
+      maxTokens: 3000,
       totalMs: 58000,
+      campos: ["valoracion", "reto_titulo", "reto_texto", "objetivos"],
+      esquema: ESQUEMA_TEMPORADA,
     });
     out = JSON.parse(r.texto);
     modelo = r.modelo;

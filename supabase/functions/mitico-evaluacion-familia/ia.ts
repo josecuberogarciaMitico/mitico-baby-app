@@ -44,6 +44,14 @@ export type PeticionIA = {
   timeoutMs?: number;
   /** Límite total para toda la cadena. */
   totalMs?: number;
+  /**
+   * 03/12: campos que la respuesta JSON debe traer con contenido. Si falta alguno, ese
+   * proveedor cuenta como fallo y se pasa al siguiente (antes llegaba un objeto vacío y el
+   * informe fallaba con «respuesta incompleta»).
+   */
+  campos?: string[];
+  /** 03/12: esquema JSON de la respuesta (solo Claude: se usa en la herramienta «responder»). */
+  esquema?: Record<string, unknown>;
 };
 
 export type RespuestaIA = { texto: string; proveedor: string; modelo: string; ms: number };
@@ -110,13 +118,50 @@ async function cloudflare(p: Paso, req: PeticionIA, signal: AbortSignal): Promis
   return String(d?.choices?.[0]?.message?.content ?? "").trim();
 }
 
+/**
+ * 03/12: a veces Claude mete la respuesta dentro de otro campo ({"respuesta": {...}} o
+ * {"json": "{...}"}). Si el objeto tiene una sola clave y dentro hay un objeto (o un texto
+ * con JSON), se usa ese objeto.
+ */
+function desenvolver(x: any): Record<string, unknown> | null {
+  if (!x || typeof x !== "object" || Array.isArray(x)) return null;
+  const claves = Object.keys(x);
+  if (claves.length === 1) {
+    const v = x[claves[0]];
+    if (v && typeof v === "object" && !Array.isArray(v)) return desenvolver(v) || v;
+    if (typeof v === "string") {
+      const t = limpiarJson(v);
+      if (t) return JSON.parse(t);
+    }
+  }
+  return x;
+}
+
+/** Nombres de los campos pedidos que faltan o vienen vacíos. */
+export function camposQueFaltan(texto: string, campos: string[] = []): string[] {
+  let v: any = null;
+  try { v = JSON.parse(texto); } catch { return campos; }
+  return campos.filter((c) => {
+    const x = v?.[c];
+    return Array.isArray(x) ? x.length === 0 : !String(x ?? "").trim();
+  });
+}
+
 async function anthropic(p: Paso, req: PeticionIA, signal: AbortSignal): Promise<string> {
   if (!ANTHROPIC_KEY) throw new Error("sin clave");
   // Con json: se le ofrece una «herramienta» para entregar la respuesta (tool use), así
   // llega un objeto bien formado (03/12: a veces devolvía texto con JSON mal cerrado).
   // Este modelo no admite forzar la herramienta (tool_choice «tool»): se le pide en el mensaje.
   const conJson = req.json
-    ? { tools: [{ name: "responder", description: "Entrega la respuesta final como objeto JSON con los campos pedidos.", input_schema: { type: "object", additionalProperties: true } }] }
+    ? {
+        tools: [
+          {
+            name: "responder",
+            description: "Entrega la respuesta final como objeto JSON con los campos pedidos.",
+            input_schema: req.esquema || { type: "object", additionalProperties: true },
+          },
+        ],
+      }
     : {};
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -133,9 +178,14 @@ async function anthropic(p: Paso, req: PeticionIA, signal: AbortSignal): Promise
   });
   const d = await r.json().catch(() => null);
   if (!r.ok) throw new Error(`HTTP ${r.status} ${String(d?.error?.message || "").slice(0, 100)}`);
+  // 03/12: si se corta por longitud, la herramienta llega vacía o a medias: es un fallo.
+  if (d?.stop_reason === "max_tokens") throw new Error("cortado por longitud");
   const bloques = Array.isArray(d?.content) ? d.content : [];
   const herramienta = bloques.find((x: any) => x?.type === "tool_use" && x?.input && typeof x.input === "object");
-  if (herramienta) return JSON.stringify(herramienta.input);
+  if (herramienta) {
+    const entrada = desenvolver(herramienta.input);
+    if (entrada && Object.keys(entrada).length) return JSON.stringify(entrada);
+  }
   return bloques
     .filter((x: any) => x?.type === "text")
     .map((x: any) => x?.text || "")
@@ -198,6 +248,11 @@ export async function pedirIA(req: PeticionIA): Promise<RespuestaIA> {
       if (!texto) {
         console.error(`ia ${paso.modelo} respuesta no válida: ${String(bruto).slice(0, 300)}`);
         throw new Error(req.json ? "JSON no válido" : "vacío");
+      }
+      const faltan = req.json ? camposQueFaltan(texto, req.campos) : [];
+      if (faltan.length) {
+        console.error(`ia ${paso.modelo} respuesta incompleta (faltan ${faltan.join(", ")}): ${texto.slice(0, 300)}`);
+        throw new Error(`faltan ${faltan.join(", ")}`);
       }
       const ms = Date.now() - t0;
       console.log(`ia ok ${nivel} ${paso.modelo} ${ms}ms${fallos.length ? ` (antes: ${fallos.join(" | ")})` : ""}`);
