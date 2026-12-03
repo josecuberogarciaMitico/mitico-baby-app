@@ -11,6 +11,7 @@
     "outDir": ".tmp/core-tests"
   },
   "include": [
+    "tests/node-globals.d.ts",
     "src/core/**/*.ts",
     "src/lib/adaptiveReport.ts",
     "src/features/baby/**/*.ts",

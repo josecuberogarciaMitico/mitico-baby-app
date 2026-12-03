@@ -6,7 +6,6 @@ import {
   type TechnicalLevel,
 } from '../core/levels/levelContract';
 import {
-  TECHNICAL_REPORT_SCALE,
   type EvaluacionTecnicaReporte,
   type ValorTecnicoReporte,
 } from '../core/reports/reportTypes';
@@ -15,8 +14,6 @@ export type {
   EvaluacionTecnicaReporte,
   ValorTecnicoReporte,
 } from '../core/reports/reportTypes';
-
-export const ESCALA_TECNICA_REPORTE = TECHNICAL_REPORT_SCALE;
 
 /**
  * El render del formulario debe ser tolerante: una etiqueta vacía, desconocida
@@ -146,34 +143,14 @@ export function resumenEvaluacionTecnica(
     .join(' · ');
 }
 
-export function evaluacionTecnicaInicial(nivel: string, previa: EvaluacionTecnicaReporte = {}) {
-  return Object.fromEntries(
-    competenciasReporte(nivel).map((competencia) => [competencia.id, previa[competencia.id] || 'No trabajado'])
-  ) as EvaluacionTecnicaReporte;
-}
-
 function esOcio(modalidad: string) {
   return String(modalidad || '').toUpperCase().includes('OCIO');
-}
-
-export function opcionesActitudAdaptada(modalidad: string) {
-  return esOcio(modalidad)
-    ? ['Muy buena', 'Buena', 'Correcta', 'Disperso', 'Se bloquea', 'Miedo', 'Cansado', 'No sigue consignas']
-    : ['Muy buena', 'Buena', 'Correcta', 'Disperso', 'Se bloquea', 'Miedo', 'Cansado', 'No escucha', 'Llora'];
 }
 
 export function opcionesIncidenciaAdaptada(modalidad: string) {
   return esOcio(modalidad)
     ? ['Sin incidencia', 'Caída sin importancia', 'Caída con revisión', 'Molestia física', 'Problema de seguridad', 'Problema con material', 'Problema con remonte', 'Conflicto con compañero', 'Abandona la tarea', 'Otro']
     : ['Sin incidencia', 'Llanto', 'Miedo / bloqueo', 'Caída sin importancia', 'Caída con revisión', 'Se separa del grupo', 'No sigue instrucciones', 'Necesita ayuda constante', 'Problema con material', 'Problema con remonte', 'Conflicto con compañero', 'Otro'];
-}
-
-export function opcionesMejoras(nivel: string) {
-  return [...competenciasReporte(nivel).map((item) => item.nombre), 'Autonomía', 'Remontes', 'Actitud / confianza', 'Ha reforzado lo ya aprendido'];
-}
-
-export function opcionesPrioridades(nivel: string) {
-  return [...competenciasReporte(nivel).map((item) => item.nombre), 'Autonomía', 'Remontes', 'Control de velocidad', 'Revisar nivel', 'Seguimiento especial'];
 }
 
 export function opcionesAutonomiaAdaptada(nivel: string) {
@@ -196,18 +173,6 @@ export function ayudaAutonomiaAdaptada(nivel: string) {
     return 'Valora si se mueve y usa los remontes con seguridad y poca ayuda.';
   }
   return 'Valora si sigue la dinámica, los ejercicios y los remontes sin depender del entrenador.';
-}
-
-export function autonomiaLegacy(valor: string) {
-  if (['Necesita ayuda constante', 'Necesita ayuda puntual', 'Autónomo en llano', 'Autónomo en pista pequeña', 'Autónomo en pista grande', 'Autónomo total'].includes(valor)) {
-    return valor;
-  }
-  if (valor === 'Necesita supervisión frecuente') return 'Necesita ayuda constante';
-  if (valor === 'Necesita supervisión puntual') return 'Necesita ayuda puntual';
-  if (valor === 'Autónomo en pista grande con supervisión') return 'Autónomo en pista grande';
-  if (valor === 'Autónomo en la dinámica del grupo') return 'Autónomo en pista grande';
-  if (valor === 'Autónomo en pista y remontes' || valor === 'Autonomía completa') return 'Autónomo total';
-  return 'Necesita ayuda puntual';
 }
 
 export function tecnicaLegacyPorNivel(nivel: string) {

@@ -48,10 +48,6 @@ export function respuestaCapacidades(mensaje: string): string {
   return `Esto es lo que sé hacer sobre la app, señor Cubero (siempre le pido confirmación antes de cambiar nada):\n${LISTA_SABE}\n\n${LISTA_NO_SABE}`;
 }
 
-export function respuestaAimHarderNoDisponible(): string {
-  return 'Cargar los listados de AimHarder de Ocio desde aquí todavía no lo sé hacer, señor Cubero; no es un tema de permisos, es que aún no está construido. Lo de Baby sí: dígame «carga la semana que viene de AimHarder». De momento Ocio se hace como siempre desde la Agenda / Ocio. No he tocado nada.';
-}
-
 // Una orden de cambiar datos que Paco aún no sabe hacer: se dice claro, sin «no tengo permisos».
 export function respuestaOrdenNoSoportada(): string {
   return `Eso todavía no sé hacerlo desde aquí, señor Cubero, y no he cambiado nada. No es un tema de permisos: simplemente aún no está construido. Lo he apuntado para tenerlo en cuenta.\n\nLo que sí sé hacer (siempre con su confirmación antes de tocar nada):\n${LISTA_SABE}\n\n${LISTA_NO_SABE}`;

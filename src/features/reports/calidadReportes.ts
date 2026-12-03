@@ -394,11 +394,6 @@ export function calidadPorEntrenador(filas: ReporteParaCalidad[], hoyIso: string
     );
 }
 
-/** Nota media del equipo (todos los reportes puntuables del periodo). */
-export function notaEquipo(items: RasgosReporte[]): number | null {
-  return periodo(items).nota;
-}
-
 /**
  * El periodo de la tarjeta del entrenador: últimos 7 días o, si ahí tiene
  * menos de MINIMO_REPORTES (contando los pendientes), sus últimos reportes.

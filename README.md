@@ -39,7 +39,6 @@ Consulta primero:
 
 La configuración frontend usa una clave publicable de Supabase. No añadir `service_role`, contraseñas ni claves privadas al frontend. Las pruebas contra datos reales deben comenzar en navegación/lectura. Cualquier escritura posterior debe limitarse a registros TEST y rollback.
 
-`auditoria-app/` se conserva únicamente como referencia auxiliar heredada de la entrega de Work; no es una copia completa del V1 y no sustituye al commit oficial de GitHub.
 
 
 ## Blindaje de arquitectura de App.tsx

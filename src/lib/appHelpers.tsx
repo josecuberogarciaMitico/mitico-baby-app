@@ -11,37 +11,6 @@ import {
   type TechnicalLevel,
 } from '../core/levels/levelContract';
 
-export function AyudaReporteEntrenador({ nivel }: { nivel?: string | null }) {
-  const perfil = perfilAyudaReporteEntrenador(nivel);
-
-  const filas = [
-    ['Nivel', perfil.nivel],
-    ['Técnica', perfil.tecnica],
-    ['Autonomía', perfil.autonomia],
-    ['Remontes', perfil.remontes],
-    ['Qué escribir', perfil.observacion],
-    ['Siguiente paso', perfil.recomendacion],
-  ];
-
-  return (
-    <div style={ayudaReporteEntrenadorContenido}>
-      <p style={{ margin: '0 0 8px', color: '#475569' }}>
-        Guía orientativa para no inventar el reporte. El entrenador ajusta según lo visto en pista.
-      </p>
-      <table style={tablaAyudaReporteEntrenador}>
-        <tbody>
-          {filas.map(([campo, criterio]) => (
-            <tr key={campo}>
-              <th style={celdaTituloAyudaReporte}>{campo}</th>
-              <td style={celdaTextoAyudaReporte}>{criterio}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
 export function perfilAyudaReporteEntrenador(nivel?: string | null) {
   const parsed = parseTechnicalLevel(nivel);
 
@@ -415,11 +384,6 @@ export function extraerObservacionesVisualesGrupoApp(texto: string | null | unde
     });
 
   return Array.from(new Set(lineas)).slice(0, maxLineas);
-}
-
-export function grupoNivelAFormulario(nombreGrupo: string) {
-  const parsed = parseTechnicalLevel(nombreGrupo);
-  return parsed.status === 'VALID' ? parsed.level : null;
 }
 
 export const layout: React.CSSProperties = {
@@ -1113,29 +1077,10 @@ export const tituloMarcaApp: React.CSSProperties = {
   lineHeight: 1,
 };
 
-export const chuletaGeneralApp: React.CSSProperties = {
-  maxWidth: 560,
-  padding: '10px 12px',
-  borderRadius: 16,
-  background: 'rgba(255,255,255,0.78)',
-  border: '1px solid rgba(148,163,184,0.30)',
-  backdropFilter: 'blur(10px)',
-};
-
 export const summaryChuletaApp: React.CSSProperties = {
   cursor: 'pointer',
   fontWeight: 900,
   color: '#172033',
-};
-
-export const chuletaGridApp: React.CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
-  gap: 10,
-  marginTop: 10,
-  color: '#475569',
-  fontSize: 13,
-  lineHeight: 1.35,
 };
 
 export function menuBloqueColor(color: string, fondo: string): React.CSSProperties {
@@ -1418,21 +1363,6 @@ export const badgeIntensivoEntrenador: React.CSSProperties = {
   fontWeight: 'bold',
   fontSize: 13,
   marginBottom: 8,
-};
-
-
-export const semanaTrabajoActivaApp: React.CSSProperties = {
-  marginTop: 10,
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: 8,
-  padding: '8px 12px',
-  borderRadius: 999,
-  background: 'rgba(15,118,110,0.10)',
-  color: '#0f766e',
-  border: '1px solid rgba(15,118,110,0.18)',
-  fontSize: 13,
-  fontWeight: 800,
 };
 
 export const vistaEntrenadorShell: React.CSSProperties = {

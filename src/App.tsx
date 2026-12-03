@@ -4226,7 +4226,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
 
     // Reporte por focos: valida y calcula ritmo, mejoras, prioridades y progresión inicial.
     const preparado = prepararEnvioReporteFocos(formReporte, nivelPartidaReporte);
-    if (!preparado.ok) {
+    if (preparado.ok === false) {
       mostrarErrorReporte(preparado.error);
       return;
     }

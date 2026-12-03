@@ -105,7 +105,6 @@ export function nombreBonito(valor: string | null | undefined) {
 // ---------- Días y horas ------------------------------------------------------------
 
 const DIAS_CORTOS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
-const DIAS_LARGOS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 
 const DIA_POR_NOMBRE: Record<string, number> = {
   lunes: 1,
@@ -135,12 +134,6 @@ export function etiquetaDia(fechaIso: string) {
   const fecha = new Date(`${fechaIso}T12:00:00`);
   const [, mes, dia] = fechaIso.slice(0, 10).split('-');
   return `${DIAS_CORTOS[fecha.getDay()]} ${dia}/${mes}`;
-}
-
-export function etiquetaDiaLargo(fechaIso: string) {
-  const fecha = new Date(`${fechaIso}T12:00:00`);
-  const [, mes, dia] = fechaIso.slice(0, 10).split('-');
-  return `${DIAS_LARGOS[fecha.getDay()]} ${dia}/${mes}`;
 }
 
 export function horaCorta(valor: string | null | undefined) {
@@ -409,10 +402,6 @@ export function filtrarTurnos<T extends { sesion: AgendaSesionDirectaApp }>(
     if (dif > 45) lista = [];
   }
   return lista;
-}
-
-export function mismaSemana(a: string, b: string) {
-  return mondayOfIsoWeek(a) === mondayOfIsoWeek(b);
 }
 
 export function turnosDeLaSemana(turnos: TurnoBaby[], fechaReferencia: string) {

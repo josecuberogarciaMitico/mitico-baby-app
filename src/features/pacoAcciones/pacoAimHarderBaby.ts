@@ -56,10 +56,6 @@ function propuestaViva() {
   return propuesta;
 }
 
-export function hayPropuestaAimHarder() {
-  return propuestaViva() !== null;
-}
-
 function estadoHttp(error: unknown) {
   return (error as { status?: number } | null)?.status;
 }

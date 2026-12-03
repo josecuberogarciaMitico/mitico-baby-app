@@ -700,10 +700,10 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pantalla, semanaAgendaActiva, firmaSesionesSemanaTablero, firmaGruposAgenda]);
 
-  const entrenadoresActivosTablero = new Set(
+  const entrenadoresActivosTablero = new Set<string>(
     (entrenadores || []).filter((e: { activo?: boolean }) => e.activo).map((e: { entrenador_id: string }) => String(e.entrenador_id))
   );
-  const pendientesTablero = pendientesSemana(
+  const pendientesTablero = pendientesSemana<SesionAgendaOperativa>(
     diasTableroSemana,
     hoyTableroSemana,
     (s) => sessionTrainerCoverage(s, agendaTrainerAssignmentRows),
