@@ -224,7 +224,9 @@ export function InformesFamiliaTemporada({ modalidad, tipo, alumnos, onClose, su
   }
 
   async function redactarNoAprobados() {
-    const faltan = ordenados.filter((a) => !edicionDe(a.alumno_id).aprobado && sesionesDe(a) > 0);
+    // 03/12 (Jose: «que redacte solo los que faltan, si no gasto tokens innecesarios»): solo los
+    // que no tienen texto. Para rehacer uno ya redactado está «Rehacer con IA» en su ficha.
+    const faltan = ordenados.filter((a) => !edicionDe(a.alumno_id).valoracion && sesionesDe(a) > 0);
     setError('');
     let hechos = 0;
     for (const a of faltan) {
@@ -559,17 +561,19 @@ export function InformesFamiliaTemporada({ modalidad, tipo, alumnos, onClose, su
                 Revisar y aprobar ({porRevisar.length}) →
               </button>
             )}
-            <button
-              type="button"
-              className={revisarPrimero && !ocupado ? 'ifa-sec' : 'ifa-principal'}
-              disabled={Boolean(ocupado) || Boolean(cargandoReportes)}
-              onClick={() => void redactarNoAprobados()}
-            >
-              {ocupado || `✨ ${revisarPrimero ? 'Volver a redactar' : 'Redactar con IA'} los no aprobados (${noAprobados})`}
-            </button>
+            {(sinRedactar > 0 || ocupado) && (
+              <button
+                type="button"
+                className="ifa-principal"
+                disabled={Boolean(ocupado) || Boolean(cargandoReportes)}
+                onClick={() => void redactarNoAprobados()}
+              >
+                {ocupado || `✨ Redactar con IA los que faltan (${sinRedactar})`}
+              </button>
+            )}
             {revisarPrimero && !ocupado && (
               <p className="ifa-nota">
-                Ya están redactados. Ábrelos uno a uno, léelos, retoca si quieres y pulsa «Aprobar y siguiente». Solo los aprobados se pueden enviar.
+                Ya están redactados. Ábrelos uno a uno, léelos, retoca si quieres y pulsa «Aprobar y siguiente». Solo los aprobados se pueden enviar. Si uno no te convence, dentro tienes «Rehacer con IA».
               </p>
             )}
           </>

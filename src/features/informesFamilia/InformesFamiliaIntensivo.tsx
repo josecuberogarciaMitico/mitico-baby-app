@@ -516,17 +516,16 @@ export function InformesFamiliaIntensivo({ intensivoId, intensivo, registros, di
                   Revisar y aprobar ({porRevisar.length}) →
                 </button>
               )}
-              <button
-                type="button"
-                className={revisarPrimero && !ocupado ? 'ifa-sec' : 'ifa-principal'}
-                disabled={Boolean(ocupado)}
-                onClick={() => void redactarFaltan(true)}
-              >
-                {ocupado || `✨ ${revisarPrimero ? 'Volver a redactar' : 'Redactar con IA'} los no aprobados (${noAprobados})`}
-              </button>
+              {/* 03/12 (Jose: «que redacte solo los que faltan»): no vuelve a redactar borradores
+                  (gasta IA). Para rehacer uno, «Rehacer con IA» dentro de su informe. */}
+              {(sinTexto > 0 || ocupado) && (
+                <button type="button" className="ifa-principal" disabled={Boolean(ocupado)} onClick={() => void redactarFaltan()}>
+                  {ocupado || `✨ Redactar con IA los que faltan (${sinTexto})`}
+                </button>
+              )}
               {revisarPrimero && !ocupado && (
                 <p className="ifa-nota">
-                  Ya están redactados. Ábrelos uno a uno, léelos, retoca si quieres y pulsa «Aprobar y siguiente». Solo los aprobados se pueden enviar.
+                  Ya están redactados. Ábrelos uno a uno, léelos, retoca si quieres y pulsa «Aprobar y siguiente». Solo los aprobados se pueden enviar. Si uno no te convence, dentro tienes «Rehacer con IA».
                 </p>
               )}
             </>
