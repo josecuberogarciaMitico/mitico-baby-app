@@ -74,7 +74,6 @@ import {
   avisoInline,
   avisoNeutral,
   avisoPendiente,
-  avisoReportePendiente,
   ayudaDesplegableCompacta,
   ayudaReporteEntrenadorCaja,
   ayudaReporteEntrenadorContenido,
@@ -110,7 +109,6 @@ import {
   cabeceraEntrenadorMovil,
   cabeceraMarcaApp,
   cabeceraPantalla,
-  cabeceraPantallaMovil,
   cabeceraSemanaMovil,
   capitalizarPrimera,
   celdaTextoAyudaReporte,
@@ -119,10 +117,6 @@ import {
   chipDiaIntensivoVacio,
   chipResumenCursoIntensivo,
   chuletaEntrenadorMini,
-  cierreJoseCaja,
-  cierreJoseGrid,
-  cierreJoseItem,
-  cierreJoseLabel,
   coloresModalidadAgenda,
   contadorGrandeMovil,
   contadorNinosMovil,
@@ -143,8 +137,6 @@ import {
   extraerObservacionesVisualesGrupoApp,
   filaAlumnoAsistencia,
   filaAlumnoEntrenadorMovil,
-  formatearAlumnosDetalle,
-  formatearAlumnosPlanning,
   formatearEuros,
   formatearFecha,
   formatearObservaciones,
@@ -174,7 +166,6 @@ import {
   menuTituloColor,
   metricCardIntensivo,
   miniBadge,
-  miniBadgeVerde,
   miniMetrica,
   miniTarjeta,
   miniTarjetaBlanca,
@@ -201,10 +192,8 @@ import {
   tabEntrenadorModerno,
   tarjeta,
   tarjetaEntrenadorMovil,
-  tarjetaInicioAlerta,
   tarjetaInicioEstado,
   tarjetaInicioOk,
-  tarjetaInicioRojo,
   tarjetaIntensivoCurso,
   tarjetaModernaIntensivos,
   tarjetaMovilVacia,
@@ -538,10 +527,6 @@ import { OperationalAnalysisScreen } from './features/analysis/OperationalAnalys
 import { QuickHelp } from './features/shell/QuickHelp';
 import { WhatsAppManagementScreen } from './features/communications/WhatsAppManagementScreen';
 import {
-  LoadedListingsScreen,
-  PlanningHistoryScreen,
-} from './features/operations/PlanningAndListingsScreens';
-import {
   babyClassHours as horasClaseBabyAimHarder,
   normalizeBabyAttendees,
   uniqueBabyClasses,
@@ -594,7 +579,6 @@ import { OcioStudentsScreen } from './features/ocio/OcioStudentsScreen';
 import { OcioEvaluationsScreen } from './features/ocio/OcioEvaluationsScreen';
 import {
   OcioChangesScreen,
-  OcioReviewScreen,
   OcioWeekScreen,
 } from './features/ocio/OcioOperationalScreens';
 import {
@@ -635,7 +619,6 @@ import {
   isAttendanceUnconfirmed,
   isMissingReport,
   pendingStudentsForTrainer,
-  planningGroupStatus,
   selectStudentsForTrainerGroups,
   selectTrainerVisibleGroups,
   summarizeOperationalDashboard,
@@ -804,29 +787,6 @@ type AvisoJose = {
   bloque: string;
   contador: number;
   descripcion: string;
-};
-
-type DetalleGrupo = {
-  fecha: string;
-  hora_inicio: string;
-  hora_fin: string;
-  modalidad: string;
-  grupo_id: string;
-  nombre_grupo: string;
-  nivel_grupo: string;
-  pista: string;
-  punto_encuentro: string;
-  estado_grupo: string;
-  ratio_ok: boolean;
-  excepcion_ratio: boolean;
-  entrenadores: string | null;
-  alumnos_detalle: string | null;
-  total_alumnos: number;
-  trabajo_diario: string | null;
-  trabajo_diario_revisado: boolean;
-  observaciones_importantes: string | null;
-  publicado: boolean;
-  cancelado: boolean;
 };
 
 type AlumnoBabyFichaApp = {
@@ -1020,14 +980,6 @@ function esNombreGrupoParticularApp(
     .trim()
     .toUpperCase()
     .startsWith('PARTICULAR ·');
-}
-
-function puntoEncuentroVisibleGrupoApp(
-  nombreGrupo: string | null | undefined,
-  puntoEncuentro: string | null | undefined
-) {
-  if (esNombreGrupoParticularApp(nombreGrupo)) return 'CON JOSE';
-  return String(puntoEncuentro || '').trim() || '-';
 }
 
 type AppContenidoProps = {
@@ -1341,7 +1293,6 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
     | 'agenda'
     | 'resumenDia'
     | 'inicio'
-    | 'planning'
     | 'entrenador'
     | 'alumnos'
     | 'ocioAlumnos'
@@ -1349,7 +1300,6 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
     | 'ocioSemana'
     | 'ocioCambios'
     | 'ocioEvaluaciones'
-    | 'revisionOcio'
     | 'entrenadores'
     | 'usuarios'
     | 'whatsappDireccion'
@@ -1361,7 +1311,6 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
     | 'temporadas'
     | 'analisis'
     | 'intensivos'
-    | 'listados'
     | 'mensajes'
   >(esEntrenadorApp ? 'entrenador' : 'inicio');
 
@@ -1682,10 +1631,6 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
     leerStorageApp('mitico_semana_trabajo', '')
   );
   const [planning, setPlanning] = useState<GrupoPlanning[]>([]);
-  const [filtroPlanning, setFiltroPlanning] = useState<
-    'todos' | 'pendientes' | 'cerrados' | 'sin_publicar'
-  >('todos');
-  const [detalle, setDetalle] = useState<DetalleGrupo | null>(null);
   const [whatsappGruposApp, setWhatsappGruposApp] = useState<
     WhatsappGrupoApp[]
   >([]);
@@ -2248,10 +2193,6 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
     useState(false);
 
   const [listados, setListados] = useState<ListadoApp[]>([]);
-  const [busquedaListados, setBusquedaListados] = useState('');
-  const [filtroListados, setFiltroListados] = useState<
-    'todos' | 'pendientes' | 'altas' | 'no_encontrados' | 'fuera_plazo'
-  >('todos');
 
   const [snowZoneModo, setSnowZoneModo] =
     useState<SnowZoneModoApp>('mensual');
@@ -2428,13 +2369,6 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
   const [anadirPistaDestino, setAnadirPistaDestino] = useState('');
   const [guardandoAjustePista, setGuardandoAjustePista] = useState(false);
   const [mensajeAjustePista, setMensajeAjustePista] = useState('');
-  const [busquedaRevisionOcio, setBusquedaRevisionOcio] = useState('');
-  const [filtroRevisionOcio, setFiltroRevisionOcio] = useState<
-    'todos' | 'cambios' | 'sin_grupo' | 'sin_reportes'
-  >('cambios');
-  const [destinoRevisionOcio, setDestinoRevisionOcio] = useState<
-    Record<string, string>
-  >({});
   const [ultimaDescargaBackupSemana, setUltimaDescargaBackupSemana] =
     useState('');
   const [semanaBackupSeleccionada, setSemanaBackupSeleccionada] =
@@ -3799,7 +3733,6 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
   async function cargarInicio() {
     setCargando(true);
     setError('');
-    setDetalle(null);
 
     try {
       const [
@@ -3878,7 +3811,6 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
   async function actualizarTodo() {
     setCargando(true);
     setError('');
-    setDetalle(null);
 
     try {
       const [
@@ -3945,7 +3877,6 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
   async function cargarPlanning() {
     setCargando(true);
     setError('');
-    setDetalle(null);
 
     try {
       const data = await consultarSupabase<GrupoPlanning>(
@@ -3977,7 +3908,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
   }
 
   async function cargarGruposEntrenador(silencioso = false) {
-    if (!silencioso) { setCargando(true); setDetalle(null); }
+    if (!silencioso) { setCargando(true); }
     setError('');
 
     try {
@@ -4295,7 +4226,6 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
   async function cargarAlumnos() {
     setCargando(true);
     setError('');
-    setDetalle(null);
 
     try {
       const [data, ocioData, babyData, ritmosData, perfilesData] =
@@ -8236,7 +8166,6 @@ NO se borrarán grupos, reportes, asistencia ni cobros.`
   async function cargarEntrenadores() {
     setCargando(true);
     setError('');
-    setDetalle(null);
 
     try {
       const data = await consultarSupabase<EntrenadorResumen>(
@@ -8780,7 +8709,6 @@ Gracias!`;
     if (!silencioso) {
       setCargando(true);
       setError('');
-      setDetalle(null);
     }
 
     try {
@@ -8944,7 +8872,6 @@ Gracias!`;
   async function cargarReportesPendientes() {
     setCargando(true);
     setError('');
-    setDetalle(null);
 
     try {
       const data = await consultarSupabase<ReportePendiente>(
@@ -8972,7 +8899,6 @@ Gracias!`;
 
     setCargando(true);
     setError('');
-    setDetalle(null);
 
     try {
       const [resumenData, detalleData] = await Promise.all([
@@ -9495,7 +9421,6 @@ Gracias!`;
   async function cargarIntensivos() {
     setCargando(true);
     setError('');
-    setDetalle(null);
 
     try {
       const [
@@ -12714,7 +12639,6 @@ async function abrirGestionOperativaIntensivoDia(
   async function cargarListados() {
     setCargando(true);
     setError('');
-    setDetalle(null);
 
     try {
       const data = await consultarSupabase<ListadoApp>(
@@ -16518,34 +16442,6 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
     }
   }
 
-
-  async function cargarDetalleGrupo(
-    nombreGrupo: string,
-    fecha: string,
-    horaInicio: string
-  ) {
-    setCargando(true);
-    setError('');
-
-    try {
-      const filtroNombre = encodeURIComponent(`eq.${nombreGrupo}`);
-      const filtroFecha = encodeURIComponent(`eq.${fecha}`);
-      const filtroHora = encodeURIComponent(`eq.${horaInicio}`);
-
-      const data = await consultarSupabase<DetalleGrupo>(
-        'v_detalle_grupos',
-        `select=*&nombre_grupo=${filtroNombre}&fecha=${filtroFecha}&hora_inicio=${filtroHora}`
-      );
-
-      setDetalle(data[0] || null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error desconocido');
-      setDetalle(null);
-    }
-
-    setCargando(false);
-  }
-
   useEffect(() => {
     if (pantalla !== 'inicio') return;
     void cargarInicio();
@@ -16572,7 +16468,6 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
       cargarDisponibilidad();
       cargarAlumnos();
     }
-    if (pantalla === 'planning') cargarPlanning();
     if (pantalla === 'entrenador') {
       cargarGruposEntrenador();
       cargarDisponibilidad();
@@ -16603,11 +16498,6 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
     if (pantalla === 'ocioEvaluaciones') {
       // Solo cargamos el censo Ocio. Las evaluaciones se generan manualmente.
       cargarOcioAlumnos();
-    }
-    if (pantalla === 'revisionOcio') {
-      cargarOcioAlumnos();
-      cargarOcioGrupos();
-      cargarOcioCambios();
     }
     if (pantalla === 'ocioSemana') {
       cargarWhatsappGruposApp();
@@ -16660,7 +16550,6 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
       cargarDisponibilidad();
       cargarEntrenadores();
     }
-    if (pantalla === 'listados') cargarListados();
   }, [pantalla]);
 
   // Un error de otra pantalla no se queda pegado al cambiar de pantalla.
@@ -17317,19 +17206,6 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
     };
   });
 
-  const ocioRevisionFiltrada = ocioRevisionBase.filter((alumno) => {
-    const texto = `${alumno.alumno} ${alumno.nivel_usado || ''} ${
-      alumno.grupo_estable || ''
-    } ${alumno.recomendacion_revision}`.toLowerCase();
-    const coincideBusqueda = texto.includes(busquedaRevisionOcio.toLowerCase());
-    const coincideFiltro =
-      filtroRevisionOcio === 'todos' ||
-      (filtroRevisionOcio === 'cambios' && alumno.necesita_cambio_revision) ||
-      (filtroRevisionOcio === 'sin_grupo' && alumno.sin_grupo_revision) ||
-      (filtroRevisionOcio === 'sin_reportes' && alumno.sin_reportes_revision);
-    return coincideBusqueda && coincideFiltro;
-  });
-
   const intensivosControlFino = panelControlIntensivo.map((panel) => {
     const faltanSesiones = Math.max(0, 4 - Number(panel.total_dias || 0));
     const incompleto =
@@ -17614,25 +17490,6 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
     }
 
     return coincideBusqueda && coincideFiltro && coincideMes;
-  });
-
-  const listadosFiltrados = listados.filter((listado) => {
-    const texto = `${listado.semana || ''} ${listado.modalidad} ${
-      listado.estado
-    } ${listado.fecha}`.toLowerCase();
-
-    const coincideBusqueda = texto.includes(busquedaListados.toLowerCase());
-
-    const coincideFiltro =
-      filtroListados === 'todos' ||
-      (filtroListados === 'pendientes' &&
-        Number(listado.pendientes_revisar || 0) > 0) ||
-      (filtroListados === 'altas' && Number(listado.altas_nuevas || 0) > 0) ||
-      (filtroListados === 'no_encontrados' &&
-        Number(listado.no_encontrados || 0) > 0) ||
-      (filtroListados === 'fuera_plazo' && listado.fuera_de_plazo);
-
-    return coincideBusqueda && coincideFiltro;
   });
 
   const disponibilidadPorEntrenador = agruparPorEntrenador(
@@ -17994,7 +17851,6 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
 
     setCargando(true);
     setError('');
-    setDetalle(null);
 
     try {
       let semanaDisponibilidadObjetivo =
@@ -18716,40 +18572,6 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
   const grupoReporteActivo = reporteActivo
     ? gruposEntrenador.find((grupo) => grupo.grupo_id === reporteActivo.grupo_id) || null
     : null;
-
-
-  function calcularEstadoPlanning(grupo: GrupoPlanning) {
-    return planningGroupStatus(
-      grupo,
-      alumnosReporteEntrenador,
-      gruposEntrenador
-    );
-  }
-
-  const planningFiltrado = planning.filter((grupo) => {
-    const estado = calcularEstadoPlanning(grupo);
-
-    if (filtroPlanning === 'sin_publicar') return estado === 'Sin publicar';
-    if (filtroPlanning === 'cerrados') return estado === 'Grupo cerrado';
-    if (filtroPlanning === 'pendientes') {
-      return estado !== 'Grupo cerrado' && estado !== 'Sin publicar';
-    }
-
-    return true;
-  });
-
-  const totalPlanningPendientes = planning.filter((grupo) => {
-    const estado = calcularEstadoPlanning(grupo);
-    return estado !== 'Grupo cerrado' && estado !== 'Sin publicar';
-  }).length;
-
-  const totalPlanningCerrados = planning.filter(
-    (grupo) => calcularEstadoPlanning(grupo) === 'Grupo cerrado'
-  ).length;
-
-  const totalPlanningSinPublicar = planning.filter(
-    (grupo) => calcularEstadoPlanning(grupo) === 'Sin publicar'
-  ).length;
 
   function sesionesDelDiaAgenda(fecha: string) {
     return sesionesAgenda.filter((sesion) => sesion.fecha === fecha);
@@ -21110,45 +20932,6 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
         }}
       />
 
-      {pantalla === 'revisionOcio' && (
-        <OcioReviewScreen
-          ctx={{
-            agendaCabeceraLinea,
-            asignarAlumnoGrupoOcio,
-            botonPrincipal,
-            botonSecundario,
-            busquedaRevisionOcio,
-            cabeceraPantallaMovil,
-            cargarOcioAlumnos,
-            cargarOcioCambios,
-            cargarOcioGrupos,
-            destinoRevisionOcio,
-            etiquetaSuperior,
-            filtroRevisionOcio,
-            gridFormulario,
-            gridResumenInicio,
-            horaCorta,
-            inputCampo,
-            labelCampo,
-            miniBadge,
-            miniBadgeVerde,
-            ocioGrupos,
-            ocioRevisionBase,
-            ocioRevisionFiltrada,
-            pantalla,
-            renderAyudaRapidaPantallaApp,
-            selectCampo,
-            setBusquedaRevisionOcio,
-            setDestinoRevisionOcio,
-            setFiltroRevisionOcio,
-            tarjeta,
-            tarjetaEntrenadorMovil,
-            tarjetaInicioAlerta,
-            tarjetaInicioRojo,
-            tarjetaMovilVacia,
-          }}
-        />
-      )}
       {pantalla === 'agenda' && (
         <AgendaScreen
           ctx={{
@@ -21828,51 +21611,6 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
           }}
         />
       )}
-      <PlanningHistoryScreen
-        ctx={{
-          alumnosReporteEntrenador,
-          avisoCompleto,
-          avisoNeutral,
-          avisoPendiente,
-          avisoReportePendiente,
-          bloqueTexto,
-          botonMenu,
-          botonPeligro,
-          botonPrincipal,
-          botonSecundario,
-          cabeceraPantalla,
-          cargando,
-          cargarDetalleGrupo,
-          cargarPlanning,
-          cierreJoseCaja,
-          cierreJoseGrid,
-          cierreJoseItem,
-          cierreJoseLabel,
-          despublicarGrupo,
-          detalle,
-          esNombreGrupoParticularApp,
-          filtroPlanning,
-          formatearAlumnosDetalle,
-          formatearAlumnosPlanning,
-          formatearFecha,
-          formatearObservaciones,
-          formatearTrabajoDiario,
-          gruposEntrenador,
-          nombreGrupoVisualApp,
-          pantalla,
-          planning,
-          planningFiltrado,
-          publicarGrupo,
-          puntoEncuentroVisibleGrupoApp,
-          renderAyudaRapidaPantallaApp,
-          setDetalle,
-          setFiltroPlanning,
-          tarjeta,
-          totalPlanningCerrados,
-          totalPlanningPendientes,
-          totalPlanningSinPublicar,
-        }}
-      />
 
 
 
@@ -23591,25 +23329,6 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
           volcarListadoAlumnosIntensivo,
         })}
 
-      <LoadedListingsScreen
-        ctx={{
-          botonMenu,
-          buscador,
-          busquedaListados,
-          cabeceraPantalla,
-          cargando,
-          cargarListados,
-          error,
-          filtroListados,
-          formatearFecha,
-          listadosFiltrados,
-          pantalla,
-          renderAyudaRapidaPantallaApp,
-          setBusquedaListados,
-          setFiltroListados,
-          tarjeta,
-        }}
-      />
 
 
 

@@ -230,18 +230,3 @@ export function buildFamilyReportBase(
     'Redactar para la familia un informe breve, positivo, claro y profesional. No inventar datos. Priorizar evolución, mejoras reales, observaciones útiles y próximos objetivos; no copiar una lista técnica completa de campos.',
   ].join('\n');
 }
-
-export function compactFamilyReportPreview(value: string): string {
-  if (!value.trim() || /preparando|cargando/i.test(value)) return value;
-  const lines = value.split(/\r?\n/).map((line) => line.trim());
-  return [
-    lines.find((line) => line.startsWith('Nivel actual')),
-    lines.find((line) => line.startsWith('Periodo:')),
-    lines.find((line) => line.startsWith('Reportes analizados:')),
-    lines.find((line) => line.startsWith('• Nivel:')),
-    lines.find((line) => line.startsWith('• Técnica:')),
-  ]
-    .filter((line): line is string => Boolean(line))
-    .slice(0, 5)
-    .join('\n');
-}

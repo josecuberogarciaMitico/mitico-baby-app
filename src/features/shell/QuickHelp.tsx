@@ -88,17 +88,6 @@ export function QuickHelp({ pantalla }: QuickHelpProps) {
           'Comprueba que el cambio se refleja correctamente en grupos y recomendaciones.',
         ],
       },
-      revisionOcio: {
-        titulo: 'Ocio · revisión de evolución',
-        descripcion:
-          'Flujo para decidir cambios de nivel o grupo con evidencia suficiente.',
-        pasos: [
-          'Revisa reportes, nivel usado, técnica, autonomía y ritmo.',
-          'Detecta alumnos cuyo nivel o grupo ya no encaja con lo observado.',
-          'Mantén, sube, baja o revisa manualmente sin decidir por un único dato aislado.',
-          'Comprueba que el grupo final siga siendo compatible con pista, edad, ritmo y ratio.',
-        ],
-      },
       intensivos: {
         titulo: 'Intensivos',
         descripcion:
@@ -227,27 +216,6 @@ export function QuickHelp({ pantalla }: QuickHelpProps) {
           'Asigna únicamente el rol que necesita.',
           'Revisa la invitación hasta que el acceso quede activo.',
           'Desactiva el acceso cuando deje de ser necesario.',
-        ],
-      },
-      planning: {
-        titulo: 'Planning',
-        descripcion:
-          'Flujo para revisar el cuadrante antes de usarlo como referencia operativa.',
-        pasos: [
-          'Selecciona la semana correcta.',
-          'Revisa grupos, turnos, alumnos, pista, entrenador y publicación.',
-          'Resuelve huecos, ratios o datos incompletos antes de darlo por válido.',
-        ],
-      },
-      listados: {
-        titulo: 'Listados',
-        descripcion:
-          'Flujo para revisar importaciones y resolver incidencias del listado.',
-        pasos: [
-          'Comprueba fecha, turno, modalidad y número de nombres detectados.',
-          'Resuelve no encontrados y duplicados antes de continuar.',
-          'Revisa las altas nuevas y sus datos mínimos.',
-          'Confirma que la sesión final contiene exactamente los alumnos reales.',
         ],
       },
     };

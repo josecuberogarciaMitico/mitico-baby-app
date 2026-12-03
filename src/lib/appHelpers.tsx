@@ -178,55 +178,6 @@ export function agruparGruposPorEntrenador(items: GrupoEntrenadorApp[]) {
   return Array.from(mapa.values());
 }
 
-export function formatearAlumnosDetalle(texto: string | null) {
-  if (!texto) {
-    return <p style={{ margin: 0 }}>Sin alumnos en el grupo</p>;
-  }
-
-  const lineas = texto
-    .split('\n')
-    .map((linea) => linea.trim())
-    .filter(Boolean);
-
-  return (
-    <div style={{ display: 'grid', gap: 10 }}>
-      {lineas.map((linea, index) => {
-        const partes = linea.split(' · ');
-        const nombre = partes[0] || linea;
-        const info = partes.slice(1).join(' · ');
-
-        return (
-          <div key={`${nombre}-${index}`} style={miniTarjeta}>
-            <p style={{ margin: 0, fontWeight: 'bold' }}>- {nombre}</p>
-            {info && <p style={{ margin: '6px 0 0 14px' }}>{info}</p>}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-export function formatearAlumnosPlanning(texto: string | null) {
-  if (!texto) {
-    return <p style={{ margin: 0 }}>Sin alumnos</p>;
-  }
-
-  const lineas = texto
-    .split('\n')
-    .map((linea) => linea.trim())
-    .filter(Boolean);
-
-  return (
-    <ul style={{ margin: 0, paddingLeft: 22 }}>
-      {lineas.map((linea, index) => (
-        <li key={`${linea}-${index}`} style={{ marginBottom: 6 }}>
-          {linea.replace(/^[-•]\s*/, '')}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 export function formatearTrabajoDiario(texto: string | null) {
   if (!texto) {
     return <p style={{ margin: 0 }}>Sin trabajo diario definido.</p>;
@@ -632,16 +583,6 @@ export const avisoPendiente: React.CSSProperties = {
   fontWeight: 'bold',
 };
 
-export const avisoReportePendiente: React.CSSProperties = {
-  margin: '10px 0',
-  padding: '8px 10px',
-  borderRadius: 8,
-  background: '#fef2f2',
-  border: '1px solid #b91c1c',
-  color: '#b91c1c',
-  fontWeight: 'bold',
-};
-
 export const avisoNeutral: React.CSSProperties = {
   margin: '10px 0',
   padding: '8px 10px',
@@ -668,35 +609,6 @@ export const formularioCaja: React.CSSProperties = {
   borderRadius: 10,
   border: '1px solid #111',
   background: '#fff',
-};
-
-export const cierreJoseCaja: React.CSSProperties = {
-  margin: '12px 0',
-  padding: 12,
-  borderRadius: 10,
-  border: '1px solid #ddd',
-  background: '#fafafa',
-};
-
-export const cierreJoseGrid: React.CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
-  gap: 8,
-  marginTop: 10,
-};
-
-export const cierreJoseItem: React.CSSProperties = {
-  display: 'grid',
-  gap: 4,
-  padding: 10,
-  borderRadius: 8,
-  background: '#fff',
-  border: '1px solid #e5e5e5',
-};
-
-export const cierreJoseLabel: React.CSSProperties = {
-  fontSize: 12,
-  color: '#555',
 };
 
 export const gridFormulario: React.CSSProperties = {
@@ -1113,19 +1025,6 @@ export const menuBloqueApp: React.CSSProperties = menuBloqueColor('#64748b', '#f
 
 export const menuTituloApp: React.CSSProperties = menuTituloColor('#64748b');
 
-export const cabeceraPantallaMovil: React.CSSProperties = {
-  display: 'flex',
-  justifyContent: 'space-between',
-  gap: 12,
-  flexWrap: 'wrap',
-  alignItems: 'flex-start',
-  background: 'rgba(255,255,255,0.88)',
-  border: '1px solid rgba(148,163,184,0.28)',
-  borderRadius: 22,
-  padding: 18,
-  boxShadow: '0 12px 35px rgba(15,23,42,0.06)',
-};
-
 export const tarjetaMovilVacia: React.CSSProperties = {
   background: '#fafafa',
   border: '1px dashed #cccccc',
@@ -1231,13 +1130,6 @@ export const miniBadge: React.CSSProperties = {
   fontSize: 12,
   fontWeight: 800,
   whiteSpace: 'nowrap',
-};
-
-export const miniBadgeVerde: React.CSSProperties = {
-  ...miniBadge,
-  background: '#dcfce7',
-  color: '#166534',
-  border: '1px solid #86efac',
 };
 
 export const badgeTrabaja: React.CSSProperties = {
