@@ -298,7 +298,7 @@ export function InformesFamiliaIntensivo({ intensivoId, intensivo, registros, di
                 ))}
               </ul>
             ) : (
-              <span className="ifa-nota">Los reportes de este niño no tienen habilidades valoradas.</span>
+              <span className="ifa-nota">Sin objetivos todavía. Pulsa «Rehacer con IA» abajo para que los proponga.</span>
             )}
           </div>
 
@@ -512,11 +512,39 @@ export function InformesFamiliaIntensivo({ intensivoId, intensivo, registros, di
         </div>
         {/* 03/12: un solo botón, siempre visible: redacta todos los que no están aprobados
             (los que no tienen texto y los borradores). Los aprobados no se tocan. */}
-        {ordenados.length - aprobados.length > 0 && (
-          <button type="button" className="ifa-principal" disabled={Boolean(ocupado)} onClick={() => void redactarFaltan(true)}>
-            {ocupado || `✨ Redactar con IA los no aprobados (${ordenados.length - aprobados.length})`}
-          </button>
-        )}
+        {/* 03/12 (Jose: «termina de redactar y se queda así»): cuando ya hay borradores, lo siguiente
+            es revisarlos uno a uno; ese pasa a ser el botón principal. */}
+        {(() => {
+          const porRevisar = ordenados.filter((r) => {
+            const e = edicionDe(r.intensivo_alumno_id);
+            return !e.aprobado && e.valoracion;
+          });
+          const noAprobados = ordenados.length - aprobados.length;
+          if (!noAprobados) return null;
+          const revisarPrimero = porRevisar.length > 0 && sinTexto === 0;
+          return (
+            <>
+              {revisarPrimero && !ocupado && (
+                <button type="button" className="ifa-principal" onClick={() => abrirEditor(porRevisar[0].intensivo_alumno_id)}>
+                  Revisar y aprobar ({porRevisar.length}) →
+                </button>
+              )}
+              <button
+                type="button"
+                className={revisarPrimero && !ocupado ? 'ifa-sec' : 'ifa-principal'}
+                disabled={Boolean(ocupado)}
+                onClick={() => void redactarFaltan(true)}
+              >
+                {ocupado || `✨ ${revisarPrimero ? 'Volver a redactar' : 'Redactar con IA'} los no aprobados (${noAprobados})`}
+              </button>
+              {revisarPrimero && !ocupado && (
+                <p className="ifa-nota">
+                  Ya están redactados. Ábrelos uno a uno, léelos, retoca si quieres y pulsa «Aprobar y siguiente». Solo los aprobados se pueden enviar.
+                </p>
+              )}
+            </>
+          );
+        })()}
         <p className="ifa-nota">
           La IA lee los reportes de cada jornada (técnica, nivel, pista, autonomía y notas) y escribe en positivo. Nunca pone nombres de entrenadores
           ni nada que pueda preocupar a los padres. Los aprobados no se vuelven a redactar.
@@ -548,7 +576,7 @@ export function InformesFamiliaIntensivo({ intensivoId, intensivo, registros, di
           })}
         </ul>
         <button type="button" className="ifa-enviar-btn" disabled={!aprobados.length} onClick={() => setVista({ tipo: 'enviar' })}>
-          Enviar a las familias ({aprobados.length})
+          {aprobados.length ? `Enviar a las familias (${aprobados.length})` : 'Enviar a las familias · aprueba antes los informes'}
         </button>
       </div>
     );

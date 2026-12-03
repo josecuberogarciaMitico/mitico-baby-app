@@ -212,7 +212,7 @@ export function informeFamiliaIntensivo(args: {
   const diasOrden = [...args.dias].sort((a, b) => (a.numero_dia || 0) - (b.numero_dia || 0) || String(a.fecha).localeCompare(String(b.fecha)));
   const fechasConReporte = new Set(reportes.map((r) => String(r.fecha).slice(0, 10)));
 
-  const dias: DiaInforme[] = diasOrden.map((d, i) => {
+  const todos: DiaInforme[] = diasOrden.map((d, i) => {
     const estado = String(args.asistencia[d.intensivo_dia_id] || '').toUpperCase();
     const fecha = String(d.fecha).slice(0, 10);
     let asistio: boolean | null;
@@ -222,6 +222,12 @@ export function informeFamiliaIntensivo(args: {
     else asistio = null; // sin pasar lista todavía: «Pendiente»
     return { jornada: d.numero_dia || i + 1, etiqueta: etiquetaDia(fecha), asistio };
   });
+  // 03/12 (Jose, caso Javier): los primeros días sin asistencia ni reporte, antes del primer día
+  // con datos, son de antes de que se apuntara (alta tardía): no cuentan para ese niño.
+  const primero = todos.findIndex((d) => d.asistio !== null);
+  const inicio = primero > 0 ? primero : 0;
+  const dias = todos.slice(inicio);
+  const fechasNino = diasOrden.slice(inicio).map((d) => d.fecha);
 
   const hechos = dias.filter((d) => d.asistio !== null);
   const asistidos = hechos.filter((d) => d.asistio).length;
@@ -243,7 +249,7 @@ export function informeFamiliaIntensivo(args: {
     nombre: nombreBonito(registro.alumno),
     nombrePila: base.nombre,
     modalidad: modalidadIntensivo(registro.intensivo),
-    periodo: textoPeriodo(diasOrden.map((d) => d.fecha)),
+    periodo: textoPeriodo(fechasNino),
     dias,
     kpis: [
       { valor: String(asistidos), sufijo: `/${hechos.length || dias.length}`, etiqueta: 'Días entrenados' },
@@ -263,8 +269,14 @@ export function avisosIntensivo(registro: ResumenFinalIntensivoApp, informe: Inf
   const avisos: string[] = [];
   if (!registro.nivel_final_confirmado && !registro.nivel_final_confirmado_id) avisos.push('Falta confirmar el nivel final');
   if (!Number(registro.total_reportes || 0)) avisos.push('Sin reportes de los entrenadores');
-  else if (!informe.objetivos.length) avisos.push('Los reportes no tienen habilidades valoradas');
-  if (informe.dias.some((d) => d.asistio === null)) avisos.push('Hay jornadas sin asistencia');
+  // 03/12 (Jose): avisos que digan qué hacer. Los objetivos y el «por qué» los pone la IA:
+  // si faltan, se arregla con «Rehacer con IA» (antes decía «no tienen habilidades valoradas»).
+  else if (!informe.objetivos.length) avisos.push('Faltan los objetivos técnicos: pulsa «Rehacer con IA»');
+  if (informe.valoracion && informe.reto && !String(informe.reto.texto || '').trim())
+    avisos.push('Falta «Por qué es importante»: pulsa «Rehacer con IA» o escríbelo');
+  const sinMarcar = informe.dias.filter((d) => d.asistio === null).map((d) => d.etiqueta);
+  if (sinMarcar.length)
+    avisos.push(`Asistencia sin marcar: ${sinMarcar.join(', ')} (se marca en el intensivo, paso 3)`);
   return avisos;
 }
 

@@ -137,6 +137,15 @@ test('informe familia: sin habilidades valoradas usa los objetivos de la IA y ma
   equal(texto.includes('Viraje fundamental'), true, '«Fundamental» se traduce');
 });
 
+test('informe familia: alta tardía (caso Javier) no cuenta los días de antes', () => {
+  const inf = informeFamiliaIntensivo({ registro, reportes: [], dias, asistencia: { d2: 'PRESENTE', d3: 'NO_PRESENTADO', d4: 'PRESENTE' }, edicion: EDICION_VACIA });
+  equal(inf.dias.map((d) => d.jornada).join(','), '2,3,4', 'solo sus días');
+  equal(`${inf.kpis[0].valor}${inf.kpis[0].sufijo}`, '2/3', 'días');
+  equal(avisosIntensivo(registro, inf).some((a) => a.startsWith('Asistencia sin marcar')), false, 'sin aviso de asistencia');
+  const hueco = informeFamiliaIntensivo({ registro, reportes: [], dias, asistencia: { d1: 'PRESENTE', d3: 'PRESENTE' }, edicion: EDICION_VACIA });
+  equal(hueco.dias.length, 4, 'un hueco en medio sí cuenta');
+});
+
 test('informe familia: PDF de una página con el enlace a Raquel', () => {
   const inf = informeFamiliaIntensivo({
     registro,
