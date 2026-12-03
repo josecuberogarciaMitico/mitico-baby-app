@@ -25,8 +25,11 @@
 const CF_TOKEN = Deno.env.get("CLOUDFLARE_AI_TOKEN") || "";
 const CF_ACCOUNT = Deno.env.get("CLOUDFLARE_ACCOUNT_ID") || "";
 const GEMINI_KEY = Deno.env.get("GEMINI_API_KEY") || "";
+// 03/12: Claude (de pago, céntimos por informe) solo para los textos a familias.
+const ANTHROPIC_KEY = Deno.env.get("ANTHROPIC_API_KEY") || "";
 
-export type NivelIA = "rapido" | "pensar";
+// 03/12: «escribir» = textos para familias. Claude primero (si hay clave), luego Gemini.
+export type NivelIA = "rapido" | "pensar" | "escribir";
 
 export type PeticionIA = {
   system: string;
@@ -45,7 +48,7 @@ export type PeticionIA = {
 
 export type RespuestaIA = { texto: string; proveedor: string; modelo: string; ms: number };
 
-type Paso = { proveedor: "cloudflare" | "gemini"; modelo: string; razona: boolean; timeoutMs: number };
+type Paso = { proveedor: "cloudflare" | "gemini" | "anthropic"; modelo: string; razona: boolean; timeoutMs: number };
 
 const CADENAS: Record<NivelIA, Paso[]> = {
   rapido: [
@@ -57,6 +60,13 @@ const CADENAS: Record<NivelIA, Paso[]> = {
     { proveedor: "cloudflare", modelo: "@cf/openai/gpt-oss-120b", razona: true, timeoutMs: 20000 },
     { proveedor: "cloudflare", modelo: "@cf/meta/llama-3.3-70b-instruct-fp8-fast", razona: false, timeoutMs: 15000 },
     { proveedor: "gemini", modelo: "gemini-3.5-flash", razona: false, timeoutMs: 20000 },
+  ],
+  escribir: [
+    { proveedor: "anthropic", modelo: "claude-sonnet-5-5", razona: false, timeoutMs: 40000 },
+    // Un segundo intento con Claude si el primero no devuelve JSON válido.
+    { proveedor: "anthropic", modelo: "claude-sonnet-5-5", razona: false, timeoutMs: 40000 },
+    { proveedor: "gemini", modelo: "gemini-3.5-flash", razona: false, timeoutMs: 25000 },
+    { proveedor: "cloudflare", modelo: "@cf/openai/gpt-oss-120b", razona: true, timeoutMs: 20000 },
   ],
 };
 
@@ -98,6 +108,39 @@ async function cloudflare(p: Paso, req: PeticionIA, signal: AbortSignal): Promis
   let d: any = null;
   try { d = JSON.parse(tx); } catch { throw new Error("respuesta no JSON"); }
   return String(d?.choices?.[0]?.message?.content ?? "").trim();
+}
+
+async function anthropic(p: Paso, req: PeticionIA, signal: AbortSignal): Promise<string> {
+  if (!ANTHROPIC_KEY) throw new Error("sin clave");
+  // Con json: se le ofrece una «herramienta» para entregar la respuesta (tool use), así
+  // llega un objeto bien formado (03/12: a veces devolvía texto con JSON mal cerrado).
+  // Este modelo no admite forzar la herramienta (tool_choice «tool»): se le pide en el mensaje.
+  const conJson = req.json
+    ? { tools: [{ name: "responder", description: "Entrega la respuesta final como objeto JSON con los campos pedidos.", input_schema: { type: "object", additionalProperties: true } }] }
+    : {};
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-api-key": ANTHROPIC_KEY, "anthropic-version": "2023-06-01" },
+    body: JSON.stringify({
+      model: p.modelo,
+      // Los modelos Claude actuales no admiten «temperature» (HTTP 400).
+      max_tokens: req.maxTokens ?? 1500,
+      system: req.system,
+      messages: [{ role: "user", content: req.json ? `${req.user}\n\nEntrega la respuesta llamando a la herramienta «responder».` : req.user }],
+      ...conJson,
+    }),
+    signal,
+  });
+  const d = await r.json().catch(() => null);
+  if (!r.ok) throw new Error(`HTTP ${r.status} ${String(d?.error?.message || "").slice(0, 100)}`);
+  const bloques = Array.isArray(d?.content) ? d.content : [];
+  const herramienta = bloques.find((x: any) => x?.type === "tool_use" && x?.input && typeof x.input === "object");
+  if (herramienta) return JSON.stringify(herramienta.input);
+  return bloques
+    .filter((x: any) => x?.type === "text")
+    .map((x: any) => x?.text || "")
+    .join("")
+    .trim();
 }
 
 async function gemini(p: Paso, req: PeticionIA, signal: AbortSignal): Promise<string> {
@@ -145,9 +188,17 @@ export async function pedirIA(req: PeticionIA): Promise<RespuestaIA> {
     const limite = setTimeout(() => c.abort(), Math.min(req.timeoutMs ?? paso.timeoutMs, queda));
     const t0 = Date.now();
     try {
-      const bruto = paso.proveedor === "cloudflare" ? await cloudflare(paso, req, c.signal) : await gemini(paso, req, c.signal);
+      const bruto =
+        paso.proveedor === "cloudflare"
+          ? await cloudflare(paso, req, c.signal)
+          : paso.proveedor === "anthropic"
+            ? await anthropic(paso, req, c.signal)
+            : await gemini(paso, req, c.signal);
       const texto = req.json ? limpiarJson(bruto) : bruto;
-      if (!texto) throw new Error(req.json ? "JSON no válido" : "vacío");
+      if (!texto) {
+        console.error(`ia ${paso.modelo} respuesta no válida: ${String(bruto).slice(0, 300)}`);
+        throw new Error(req.json ? "JSON no válido" : "vacío");
+      }
       const ms = Date.now() - t0;
       console.log(`ia ok ${nivel} ${paso.modelo} ${ms}ms${fallos.length ? ` (antes: ${fallos.join(" | ")})` : ""}`);
       return { texto, proveedor: paso.proveedor, modelo: paso.modelo, ms };

@@ -132,20 +132,36 @@ async function redactar(b: any) {
 }
 
 // 03/12 (Jose): tono de club de competición, cercano pero técnico; nada de «flower power».
-const SYSTEM_V2 = `Eres el equipo técnico de Mítico Club, club y escuela de esquí de competición para niños en Madrid SnowZone. Redactas el informe final de un alumno para su familia. Lo leerán familias y también otras escuelas: tiene que sonar a club serio.
+// 2ª versión (03/12, tras «super crudos, sin personalidad»): recibe los reportes de
+// cada jornada con las notas de los entrenadores y lleva como ejemplo de estilo
+// informes que Jose aprobó (con otros nombres).
+const SYSTEM_V2 = `Eres el equipo técnico de Mítico Club, club y escuela de esquí de competición para niños en Madrid SnowZone. Escribes el informe final de un alumno para sus padres a partir de los reportes de los entrenadores.
 
-TONO: español de España. Cercano pero técnico y profesional, sin exageraciones ni frases de relleno («¡increíble!», «es un sol», «ha brillado»). Nombra la técnica por su nombre (cuña, viraje fundamental, paralelo, apoyo en el esquí exterior, conducción, bastoneo…) y, si hace falta, explícala en pocas palabras. A la familia, de «vosotros» solo si hace falta; al niño, por su nombre de pila. Positivo y honesto: lo conseguido primero; lo que falta, como trabajo en curso, nunca como fallo. Si la asistencia es baja o el avance ha sido corto, dilo con tacto y en positivo, sin ocultarlo.
+LO QUE QUIERE EL CLUB (Jose, coordinador): precisión, cercanía y profesionalidad. Fiel al niño, visto siempre desde el lado positivo y de la mejora. Que los padres entiendan en 30 segundos qué ha trabajado su hijo, en qué punto está y cuál es su siguiente paso. Nada de enredarse ni de contar cosas que, leídas por unos padres, puedan sentar mal o preocupar.
 
-REGLAS (obligatorias):
-1. Usa SOLO los DATOS. No inventes habilidades, anécdotas, sesiones, entrenadores, pistas, fechas ni niveles.
-2. Nunca menciones entrenadores, comentarios internos, comportamiento ni incidencias.
-3. No hagas diario por sesión («el primer día…, el segundo…»): resume la evolución del curso.
-4. "valoracion": UN párrafo de 60 a 100 palabras, sin saludo, sin despedida, sin firma, sin emojis, sin listas. Qué ha trabajado, qué ha consolidado y en qué nivel termina.
-5. "fase_tecnica": la fase técnica principal trabajada, 2 a 4 palabras (p. ej. «Viraje fundamental», «Paralelo básico»).
-6. "reto_titulo": el siguiente paso técnico, 2 a 5 palabras, atractivo y concreto (p. ej. «Pasar al paralelo»).
-7. "reto_texto": 1 o 2 frases (máx. 40 palabras): qué es ese paso y por qué le hará avanzar (qué podrá hacer en la nieve gracias a él). Sale de las habilidades «En progreso» o «Seguimos trabajándolo» y de los próximos objetivos.
-8. No menciones otros cursos, precios, ni a nadie del club: la app añade eso.
-9. Devuelve SOLO JSON: {"valoracion":"...","fase_tecnica":"...","reto_titulo":"...","reto_texto":"..."}`;
+LA VALORACIÓN: un párrafo de 3 o 4 frases (50-80 palabras), en este orden:
+1. Asistencia y nivel: con qué nivel empezó y con cuál termina («ha completado las cuatro jornadas y termina en B+, después de empezar en B»; si no cambia: «consolida su nivel C»).
+2. Técnica: qué ha trabajado y qué ha conseguido, con nombres concretos de la lista de técnica.
+3. Un rasgo positivo y real de las notas (ganas de aprender, buena actitud, una mejora clara en una sesión…), solo si es claramente positivo. Si no hay ninguno claro, sáltate esta frase.
+4. Hacia dónde va, enlazando con su próximo reto.
+
+FILTRO (obligatorio): antes de escribir cada frase pregúntate «¿podría molestar o preocupar a unos padres?». Si la respuesta es sí o quizá, no la escribas. Nunca: caídas, lesiones, miedo, cansancio, que necesitó ayuda, que se distrae o no escucha, que no le gusta esquiar, comparaciones con otros niños, logística (silla, telesilla, baño, ropa), entrenadores, «revisar nivel», ni frases que resten («pese a», «a pesar de», «aunque», «sin embargo»). Si un niño ha faltado, solo «ha estado en X de las Y jornadas», sin explicar por qué.
+
+LISTA DE TÉCNICA (no uses otros conceptos ni inventes ejercicios): posición base, cuña, giros en cuña, giros en cuña encadenados, control de la velocidad, viraje fundamental, apoyo en el esquí exterior, paralelo elemental, paralelo consolidado, flexo-extensión, conducción, cantos, autonomía en pista pequeña / pista grande.
+
+NIVELES: de A (iniciación) a D; «B+» = entre B y C. Usa siempre el nivel final que viene en los datos.
+
+ESTILO: español de España, frases cortas y claras, al niño por su nombre de pila. Sin adornos ni frases hechas de IA («ha demostrado», «sólida base», «increíble», «crack», «brillante», «futuros avances», «mayor soltura»). Sin saludo, despedida, firma ni emojis.
+
+RETO: "reto_titulo" (2-5 palabras, el siguiente paso técnico de la lista) y "reto_texto" (1 o 2 frases, máx. 35 palabras): qué es y qué podrá hacer en la nieve gracias a él. Sale de la última recomendación de los entrenadores y de su técnica actual.
+"fase_tecnica": la técnica principal en la que termina (de la lista).
+"objetivos": 3 o 4 objetivos cortos de la lista (máx. 6 palabras): lo conseguido ("conseguido") y lo que está trabajando ("en_progreso").
+
+Devuelve SOLO JSON: {"valoracion":"...","fase_tecnica":"...","reto_titulo":"...","reto_texto":"...","objetivos":[{"texto":"...","estado":"conseguido"}]}
+
+EJEMPLOS DEL TONO BUSCADO (alumnos inventados; no copies frases):
+- {"valoracion":"Lucía ha completado las cuatro jornadas y termina el intensivo en B+, después de empezar en B. Ha pasado de los giros en cuña encadenados al viraje fundamental, que ya hace con autonomía en pista grande. Sus entrenadores destacan sus ganas de aprender en cada sesión. El siguiente paso es empezar a cerrar los esquís para llegar al paralelo.","fase_tecnica":"Viraje fundamental","reto_titulo":"Pasar al paralelo","reto_texto":"Mantener los esquís juntos durante todo el giro. Le permitirá bajar con más fluidez y afrontar pendientes más exigentes.","objetivos":[{"texto":"Giros en cuña encadenados","estado":"conseguido"},{"texto":"Viraje fundamental","estado":"conseguido"},{"texto":"Autonomía en pista grande","estado":"conseguido"},{"texto":"Apoyo en el esquí exterior","estado":"en_progreso"}]}
+- {"valoracion":"Pablo ha estado en tres de las cuatro jornadas y consolida su nivel B. Ha trabajado los giros en cuña encadenados en pista grande, ganando control en cada bajada. Ahora el foco está en el control de la velocidad, que le dará seguridad para bajar toda la pista a su ritmo.","fase_tecnica":"Giros en cuña encadenados","reto_titulo":"Control de la velocidad","reto_texto":"Giros más amplios y una cuña firme para elegir su velocidad. Le dará seguridad y confianza en la pista grande.","objetivos":[{"texto":"Giros en cuña encadenados","estado":"conseguido"},{"texto":"Bajadas por la pista grande","estado":"conseguido"},{"texto":"Control de la velocidad","estado":"en_progreso"}]}`;
 
 function limpiarDatosV2(x: any) {
   const t = (v: unknown, n = 200) => String(v ?? "").slice(0, n);
@@ -163,31 +179,107 @@ function limpiarDatosV2(x: any) {
     actitud: t(x?.actitud, 80),
     autonomia: t(x?.autonomia, 80),
     proximos_objetivos: lista(x?.proximos_objetivos, 6),
+    jornadas: Array.isArray(x?.jornadas)
+      ? x.jornadas.slice(0, 12).map((j: any) => ({
+          jornada: Number(j?.jornada) || 0,
+          fecha: t(j?.fecha, 20),
+          asistencia: t(j?.asistencia, 20),
+          reporte: j?.reporte ? t(j.reporte, 30) : undefined,
+          nivel: t(j?.nivel, 10),
+          tecnica: t(j?.tecnica, 60),
+          pista: t(j?.pista, 30),
+          autonomia: t(j?.autonomia, 60),
+          actitud: t(j?.actitud, 30),
+          recomendacion: t(j?.recomendacion, 80),
+          notas_entrenadores: t(j?.notas_entrenadores, 400),
+        }))
+      : [],
   };
+}
+
+/**
+ * Memoria (03/12, Jose: «que tenga memoria de los niños y de lo que puso para no repetir»):
+ *  · informes anteriores de ESTE alumno (otros intensivos) → continuidad y no repetir frases;
+ *  · los últimos informes que coordinación ha APROBADO → el estilo que le gusta a Jose.
+ * Solo lectura. Si algo falla, se redacta sin memoria.
+ */
+async function memoriaInforme(intensivoAlumnoId: string) {
+  const vacia = { anteriores: [] as string[], aprobados: [] as string[] };
+  if (!UUID.test(intensivoAlumnoId)) return vacia;
+  try {
+    const yo = await admin(`/rest/v1/intensivo_alumnos?select=alumno_id&id=eq.${intensivoAlumnoId}&limit=1`);
+    const alumnoId = Array.isArray(yo) ? String(yo[0]?.alumno_id || "") : "";
+    const anteriores = UUID.test(alumnoId)
+      ? await admin(
+          `/rest/v1/intensivo_alumnos?select=texto_familia,texto_familia_at&alumno_id=eq.${alumnoId}&id=neq.${intensivoAlumnoId}&texto_familia=not.is.null&order=texto_familia_at.desc&limit=3`
+        )
+      : [];
+    const aprobados = await admin(
+      `/rest/v1/intensivo_alumnos?select=texto_familia&id=neq.${intensivoAlumnoId}&mensaje_familia=like.${encodeURIComponent('*"aprobado":true*')}&order=texto_familia_at.desc&limit=4`
+    );
+    return {
+      anteriores: (Array.isArray(anteriores) ? anteriores : [])
+        .map((f: any) => `(${String(f.texto_familia_at || "").slice(0, 10)}) ${String(f.texto_familia || "").slice(0, 900)}`),
+      aprobados: (Array.isArray(aprobados) ? aprobados : []).map((f: any) => String(f.texto_familia || "").slice(0, 900)).filter(Boolean),
+    };
+  } catch (e) {
+    console.error("memoriaInforme", e);
+    return vacia;
+  }
 }
 
 async function redactarV2(b: any) {
   const datos = limpiarDatosV2(b?.datos);
   if (!datos.nombre) return J({ ok: false, error: "Faltan los datos del alumno." }, 400);
-  const r = await pedirIA({
-    system: SYSTEM_V2,
-    user: `DATOS:\n${JSON.stringify(datos, null, 2)}`,
-    json: true,
-    nivel: "pensar",
-    temperatura: 0.5,
-    maxTokens: 900,
-    totalMs: 45000,
-  });
-  const out = JSON.parse(r.texto);
+  const memoria = await memoriaInforme(String(b?.intensivo_alumno_id || ""));
+  const partes = [`DATOS DE ${datos.nombre.toUpperCase()}:\n${JSON.stringify(datos, null, 2)}`];
+  if (memoria.anteriores.length)
+    partes.push(
+      `INFORMES ANTERIORES DE ${datos.nombre.toUpperCase()} (ya los recibió la familia): no repitas sus frases ni su forma de empezar. Si aporta, cuenta el progreso desde entonces.\n- ${memoria.anteriores.join("\n- ")}`
+    );
+  if (memoria.aprobados.length)
+    partes.push(
+      `ÚLTIMOS INFORMES APROBADOS POR COORDINACIÓN (de otros alumnos; es el tono que le gusta: imita el estilo, no el contenido, y no copies frases):\n- ${memoria.aprobados.join("\n- ")}`
+    );
+  // Si falta algún campo (reto u objetivos), se repite una vez pidiéndolo expresamente.
+  let out: any = null;
+  let modelo = "";
+  for (let intento = 0; intento < 2; intento++) {
+    const r = await pedirIA({
+      system: SYSTEM_V2,
+      user:
+        partes.join("\n\n") +
+        (intento ? "\n\nIMPORTANTE: rellena TODOS los campos: valoracion, fase_tecnica, reto_titulo, reto_texto y objetivos (3 o 4)." : ""),
+      json: true,
+      nivel: "escribir",
+      temperatura: 0.5,
+      maxTokens: 1200,
+      totalMs: 50000,
+    });
+    out = JSON.parse(r.texto);
+    modelo = r.modelo;
+    const completo =
+      String(out?.valoracion || "").trim() &&
+      String(out?.reto_titulo || "").trim() &&
+      String(out?.reto_texto || "").trim() &&
+      Array.isArray(out?.objetivos) &&
+      out.objetivos.length > 0;
+    if (completo) break;
+  }
   const valoracion = String(out?.valoracion || "").trim().slice(0, 1500);
   if (!valoracion) throw new Error("respuesta incompleta");
+  const objetivos = (Array.isArray(out?.objetivos) ? out.objetivos : [])
+    .slice(0, 6)
+    .map((o: any) => ({ texto: String(o?.texto || "").trim().slice(0, 80), estado: o?.estado === "conseguido" ? "conseguido" : "en_progreso" }))
+    .filter((o: any) => o.texto);
   return J({
     ok: true,
     valoracion,
     fase_tecnica: String(out?.fase_tecnica || "").trim().slice(0, 60),
     reto_titulo: String(out?.reto_titulo || "").trim().slice(0, 80),
     reto_texto: String(out?.reto_texto || "").trim().slice(0, 400),
-    modelo: r.modelo,
+    objetivos,
+    modelo,
   });
 }
 
@@ -315,6 +407,9 @@ Deno.serve(async (req) => {
     if (b?.action === "abrir") return await abrir(b);
     // Cron diario (03/12): borra los PDF caducados.
     if (b?.action === "limpiar") return (await esCron(req)) ? await limpiar() : J({ ok: false, error: "No autorizado." }, 403);
+    // 03/12: redactar_v2 solo devuelve texto (no guarda nada); además de coordinación,
+    // se puede llamar desde la base de datos con el secreto del cron para probarlo.
+    if (b?.action === "redactar_v2" && (await esCron(req))) return await redactarV2(b);
     if (!(await autorizado(req))) return J({ ok: false, error: "Solo coordinación." }, 403);
     if (b?.action === "redactar") return await redactar(b);
     if (b?.action === "redactar_v2") return await redactarV2(b);

@@ -139,12 +139,23 @@ export function InformesFamiliaIntensivo({ intensivoId, intensivo, registros, di
   }
 
   async function redactar(r: ResumenFinalIntensivoApp, base: EdicionFamilia) {
-    const ia = await redactarInformeFamiliaIA(datosParaIA(r, reportesDe(r.alumno_id), informeDe(r, base)));
-    return { ...base, valoracion: ia.valoracion, faseTecnica: ia.faseTecnica || base.faseTecnica, reto: ia.reto, aprobado: false };
+    const ia = await redactarInformeFamiliaIA(datosParaIA(r, reportesDe(r.alumno_id), informeDe(r, base)), r.intensivo_alumno_id);
+    return {
+      ...base,
+      valoracion: ia.valoracion,
+      faseTecnica: ia.faseTecnica || base.faseTecnica,
+      reto: ia.reto,
+      lista: ia.lista.length ? ia.lista : base.lista,
+      objetivos: ia.lista.length ? {} : base.objetivos,
+      aprobado: false,
+    };
   }
 
-  async function redactarFaltan() {
-    const faltan = ordenados.filter((r) => !edicionDe(r.intensivo_alumno_id).valoracion);
+  /** Sin argumento: los que no tienen texto. Con «rehacer»: todos los que no están aprobados. */
+  async function redactarFaltan(rehacer = false) {
+    const faltan = ordenados.filter((r) =>
+      rehacer ? !edicionDe(r.intensivo_alumno_id).aprobado : !edicionDe(r.intensivo_alumno_id).valoracion
+    );
     setError('');
     let hechos = 0;
     for (const r of faltan) {
@@ -273,6 +284,16 @@ export function InformesFamiliaIntensivo({ intensivoId, intensivo, registros, di
                     >
                       {o.estado === 'conseguido' ? 'Conseguido' : 'En progreso'}
                     </button>
+                    {borrador.lista.some((l) => l.texto === o.texto) && (
+                      <button
+                        type="button"
+                        className="ifa-quitar"
+                        aria-label={`Quitar «${o.texto}»`}
+                        onClick={() => set({ lista: borrador.lista.filter((l) => l.texto !== o.texto) })}
+                      >
+                        ✕
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -492,6 +513,11 @@ export function InformesFamiliaIntensivo({ intensivoId, intensivo, registros, di
         {sinTexto > 0 && (
           <button type="button" className="ifa-principal" disabled={Boolean(ocupado)} onClick={() => void redactarFaltan()}>
             {ocupado || `✨ Redactar con IA los que faltan (${sinTexto})`}
+          </button>
+        )}
+        {sinTexto === 0 && conTexto - aprobados.length > 0 && (
+          <button type="button" className="ifa-sec" style={{ width: '100%' }} disabled={Boolean(ocupado)} onClick={() => void redactarFaltan(true)}>
+            {ocupado || `Rehacer con IA los que no están aprobados (${conTexto - aprobados.length})`}
           </button>
         )}
         <p className="ifa-nota">La IA usa solo asistencia, niveles y habilidades de los reportes. Nunca comentarios internos ni nombres de entrenadores.</p>

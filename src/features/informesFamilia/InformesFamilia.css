@@ -102,6 +102,8 @@
 .ifa-objetivos { list-style: none; margin: 0; padding: 4px 12px; background: #fff; border-radius: 12px; }
 .ifa-objetivos li { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 44px; border-bottom: 1px solid #eceef0; font-size: 14px; font-weight: 500; color: #15181c; letter-spacing: 0; }
 .ifa-objetivos li:last-child { border-bottom: 0; }
+.ifa-objetivos li > span { flex: 1; }
+.ifa-quitar { flex: none; width: 32px; height: 32px; border: 0; border-radius: 50%; background: #eceef0; color: #4a525c; font-weight: 800; cursor: pointer; }
 .ifa-pill { flex: none; border: 0; border-radius: 999px; padding: 7px 12px; font-weight: 800; font-size: 12px; cursor: pointer; }
 .ifa-pill.is-ok { background: #e3f3d6; color: #2f6b12; }
 .ifa-pill.is-prog { background: #fff1cc; color: #8a5a00; }

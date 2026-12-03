@@ -92,14 +92,19 @@ export async function cargarTelefonosAlumnos(alumnoIds: string[]): Promise<Recor
  * fase técnica y próximo reto a partir de datos estructurados (sin comentarios
  * internos ni entrenadores). No guarda nada: lo guarda la pantalla tras revisarlo.
  */
-export async function redactarInformeFamiliaIA(datos: object) {
-  const r = (await llamar({ action: 'redactar_v2', datos })) as RespuestaFuncion & {
+export async function redactarInformeFamiliaIA(datos: object, intensivoAlumnoId?: string) {
+  // Con el alumno, la función lee sus informes anteriores y los últimos aprobados (memoria).
+  const r = (await llamar({ action: 'redactar_v2', datos, intensivo_alumno_id: intensivoAlumnoId })) as RespuestaFuncion & {
     valoracion?: string;
     fase_tecnica?: string;
     reto_titulo?: string;
     reto_texto?: string;
+    objetivos?: { texto?: string; estado?: string }[];
   };
   return {
+    lista: (Array.isArray(r.objetivos) ? r.objetivos : [])
+      .map((o) => ({ texto: String(o?.texto || '').trim(), estado: (o?.estado === 'conseguido' ? 'conseguido' : 'en_progreso') as 'conseguido' | 'en_progreso' }))
+      .filter((o) => o.texto),
     valoracion: String(r.valoracion || ''),
     faseTecnica: String(r.fase_tecnica || ''),
     reto: r.reto_titulo || r.reto_texto ? { titulo: String(r.reto_titulo || ''), texto: String(r.reto_texto || '') } : null,

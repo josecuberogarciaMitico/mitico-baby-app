@@ -2,6 +2,7 @@ import { writeFileSync } from 'node:fs';
 import {
   EDICION_VACIA,
   avisosIntensivo,
+  datosParaIA,
   etiquetaDia,
   guardarEdicion,
   informeFamiliaIntensivo,
@@ -38,6 +39,7 @@ test('informe familia: la revisión se guarda y se lee igual', () => {
     faseTecnica: 'Viraje fundamental',
     reto: { titulo: 'Pasar al paralelo', texto: 'Unir los giros en paralelo.' },
     objetivos: { 'Giro en cuña': 'conseguido' as const },
+    lista: [{ texto: 'Viraje fundamental', estado: 'conseguido' as const }, { texto: 'Apoyo exterior', estado: 'en_progreso' as const }],
     aprobado: true,
   };
   const g = guardarEdicion(e);
@@ -47,6 +49,7 @@ test('informe familia: la revisión se guarda y se lee igual', () => {
   equal(l.reto?.titulo, 'Pasar al paralelo', 'reto');
   equal(l.objetivos['Giro en cuña'], 'conseguido', 'objetivo');
   equal(l.aprobado, true, 'aprobado');
+  equal(l.lista.map((o) => `${o.texto}:${o.estado}`).join('|'), 'Viraje fundamental:conseguido|Apoyo exterior:en_progreso', 'objetivos de la IA');
   // Mensaje antiguo (WhatsApp de la IA del 10/11): no es JSON, se ignora.
   const viejo = leerEdicion('Algo', 'Hola familia, os envío…');
   equal(viejo.aprobado, false, 'texto antiguo no cuenta como aprobado');
@@ -113,6 +116,25 @@ test('informe familia: intensivo con asistencia por jornada y objetivos de los r
   equal(avisosIntensivo(registro, inf).length, 0, 'sin avisos');
   const sinLista = informeFamiliaIntensivo({ registro, reportes: [], dias, asistencia: {}, edicion: EDICION_VACIA });
   equal(sinLista.dias.every((d) => d.asistio === null), true, 'sin lista ni reporte: pendiente');
+  equal(inf.kpis[3].valor, 'Pista grande', 'autonomía corta');
+});
+
+test('informe familia: sin habilidades valoradas usa los objetivos de la IA y manda la técnica real a la IA', () => {
+  const reps = [
+    { intensivo_dia_id: 'd1', numero_dia: 1, fecha: '2026-11-08', alumno_id: 'a1', nivel_reportado: 'B', tecnica: 'Giros en cuña encadenados', autonomia: 'Autónomo en pista grande', recomendacion_proxima_sesion: 'Trabajar apoyo exterior', observaciones_generales: 'Gran cambio en la clase de hoy', entrenador: 'NO DEBE SALIR' },
+    { intensivo_dia_id: 'd4', numero_dia: 4, fecha: '2026-11-29', alumno_id: 'a1', nivel_reportado: 'B+', tecnica: 'Fundamental', autonomia: 'Autónomo en pista grande', recomendacion_proxima_sesion: 'Revisar nivel' },
+  ] as unknown as ReporteDetalleIntensivoApp[];
+  const edicion = { ...EDICION_VACIA, lista: [{ texto: 'Viraje fundamental', estado: 'conseguido' as const }] };
+  const inf = informeFamiliaIntensivo({ registro, reportes: reps, dias, asistencia: {}, edicion });
+  equal(inf.objetivos.map((o) => o.texto).join('|'), 'Viraje fundamental', 'objetivos de la IA');
+  equal(inf.faseTecnica, 'Viraje fundamental', 'fase por defecto: última técnica');
+  const datos = datosParaIA(registro, reps, inf);
+  const texto = JSON.stringify(datos);
+  equal(datos.jornadas.length, 4, 'una entrada por jornada');
+  equal(texto.includes('Gran cambio en la clase de hoy'), true, 'notas de los entrenadores');
+  equal(texto.includes('Revisar nivel'), false, '«Revisar nivel» no va');
+  equal(texto.includes('NO DEBE SALIR'), false, 'sin nombre de entrenador');
+  equal(texto.includes('Viraje fundamental'), true, '«Fundamental» se traduce');
 });
 
 test('informe familia: PDF de una página con el enlace a Raquel', () => {
@@ -127,6 +149,7 @@ test('informe familia: PDF de una página con el enlace a Raquel', () => {
       faseTecnica: 'Viraje fundamental',
       reto: { titulo: 'Pasar al paralelo', texto: 'El siguiente paso es unir los giros en paralelo, apoyándose en el esquí exterior. Es lo que le falta para dar el salto a C.' },
       objetivos: {},
+      lista: [],
       aprobado: true,
     },
   });

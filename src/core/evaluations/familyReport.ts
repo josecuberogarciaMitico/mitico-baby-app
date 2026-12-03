@@ -45,10 +45,15 @@ export type EdicionFamilia = {
   reto: RetoInforme | null;
   /** Cambios de estado de objetivos hechos a mano: { «Viraje fundamental»: 'conseguido' }. */
   objetivos: Record<string, EstadoObjetivo>;
+  /**
+   * 03/12: objetivos propuestos por la IA a partir de los reportes (técnica de cada
+   * jornada y recomendaciones). Se usan cuando los reportes no traen habilidades valoradas.
+   */
+  lista: { texto: string; estado: EstadoObjetivo }[];
   aprobado: boolean;
 };
 
-export const EDICION_VACIA: EdicionFamilia = { valoracion: '', faseTecnica: '', reto: null, objetivos: {}, aprobado: false };
+export const EDICION_VACIA: EdicionFamilia = { valoracion: '', faseTecnica: '', reto: null, objetivos: {}, lista: [], aprobado: false };
 
 // ---------------------------------------------------------------------------
 // Guardado en las columnas existentes:
@@ -75,11 +80,16 @@ export function leerEdicion(textoFamilia: string | null | undefined, mensajeFami
   const objetivos: Record<string, EstadoObjetivo> = {};
   const crudos = (extra.objetivos || {}) as Record<string, unknown>;
   for (const [k, v] of Object.entries(crudos)) if (v === 'conseguido' || v === 'en_progreso') objetivos[k] = v;
+  const lista = (Array.isArray(extra.objetivos_lista) ? (extra.objetivos_lista as { texto?: unknown; estado?: unknown }[]) : [])
+    .map((o) => ({ texto: String(o?.texto || '').trim(), estado: (o?.estado === 'conseguido' ? 'conseguido' : 'en_progreso') as EstadoObjetivo }))
+    .filter((o) => o.texto)
+    .slice(0, 6);
   return {
     valoracion,
     faseTecnica: String(extra.fase || '').trim(),
     reto,
     objetivos,
+    lista,
     aprobado: Boolean(extra.aprobado) && Boolean(valoracion),
   };
 }
@@ -92,6 +102,7 @@ export function guardarEdicion(e: EdicionFamilia): { texto: string; mensaje: str
       fase: e.faseTecnica.trim(),
       reto: e.reto && (e.reto.titulo.trim() || e.reto.texto.trim()) ? { titulo: e.reto.titulo.trim(), texto: e.reto.texto.trim() } : null,
       objetivos: e.objetivos,
+      objetivos_lista: e.lista.filter((o) => o.texto.trim()).slice(0, 6),
       aprobado: e.aprobado && Boolean(e.valoracion.trim()),
     }),
   };
@@ -147,6 +158,31 @@ export function textoPeriodo(fechas: string[]): string {
 }
 
 // ---------------------------------------------------------------------------
+// Textos de los reportes, tal como deben leerse en un informe
+// ---------------------------------------------------------------------------
+/** «Fundamental» → «Viraje fundamental» (resto igual). */
+export function tecnicaParaFamilia(tecnica: string | null | undefined): string {
+  const t = String(tecnica || '').trim();
+  if (/^fundamental$/i.test(t)) return 'Viraje fundamental';
+  return t;
+}
+
+/** Autonomía corta para la tarjeta del PDF (como en los informes aprobados). */
+export function autonomiaCorta(autonomia: string | null | undefined): string {
+  const t = String(autonomia || '').trim();
+  if (!t) return '';
+  if (/total/i.test(t)) return 'Total';
+  if (/pista grande/i.test(t)) return 'Pista grande';
+  if (/pista peque/i.test(t)) return 'Pista pequeña';
+  if (/constante/i.test(t)) return 'Con ayuda';
+  if (/puntual/i.test(t)) return 'Apoyo puntual';
+  return t;
+}
+
+/** Recomendaciones que son de uso interno y no van a la familia. */
+const RECOMENDACION_INTERNA = /revisar nivel/i;
+
+// ---------------------------------------------------------------------------
 // Intensivo
 // ---------------------------------------------------------------------------
 export type DiaIntensivo = { intensivo_dia_id: string; numero_dia: number; fecha: string };
@@ -191,10 +227,17 @@ export function informeFamiliaIntensivo(args: {
   const asistidos = hechos.filter((d) => d.asistio).length;
   const pct = hechos.length ? Math.round((100 * asistidos) / hechos.length) : 0;
 
-  const objetivos = base.habilidades.slice(0, 5).map((h) => {
-    const automatico: EstadoObjetivo = h.estado === 'Lo consigue' ? 'conseguido' : 'en_progreso';
-    return { texto: h.nombre, estado: edicion.objetivos[h.nombre] || automatico };
-  });
+  // Habilidades valoradas en los reportes; si no hay, los objetivos que propuso la IA
+  // a partir de la técnica de cada jornada (03/12).
+  const objetivos = base.habilidades.length
+    ? base.habilidades.slice(0, 5).map((h) => {
+        const automatico: EstadoObjetivo = h.estado === 'Lo consigue' ? 'conseguido' : 'en_progreso';
+        return { texto: h.nombre, estado: edicion.objetivos[h.nombre] || automatico };
+      })
+    : edicion.lista.slice(0, 6).map((o) => ({ texto: o.texto, estado: edicion.objetivos[o.texto] || o.estado }));
+  const ordenRep = [...reportes].sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+  const ultimaAutonomia = [...ordenRep].reverse().map((r) => r.autonomia).find((v) => String(v || '').trim()) || registro.autonomia_ultimo_reporte;
+  const ultimaTecnica = [...ordenRep].reverse().map((r) => r.tecnica).find((v) => String(v || '').trim());
 
   return {
     nombre: nombreBonito(registro.alumno),
@@ -206,9 +249,9 @@ export function informeFamiliaIntensivo(args: {
       { valor: String(asistidos), sufijo: `/${hechos.length || dias.length}`, etiqueta: 'Días entrenados' },
       { valor: String(pct), sufijo: '%', etiqueta: 'Asistencia' },
       { valor: base.nivelFinal || '—', etiqueta: 'Nivel' },
-      { valor: base.autonomia || '—', etiqueta: 'Autonomía' },
+      { valor: autonomiaCorta(ultimaAutonomia) || '—', etiqueta: 'Autonomía' },
     ],
-    faseTecnica: edicion.faseTecnica,
+    faseTecnica: edicion.faseTecnica || tecnicaParaFamilia(ultimaTecnica),
     objetivos,
     valoracion: edicion.valoracion,
     reto: edicion.reto,
@@ -225,9 +268,40 @@ export function avisosIntensivo(registro: ResumenFinalIntensivoApp, informe: Inf
   return avisos;
 }
 
-/** Datos que se mandan a la IA: solo estructurados, nunca comentarios internos ni entrenadores. */
+/**
+ * Datos que se mandan a la IA (03/12, segunda versión): lo mismo que se usó para los
+ * informes que Jose aprobó a mano. Por jornada: asistencia, nivel, técnica, pista,
+ * autonomía, actitud, recomendación y las notas escritas de los entrenadores.
+ * Nunca el nombre del entrenador. «Revisar nivel» (uso interno) no se manda.
+ * La IA tiene orden de quedarse solo con lo técnico y lo positivo de las notas.
+ */
 export function datosParaIA(registro: ResumenFinalIntensivoApp, reportes: ReporteDetalleIntensivoApp[], informe: InformeFamilia) {
   const base = construirInformeIntensivo(registro, reportes, { fechas: informe.periodo });
+  const orden = [...reportes].sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+  const limpio = (v: unknown) => String(v ?? '').replace(/\s+/g, ' ').trim();
+  const jornadas = informe.dias.map((d, i) => {
+    const r = orden.find((x) => (x.numero_dia || 0) === d.jornada) || null;
+    const asistencia = d.asistio === true ? 'asistió' : d.asistio === false ? 'no asistió' : 'sin dato';
+    if (!r) return { jornada: d.jornada || i + 1, fecha: d.etiqueta, asistencia, reporte: 'sin reporte' };
+    const recomendacion = RECOMENDACION_INTERNA.test(String(r.recomendacion_proxima_sesion || '')) ? '' : limpio(r.recomendacion_proxima_sesion);
+    const notas = [r.tecnica_comentario, r.autonomia_comentario, r.recomendacion_comentario, r.actitud_comentario, r.observaciones_generales]
+      .map(limpio)
+      .filter(Boolean)
+      .join(' · ')
+      .slice(0, 400);
+    return {
+      jornada: d.jornada || i + 1,
+      fecha: d.etiqueta,
+      asistencia,
+      nivel: limpio(r.nivel_reportado),
+      tecnica: tecnicaParaFamilia(r.tecnica),
+      pista: limpio(r.pista),
+      autonomia: limpio(r.autonomia),
+      actitud: limpio(r.actitud),
+      recomendacion,
+      notas_entrenadores: notas,
+    };
+  });
   return {
     nombre: informe.nombrePila,
     modalidad: informe.modalidad,
@@ -239,6 +313,7 @@ export function datosParaIA(registro: ResumenFinalIntensivoApp, reportes: Report
     actitud: base.actitud,
     autonomia: base.autonomia,
     proximos_objetivos: base.objetivos,
+    jornadas,
   };
 }
 
