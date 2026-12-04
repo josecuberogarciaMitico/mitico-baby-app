@@ -32,6 +32,24 @@ export type WaChat = {
   sin_leer: number;
   pendiente: boolean;
   ninos: WaNino[];
+  /** Marcas que pone Jose a mano (menú ⋮ del chat). Solo llegan si el servidor ya las guarda. */
+  tipo_auto?: WaTipoChat;
+  tipo_manual?: WaTipoChat | null;
+  fijado?: boolean;
+  archivado?: boolean;
+  no_leido?: boolean;
+  /** Nombre con el que Jose ha guardado el chat (como un contacto). */
+  nombre_guardado?: string | null;
+};
+
+/** Cambios que se pueden hacer a un chat. `tipo: null` lo devuelve a su pestaña automática. */
+export type WaAjustesChat = {
+  tipo?: WaTipoChat | null;
+  fijado?: boolean;
+  archivado?: boolean;
+  no_leido?: boolean;
+  /** '' o null borra el nombre guardado. */
+  nombre?: string | null;
 };
 
 export type WaHilo = {
@@ -42,6 +60,8 @@ export type WaHilo = {
   ninos: WaNino[];
   ventana: { abierta: boolean; cierra_at: string | null };
   configurado: boolean;
+  nombre_guardado: string | null;
+  nombre_perfil: string | null;
 };
 
 async function peticion(payload: Record<string, unknown>) {
@@ -74,9 +94,13 @@ async function llamar(payload: Record<string, unknown>) {
   return datos;
 }
 
-export async function cargarChats(): Promise<{ chats: WaChat[]; configurado: boolean }> {
+export async function cargarChats(): Promise<{ chats: WaChat[]; configurado: boolean; ajustes: boolean }> {
   const d = await llamar({ action: 'chats' });
-  return { chats: Array.isArray(d.chats) ? d.chats : [], configurado: Boolean(d.configurado) };
+  return { chats: Array.isArray(d.chats) ? d.chats : [], configurado: Boolean(d.configurado), ajustes: d.ajustes === true };
+}
+
+export async function ajustarChat(telefono: string, cambios: WaAjustesChat): Promise<void> {
+  await llamar({ action: 'ajustar', telefono, ...cambios });
 }
 
 export async function cargarHilo(telefono: string): Promise<WaHilo> {
@@ -89,6 +113,8 @@ export async function cargarHilo(telefono: string): Promise<WaHilo> {
     ninos: Array.isArray(d.ninos) ? d.ninos : [],
     ventana: d.ventana || { abierta: false, cierra_at: null },
     configurado: Boolean(d.configurado),
+    nombre_guardado: d.nombre_guardado || null,
+    nombre_perfil: d.nombre_perfil || null,
   };
 }
 

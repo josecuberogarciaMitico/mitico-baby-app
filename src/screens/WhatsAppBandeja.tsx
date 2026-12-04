@@ -1,12 +1,15 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ajustarChat,
   cargarChats,
   cargarHilo,
   enviarWhatsapp,
   mensajesSinContestar,
   telefonoBonito,
+  type WaAjustesChat,
   type WaChat,
   type WaHilo,
+  type WaMensaje,
   type WaNino,
   type WaTipoChat,
 } from '../lib/whatsappBandejaClient';
@@ -16,50 +19,190 @@ import {
   pedirCambio,
   redactarMensaje,
   type RespBorrador,
+  type RespOpcion,
   type RespRedaccion,
 } from '../lib/respuestasClient';
+import { RespuestasPanel, type RespuestasPestana } from './RespuestasPanel';
 import './WhatsAppBandeja.css';
 
-// 04/12/2026 (Jose): bandeja de WhatsApp de familias.
+// 04/12/2026 (Jose): bandeja de WhatsApp del club, con aspecto de WhatsApp.
 // Los mensajes entran solos (YCloud → mitico-whatsapp-webhook). Jose abre un chat,
-// pulsa «Responder», Paco redacta con los datos del niño (mitico-paco-padres, igual
-// que en «Respuestas»), Jose revisa y pulsa «Enviar». Nada se envía solo.
+// pulsa ✨ Paco, Paco redacta con los datos del niño (mitico-paco-padres, igual que
+// en «Respuestas»), Jose revisa y pulsa enviar. Nada se envía solo.
 
-const VERDE = '#1f7a4d';
+type Filtro = 'todos' | WaTipoChat | 'pendientes' | 'archivados';
 
-function hora(iso: string) {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  const hoy = new Date();
-  const mismoDia = d.toDateString() === hoy.toDateString();
-  return mismoDia
-    ? d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
-    : d.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' });
-}
-
-const PESTANAS: { tipo: WaTipoChat; label: string }[] = [
-  { tipo: 'familia', label: 'Familias' },
-  { tipo: 'entrenador', label: 'Entrenadores' },
-  { tipo: 'otro', label: 'Otros' },
+const FILTROS: { id: Filtro; label: string }[] = [
+  { id: 'todos', label: 'Todos' },
+  { id: 'familia', label: 'Familias' },
+  { id: 'entrenador', label: 'Entrenadores' },
+  { id: 'otro', label: 'Otros' },
+  { id: 'pendientes', label: 'Sin contestar' },
+  { id: 'archivados', label: 'Archivados' },
 ];
 
-function nombreChat(c: { tipo?: WaTipoChat; entrenador?: string | null; telefono: string; nombre_perfil: string | null; ninos: WaNino[] }) {
+const TIPO_LABEL: Record<WaTipoChat, string> = { familia: 'Familia', entrenador: 'Entrenador', otro: 'Otro' };
+
+const CAMBIOS_RAPIDOS = ['Más corto', 'Más cercano', 'Más formal', 'Dile que sí', 'Dile que no'];
+
+function fecha(iso: string) {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+function horaMensaje(iso: string) {
+  const d = fecha(iso);
+  return d ? d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : '';
+}
+
+function horaLista(iso: string) {
+  const d = fecha(iso);
+  if (!d) return '';
+  const hoy = new Date();
+  const ayer = new Date();
+  ayer.setDate(hoy.getDate() - 1);
+  if (d.toDateString() === hoy.toDateString()) return horaMensaje(iso);
+  if (d.toDateString() === ayer.toDateString()) return 'Ayer';
+  if (hoy.getTime() - d.getTime() < 6 * 24 * 3600 * 1000) return d.toLocaleDateString('es-ES', { weekday: 'long' });
+  return d.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: '2-digit' });
+}
+
+function etiquetaDia(iso: string) {
+  const d = fecha(iso);
+  if (!d) return '';
+  const hoy = new Date();
+  const ayer = new Date();
+  ayer.setDate(hoy.getDate() - 1);
+  if (d.toDateString() === hoy.toDateString()) return 'Hoy';
+  if (d.toDateString() === ayer.toDateString()) return 'Ayer';
+  return d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+
+function nombresNinos(ninos: WaNino[]) {
+  return ninos.map((n) => n.nombre.split(' ')[0]).join(' y ');
+}
+
+// Nombre del chat: el que Jose le ha puesto («Mamá de Lucas»); si no, el entrenador;
+// si es familia, «Familia de Lucas». Las fichas no dicen si escribe la madre o el
+// padre, así que eso se elige con un toque en el menú ⋮ y queda guardado.
+function nombreChat(c: { tipo?: WaTipoChat; entrenador?: string | null; telefono: string; nombre_perfil?: string | null; nombre_guardado?: string | null; ninos: WaNino[] }) {
+  if (c.nombre_guardado) return c.nombre_guardado;
   if (c.tipo === 'entrenador' && c.entrenador) return c.entrenador;
-  if (c.ninos.length) return `Familia de ${c.ninos.map((n) => n.nombre.split(' ')[0]).join(' y ')}`;
+  if (c.ninos.length) return `Familia de ${nombresNinos(c.ninos)}`;
   return c.nombre_perfil || telefonoBonito(c.telefono);
 }
 
+function iniciales(nombre: string) {
+  const limpio = nombre.replace(/^Familia de /, '').replace(/[^\p{L}\s]/gu, ' ').trim();
+  if (!limpio) return '#';
+  const partes = limpio.split(/\s+/).filter((p) => p.length > 1 && p.toLowerCase() !== 'y');
+  return ((partes[0]?.[0] || '') + (partes[1]?.[0] || '')).toUpperCase() || limpio[0].toUpperCase();
+}
+
 function enlaceWhatsapp(telefono: string, texto: string) {
-  return `https://wa.me/${telefono}?text=${encodeURIComponent(texto)}`;
+  return `https://wa.me/${telefono}${texto ? `?text=${encodeURIComponent(texto)}` : ''}`;
+}
+
+function Ticks({ m }: { m: WaMensaje }) {
+  if (m.direccion !== 'saliente') return null;
+  if (m.estado === 'failed') return <span className="wa-tick wa-tick--error" title="No enviado">!</span>;
+  if (m.estado === 'read') return <span className="wa-tick wa-tick--leido" title="Leído">✓✓</span>;
+  if (m.estado === 'delivered') return <span className="wa-tick" title="Entregado">✓✓</span>;
+  return <span className="wa-tick" title="Enviado">✓</span>;
+}
+
+function Avatar({ nombre, tipo, grande }: { nombre: string; tipo: WaTipoChat; grande?: boolean }) {
+  return <span className={`wa-avatar wa-avatar--${tipo}${grande ? ' wa-avatar--grande' : ''}`} aria-hidden="true">{iniciales(nombre)}</span>;
+}
+
+function IconoEnviar() {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+      <path fill="currentColor" d="M3.4 20.4 21 12 3.4 3.6 3.3 10l12.5 2-12.5 2z" />
+    </svg>
+  );
+}
+
+function IconoMenu() {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+      <circle cx="12" cy="5" r="1.9" fill="currentColor" />
+      <circle cx="12" cy="12" r="1.9" fill="currentColor" />
+      <circle cx="12" cy="19" r="1.9" fill="currentColor" />
+    </svg>
+  );
+}
+
+function IconoBuscar() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="m20 20-4.2-4.2" />
+    </svg>
+  );
+}
+
+function IconoTelefono() {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" />
+    </svg>
+  );
+}
+
+/** Menú desplegable sencillo (⋮) que se cierra al pulsar fuera. */
+function Menu({ items, etiqueta, claro }: { items: { label: string; onClick: () => void; peligro?: boolean }[]; etiqueta: string; claro?: boolean }) {
+  const [abierto, setAbierto] = useState(false);
+  const ref = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!abierto) return;
+    const fuera = (e: PointerEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setAbierto(false);
+    };
+    document.addEventListener('pointerdown', fuera, true);
+    return () => document.removeEventListener('pointerdown', fuera, true);
+  }, [abierto]);
+  if (!items.length) return null;
+  return (
+    <div className="wa-menu" ref={ref}>
+      <button type="button" className={`wa-icono${claro ? ' wa-icono--claro' : ''}`} aria-label={etiqueta} aria-expanded={abierto} onClick={() => setAbierto((v) => !v)}>
+        <IconoMenu />
+      </button>
+      {abierto && (
+        <div className="wa-menu__lista" role="menu">
+          {items.map((it) => (
+            <button
+              key={it.label}
+              type="button"
+              role="menuitem"
+              className={it.peligro ? 'wa-menu__peligro' : ''}
+              onClick={() => {
+                setAbierto(false);
+                it.onClick();
+              }}
+            >
+              {it.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function WhatsAppBandeja() {
   const [chats, setChats] = useState<WaChat[]>([]);
   const [configurado, setConfigurado] = useState(true);
+  const [conAjustes, setConAjustes] = useState(false);
   const [cargandoChats, setCargandoChats] = useState(true);
   const [errorChats, setErrorChats] = useState('');
   const [seleccionado, setSeleccionado] = useState<string | null>(null);
-  const [pestana, setPestana] = useState<WaTipoChat>('familia');
+  const [filtro, setFiltro] = useState<Filtro>('todos');
+  const [busqueda, setBusqueda] = useState('');
+  const [ayuda, setAyuda] = useState(false);
+  const [renombrar, setRenombrar] = useState<{ telefono: string; nombre: string } | null>(null);
+  // Herramientas que antes estaban en Paco → Respuestas (avisos desde notas, pegar mensaje, lo aprendido).
+  const [panelPaco, setPanelPaco] = useState<RespuestasPestana | null>(null);
   const [hilo, setHilo] = useState<WaHilo | null>(null);
   const [cargandoHilo, setCargandoHilo] = useState(false);
   const [errorHilo, setErrorHilo] = useState('');
@@ -74,6 +217,7 @@ export function WhatsAppBandeja() {
   const [enviando, setEnviando] = useState(false);
   const [aviso, setAviso] = useState('');
   const finRef = useRef<HTMLDivElement | null>(null);
+  const textoRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
     const f = () => setEsMovil(window.innerWidth < 900);
@@ -86,6 +230,7 @@ export function WhatsAppBandeja() {
       const r = await cargarChats();
       setChats(r.chats);
       setConfigurado(r.configurado);
+      setConAjustes(r.ajustes);
       setErrorChats('');
     } catch (e) {
       setErrorChats(e instanceof Error ? e.message : 'No he podido cargar los chats.');
@@ -118,26 +263,87 @@ export function WhatsAppBandeja() {
 
   useEffect(() => {
     finRef.current?.scrollIntoView({ block: 'end' });
-  }, [hilo?.mensajes.length]);
+  }, [hilo?.mensajes.length, seleccionado]);
 
-  const abrir = async (telefono: string) => {
-    setSeleccionado(telefono);
-    setHilo(null);
+  // La caja de texto crece con el contenido, como en WhatsApp.
+  useEffect(() => {
+    const el = textoRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 220)}px`;
+  }, [texto]);
+
+  // En el móvil, con un chat abierto, que la página de detrás no se desplace.
+  useEffect(() => {
+    if (!esMovil || !seleccionado) return;
+    const previo = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previo;
+    };
+  }, [esMovil, seleccionado]);
+
+  const limpiarBorrador = () => {
     setRedaccion(null);
     setBorrador(null);
     setTexto('');
     setPeticion('');
     setAviso('');
+  };
+
+  const abrir = async (telefono: string) => {
+    setSeleccionado(telefono);
+    setHilo(null);
+    limpiarBorrador();
     setErrorHilo('');
     setCargandoHilo(true);
     try {
       setHilo(await cargarHilo(telefono));
-      // Al abrirlo queda leído: se quita el número de la lista.
-      setChats((cs) => cs.map((c) => (c.telefono === telefono ? { ...c, sin_leer: 0 } : c)));
+      // Al abrirlo queda leído.
+      setChats((cs) => cs.map((c) => (c.telefono === telefono ? { ...c, sin_leer: 0, no_leido: false } : c)));
     } catch (e) {
       setErrorHilo(e instanceof Error ? e.message : 'No he podido cargar el chat.');
     } finally {
       setCargandoHilo(false);
+    }
+  };
+
+  const cerrarChat = () => {
+    setSeleccionado(null);
+    setHilo(null);
+    limpiarBorrador();
+  };
+
+  const ajustar = async (telefono: string, cambios: WaAjustesChat, cerrar = false) => {
+    // Se ve el cambio al momento; si el servidor falla, se recarga la lista.
+    setChats((cs) =>
+      cs.map((c) =>
+        c.telefono === telefono
+          ? {
+              ...c,
+              ...(cambios.tipo !== undefined ? { tipo: cambios.tipo ?? c.tipo_auto ?? c.tipo, tipo_manual: cambios.tipo } : {}),
+              ...(cambios.fijado !== undefined ? { fijado: cambios.fijado } : {}),
+              ...(cambios.archivado !== undefined ? { archivado: cambios.archivado } : {}),
+              ...(cambios.no_leido !== undefined ? { no_leido: cambios.no_leido } : {}),
+              ...(cambios.nombre !== undefined ? { nombre_guardado: cambios.nombre?.trim() || null } : {}),
+            }
+          : c,
+      ),
+    );
+    if (cambios.tipo !== undefined && hilo?.telefono === telefono) {
+      setHilo((h) => (h ? { ...h, tipo: cambios.tipo ?? h.tipo } : h));
+    }
+    if (cambios.nombre !== undefined && hilo?.telefono === telefono) {
+      setHilo((h) => (h ? { ...h, nombre_guardado: cambios.nombre?.trim() || null } : h));
+    }
+    if (cerrar && seleccionado === telefono) cerrarChat();
+    try {
+      await ajustarChat(telefono, cambios);
+    } catch (e) {
+      setErrorChats(e instanceof Error ? e.message : 'No se ha podido guardar el cambio.');
+    } finally {
+      void refrescarChats();
+      if (!cerrar && seleccionado === telefono) void refrescarHilo(telefono);
     }
   };
 
@@ -176,12 +382,24 @@ export function WhatsAppBandeja() {
     }
   };
 
-  const cambiar = async () => {
-    if (!borrador || !peticion.trim()) return;
+  const elegir = async (opcion: RespOpcion) => {
+    setRedactando(true);
+    try {
+      aplicar(await elegirOpcion(opcion));
+    } catch (e) {
+      setAviso(e instanceof Error ? e.message : 'Paco no ha podido redactar.');
+    } finally {
+      setRedactando(false);
+    }
+  };
+
+  const cambiar = async (pedido?: string) => {
+    const que = (pedido ?? peticion).trim();
+    if (!borrador || !que) return;
     setRedactando(true);
     setAviso('');
     try {
-      aplicar(await pedirCambio({ ...borrador, respuesta: texto || borrador.respuesta }, peticion.trim()));
+      aplicar(await pedirCambio({ ...borrador, respuesta: texto || borrador.respuesta }, que));
       setPeticion('');
     } catch (e) {
       setAviso(e instanceof Error ? e.message : 'Paco no ha podido cambiarlo ahora mismo.');
@@ -196,12 +414,10 @@ export function WhatsAppBandeja() {
     setAviso('');
     try {
       const enviado = await enviarWhatsapp(hilo.telefono, texto.trim());
-      // Paco aprende de lo que Jose ha enviado (igual que «Esta bien» en Respuestas).
+      // Paco aprende de lo que Jose ha enviado (igual que «Está bien» en Respuestas).
       if (borrador) void guardarVersionFinal({ borrador, textoFinal: texto.trim() }).catch(() => undefined);
       setHilo((h) => (h ? { ...h, mensajes: [...h.mensajes, enviado] } : h));
-      setRedaccion(null);
-      setBorrador(null);
-      setTexto('');
+      limpiarBorrador();
       void refrescarChats();
     } catch (e) {
       setAviso(e instanceof Error ? e.message : 'No se ha enviado.');
@@ -211,235 +427,385 @@ export function WhatsAppBandeja() {
   };
 
   const chatActual = chats.find((c) => c.telefono === seleccionado) || null;
-  const chatsPestana = chats.filter((c) => c.tipo === pestana);
-  const sinLeerPorTipo = (t: WaTipoChat) => chats.filter((c) => c.tipo === t && (c.sin_leer > 0 || c.pendiente)).length;
+
+  const visibles = useMemo(() => {
+    const q = busqueda.trim().toLowerCase();
+    const qDigitos = q.replace(/\D/g, '');
+    return chats
+      .filter((c) => {
+        if (filtro === 'archivados') return Boolean(c.archivado);
+        if (c.archivado) return false;
+        if (filtro === 'pendientes') return c.pendiente;
+        if (filtro !== 'todos') return c.tipo === filtro;
+        return true;
+      })
+      .filter((c) => {
+        if (!q) return true;
+        const campos = [nombreChat(c), c.nombre_perfil || '', c.entrenador || '', c.ultimo.texto || '', ...c.ninos.map((n) => n.nombre)].join(' ').toLowerCase();
+        return campos.includes(q) || (qDigitos.length >= 3 && c.telefono.includes(qDigitos));
+      })
+      .sort((a, b) => Number(Boolean(b.fijado)) - Number(Boolean(a.fijado)));
+  }, [chats, filtro, busqueda]);
+
+  const contador = (f: Filtro) => {
+    const activos = chats.filter((c) => !c.archivado);
+    if (f === 'archivados') return 0;
+    if (f === 'pendientes') return activos.filter((c) => c.pendiente).length;
+    return activos.filter((c) => (f === 'todos' || c.tipo === f) && (c.sin_leer > 0 || c.no_leido)).length;
+  };
+
+  const filtrosVisibles = FILTROS.filter((f) => f.id !== 'archivados' || chats.some((c) => c.archivado));
+
   // Paco solo redacta para familias; a entrenadores y otros se les escribe a mano.
-  const conPaco = (hilo?.tipo || chatActual?.tipo) === 'familia';
+  const tipoActual: WaTipoChat = hilo?.tipo || chatActual?.tipo || 'otro';
+  const conPaco = tipoActual === 'familia';
+  const nombreActual = chatActual ? nombreChat(chatActual) : hilo ? nombreChat(hilo) : telefonoBonito(seleccionado || '');
+  const ventanaAbierta = Boolean(hilo?.ventana.abierta);
+  const puedeEnviar = ventanaAbierta && configurado;
+
+  const opcionesNino: { label: string; accion: () => void }[] =
+    redaccion && !redaccion.texto && !texto && hilo
+      ? redaccion.opciones.length
+        ? redaccion.opciones.map((o) => ({ label: o.label, accion: () => void elegir(o) }))
+        : [
+            ...hilo.ninos.map((n) => ({ label: n.nombre, accion: () => void responder(n) })),
+            { label: 'Sin datos del niño', accion: () => void responder(null) },
+          ]
+      : [];
+
+  const menuChat = (c: WaChat | null): { label: string; onClick: () => void; peligro?: boolean }[] => {
+    if (!c || !conAjustes) return [];
+    const items: { label: string; onClick: () => void; peligro?: boolean }[] = [];
+    (['familia', 'entrenador', 'otro'] as WaTipoChat[])
+      .filter((t) => t !== c.tipo)
+      .forEach((t) => items.push({ label: `Mover a ${t === 'familia' ? 'Familias' : t === 'entrenador' ? 'Entrenadores' : 'Otros'}`, onClick: () => void ajustar(c.telefono, { tipo: t }) }));
+    if (c.ninos.length) {
+      const peques = nombresNinos(c.ninos);
+      for (const quien of ['Mamá', 'Papá']) {
+        const nombre = `${quien} de ${peques}`;
+        if (c.nombre_guardado !== nombre) items.push({ label: `Es ${quien.toLowerCase()} de ${peques}`, onClick: () => void ajustar(c.telefono, { nombre }) });
+      }
+    }
+    items.push({ label: c.nombre_guardado ? 'Cambiar nombre' : 'Otro nombre…', onClick: () => setRenombrar({ telefono: c.telefono, nombre: c.nombre_guardado || nombreChat(c) }) });
+    if (c.tipo_manual) items.push({ label: 'Devolver a su pestaña automática', onClick: () => void ajustar(c.telefono, { tipo: null }) });
+    items.push({ label: c.fijado ? 'Desfijar' : 'Fijar arriba', onClick: () => void ajustar(c.telefono, { fijado: !c.fijado }) });
+    items.push({ label: 'Marcar como no leído', onClick: () => void ajustar(c.telefono, { no_leido: true }, true) });
+    items.push({ label: c.archivado ? 'Sacar de archivados' : 'Archivar', onClick: () => void ajustar(c.telefono, { archivado: !c.archivado }, !c.archivado) });
+    return items;
+  };
+
+  const menuGeneral = [
+    { label: '✨ Redactar con Paco (pegar mensaje o desde notas)', onClick: () => setPanelPaco('escribir') },
+    { label: 'Lo que ha aprendido Paco', onClick: () => setPanelPaco('aprendido') },
+    { label: 'Actualizar', onClick: () => void refrescarChats() },
+    { label: 'Cómo funciona', onClick: () => setAyuda(true) },
+  ];
+
+  // Mensajes con separadores de día.
+  const bloques = useMemo(() => {
+    const out: ({ dia: string } | { m: WaMensaje })[] = [];
+    let ultimoDia = '';
+    for (const m of hilo?.mensajes || []) {
+      const dia = fecha(m.enviado_at)?.toDateString() || '';
+      if (dia !== ultimoDia) {
+        out.push({ dia: etiquetaDia(m.enviado_at) });
+        ultimoDia = dia;
+      }
+      out.push({ m });
+    }
+    return out;
+  }, [hilo?.mensajes]);
+
   const verLista = !esMovil || !seleccionado;
   const verHilo = !esMovil || Boolean(seleccionado);
 
   return (
-    <section style={{ padding: esMovil ? 8 : 16 }}>
-      <h2 style={{ margin: '4px 0 4px', fontSize: 26 }}>Bandeja WhatsApp</h2>
-      <p style={{ margin: '0 0 8px', color: '#5b6470' }}>
-        Todo lo que llega al WhatsApp del club (647 02 76 92), separado en familias, entrenadores y otros. Nada se envía solo.
-      </p>
-      <details style={{ margin: '0 0 12px', background: '#f6f7f9', borderRadius: 10, padding: '8px 12px' }}>
-        <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Cómo funciona</summary>
-        <ol style={{ margin: '8px 0 4px', paddingLeft: 20, lineHeight: 1.5 }}>
-          <li>Los mensajes entran solos aquí y también te siguen llegando al móvil.</li>
-          <li><strong>Familias:</strong> pulsa «Responder» y Paco (Gemini) propone una respuesta con tu estilo y los datos del niño, buscándolo por el teléfono de su ficha.</li>
-          <li>Corrígela a mano o pídele un cambio («más corto», «dile que sí»…).</li>
-          <li>Pulsa «Enviar»: sale por WhatsApp desde el número del club. Paco aprende de lo que envías (lo ves en Paco → Respuestas → Aprendido).</li>
-          <li><strong>Entrenadores y otros:</strong> escribes tú directamente y pulsas «Enviar».</li>
-          <li>Si la última vez que te escribieron fue hace más de 24 horas, WhatsApp no deja contestar desde aquí: usa «Abrir en WhatsApp».</li>
-          <li>Lo que contestes desde el móvil también aparece aquí. Sin coste: Gemini y YCloud van en plan gratis y WhatsApp regala 1.000 respuestas al mes.</li>
-        </ol>
-      </details>
-      {(!esMovil || !seleccionado) && (
-        <div style={{ display: 'flex', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
-          {PESTANAS.map((p) => (
-            <button
-              key={p.tipo}
-              type="button"
-              className={`wa-btn ${pestana === p.tipo ? '' : 'wa-btn--sec'}`}
-              onClick={() => setPestana(p.tipo)}
-            >
-              {p.label}
-              {sinLeerPorTipo(p.tipo) > 0 ? ` (${sinLeerPorTipo(p.tipo)})` : ''}
-            </button>
-          ))}
-        </div>
-      )}
-      {!configurado && (
-        <p style={{ background: '#fff4e5', border: '1px solid #f0c27b', borderRadius: 10, padding: 10 }}>
-          Falta terminar de conectar el envío en el servidor. Puedes leer los mensajes, pero todavía no enviar desde aquí.
-        </p>
-      )}
-      <div style={{ display: 'flex', gap: 12, alignItems: 'stretch', minHeight: 520 }}>
-        {verLista && (
-          <div style={{ flex: esMovil ? 1 : '0 0 320px', border: '1px solid #e3e7ec', borderRadius: 12, overflow: 'auto', maxHeight: '75vh', background: '#fff' }}>
-            {cargandoChats && <p style={{ padding: 12 }}>Cargando…</p>}
-            {errorChats && <p style={{ padding: 12, color: '#b42318' }}>{errorChats}</p>}
-            {!cargandoChats && !errorChats && chatsPestana.length === 0 && (
-              <p style={{ padding: 12, color: '#5b6470' }}>No hay chats en esta pestaña.</p>
-            )}
-            {chatsPestana.map((c) => (
-              <button
-                key={c.telefono}
-                type="button"
-                onClick={() => void abrir(c.telefono)}
-                style={{
-                  display: 'block', width: '100%', textAlign: 'left', padding: '10px 12px', border: 0,
-                  borderBottom: '1px solid #f0f2f5', background: c.telefono === seleccionado ? '#eef7f1' : 'transparent', cursor: 'pointer',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                  <strong style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nombreChat(c)}</strong>
-                  <small style={{ color: '#5b6470', flex: '0 0 auto' }}>{hora(c.ultimo.enviado_at)}</small>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginTop: 2 }}>
-                  <span style={{ color: '#5b6470', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {c.ultimo.direccion === 'saliente' ? 'Tú: ' : ''}{c.ultimo.texto || ''}
-                  </span>
-                  {c.sin_leer > 0 ? (
-                    <span style={{ background: VERDE, color: '#fff', borderRadius: 999, padding: '0 7px', fontSize: 12, flex: '0 0 auto' }}>{c.sin_leer}</span>
-                  ) : c.pendiente ? (
-                    <small style={{ color: '#b45309', flex: '0 0 auto' }}>sin contestar</small>
-                  ) : null}
-                </div>
+    <section className={`wa-app${esMovil ? ' wa-app--movil' : ''}`}>
+      {verLista && (
+        <aside className="wa-lista">
+          <header className="wa-lista__cabecera">
+            <div>
+              <h2>WhatsApp</h2>
+              <span>647 02 76 92 · nada se envía solo</span>
+            </div>
+            <Menu items={menuGeneral} etiqueta="Más opciones" claro />
+          </header>
+          <div className="wa-buscar">
+            <IconoBuscar />
+            <input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscar nombre, niño, teléfono o mensaje" aria-label="Buscar chats" />
+            {busqueda && (
+              <button type="button" onClick={() => setBusqueda('')} aria-label="Borrar búsqueda">
+                ×
               </button>
-            ))}
+            )}
           </div>
-        )}
+          <nav className="wa-filtros" aria-label="Filtrar chats">
+            {filtrosVisibles.map((f) => {
+              const n = contador(f.id);
+              return (
+                <button key={f.id} type="button" className={filtro === f.id ? 'activo' : ''} onClick={() => setFiltro(f.id)}>
+                  {f.label}
+                  {n > 0 && <em>{n}</em>}
+                </button>
+              );
+            })}
+          </nav>
+          {!configurado && <p className="wa-aviso">Falta terminar de conectar el envío en el servidor. Puedes leer, pero aún no enviar desde aquí.</p>}
+          <div className="wa-lista__chats">
+            {cargandoChats && <p className="wa-vacio">Cargando chats…</p>}
+            {errorChats && <p className="wa-vacio wa-vacio--error">{errorChats}</p>}
+            {!cargandoChats && !errorChats && visibles.length === 0 && (
+              <p className="wa-vacio">{busqueda ? 'Ningún chat coincide con la búsqueda.' : 'No hay chats aquí.'}</p>
+            )}
+            {visibles.map((c) => {
+              const nombre = nombreChat(c);
+              const noLeidos = c.sin_leer > 0 || c.no_leido;
+              return (
+                <button key={c.telefono} type="button" className={`wa-item${c.telefono === seleccionado ? ' activo' : ''}`} onClick={() => void abrir(c.telefono)}>
+                  <Avatar nombre={nombre} tipo={c.tipo} />
+                  <span className="wa-item__cuerpo">
+                    <span className="wa-item__fila">
+                      <strong>{nombre}</strong>
+                      <small className={noLeidos ? 'verde' : ''}>{horaLista(c.ultimo.enviado_at)}</small>
+                    </span>
+                    <span className="wa-item__fila">
+                      <span className="wa-item__previa">
+                        {c.ultimo.direccion === 'saliente' && <Ticks m={c.ultimo} />}
+                        {c.ultimo.texto || (c.ultimo.tipo !== 'text' ? `[${c.ultimo.tipo}]` : '')}
+                      </span>
+                      <span className="wa-item__marcas">
+                        {c.fijado && <span title="Fijado">📌</span>}
+                        {noLeidos ? (
+                          <span className="wa-badge">{c.sin_leer || ''}</span>
+                        ) : c.pendiente ? (
+                          <span className="wa-pendiente">sin contestar</span>
+                        ) : null}
+                      </span>
+                    </span>
+                    {filtro === 'todos' || filtro === 'pendientes' || filtro === 'archivados' ? (
+                      <span className={`wa-etiqueta wa-etiqueta--${c.tipo}`}>{TIPO_LABEL[c.tipo]}</span>
+                    ) : null}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </aside>
+      )}
 
-        {verHilo && (
-          <div style={{ flex: 1, border: '1px solid #e3e7ec', borderRadius: 12, display: 'flex', flexDirection: 'column', background: '#fff', minWidth: 0 }}>
-            {!seleccionado && <p style={{ padding: 16, color: '#5b6470' }}>Elige un chat de la izquierda.</p>}
-            {seleccionado && (
-              <>
-                <div style={{ padding: '10px 12px', borderBottom: '1px solid #e3e7ec', display: 'flex', gap: 8, alignItems: 'center' }}>
-                  {esMovil && (
-                    <button type="button" onClick={() => setSeleccionado(null)} style={{ border: 0, background: 'transparent', fontSize: 18, cursor: 'pointer' }} aria-label="Volver">
-                      ←
-                    </button>
-                  )}
-                  <div style={{ minWidth: 0 }}>
-                    <strong>{chatActual ? nombreChat(chatActual) : telefonoBonito(seleccionado)}</strong>
-                    <div style={{ fontSize: 13, color: '#5b6470' }}>
-                      {telefonoBonito(seleccionado)}
-                      {hilo?.tipo === 'entrenador'
-                        ? ' · entrenador'
-                        : hilo?.ninos.length
-                          ? ` · ${hilo.ninos.map((n) => n.nombre).join(', ')}`
-                          : ' · sin ficha con este teléfono'}
-                    </div>
-                  </div>
+      {verHilo && (
+        <div className="wa-hilo">
+          {!seleccionado && (
+            <div className="wa-hilo__vacio">
+              <span className="wa-hilo__logo" aria-hidden="true">💬</span>
+              <h3>Bandeja WhatsApp de Mítico</h3>
+              <p>Elige un chat. Con las familias, pulsa ✨ y Paco te propone la respuesta con los datos del niño. Tú revisas y envías.</p>
+            </div>
+          )}
+          {seleccionado && (
+            <>
+              <header className="wa-hilo__cabecera">
+                {esMovil && (
+                  <button type="button" className="wa-icono wa-icono--claro" onClick={cerrarChat} aria-label="Volver a los chats">
+                    ←
+                  </button>
+                )}
+                <Avatar nombre={nombreActual} tipo={tipoActual} />
+                <div className="wa-hilo__titulo">
+                  <strong>{nombreActual}</strong>
+                  <span>
+                    {telefonoBonito(seleccionado)}
+                    {tipoActual === 'entrenador' ? ' · entrenador' : ''}
+                    {hilo?.nombre_perfil && !nombreActual.includes(hilo.nombre_perfil) ? ` · en WhatsApp: ${hilo.nombre_perfil}` : ''}
+                    {tipoActual !== 'entrenador' && hilo && !hilo.ninos.length ? ' · sin ficha con este teléfono' : ''}
+                  </span>
                 </div>
-
-                <div style={{ flex: 1, overflow: 'auto', padding: 12, background: '#f6f7f9', maxHeight: '50vh' }}>
-                  {cargandoHilo && <p>Cargando…</p>}
-                  {errorHilo && <p style={{ color: '#b42318' }}>{errorHilo}</p>}
-                  {hilo?.mensajes.map((m) => (
-                    <div key={m.id} style={{ display: 'flex', justifyContent: m.direccion === 'saliente' ? 'flex-end' : 'flex-start', margin: '6px 0' }}>
-                      <div
-                        style={{
-                          maxWidth: '78%', whiteSpace: 'pre-wrap', padding: '7px 10px', borderRadius: 10,
-                          background: m.direccion === 'saliente' ? '#d9fdd3' : '#fff', border: '1px solid #e3e7ec',
-                        }}
-                      >
-                        {m.texto}
-                        <div style={{ fontSize: 11, color: '#5b6470', textAlign: 'right', marginTop: 2 }}>
-                          {m.origen === 'movil' ? 'desde el móvil · ' : m.origen === 'app' ? 'desde la app · ' : ''}
-                          {hora(m.enviado_at)}
-                          {m.estado === 'failed' ? ' · no enviado' : ''}
-                        </div>
-                      </div>
-                    </div>
+                <a className="wa-icono wa-icono--claro" href={`tel:+${seleccionado}`} aria-label="Llamar">
+                  <IconoTelefono />
+                </a>
+                <a className="wa-icono wa-icono--claro wa-icono--texto" href={enlaceWhatsapp(seleccionado, '')} target="_blank" rel="noreferrer" aria-label="Abrir en WhatsApp">
+                  WA
+                </a>
+                <Menu items={menuChat(chatActual)} etiqueta="Opciones del chat" claro />
+              </header>
+              {hilo && hilo.ninos.length > 0 && (
+                <div className="wa-ninos">
+                  {hilo.ninos.map((n) => (
+                    <span key={n.id}>
+                      {n.nombre}
+                      {n.seccion ? <small>{n.seccion}</small> : null}
+                    </span>
                   ))}
-                  <div ref={finRef} />
                 </div>
+              )}
 
-                {hilo && (
-                  <div style={{ padding: 12, borderTop: '1px solid #e3e7ec' }}>
-                    {!hilo.ventana.abierta && (
-                      <p style={{ margin: '0 0 8px', color: '#b45309' }}>
-                        Han pasado más de 24 horas desde el último mensaje de esta familia: WhatsApp no deja contestar desde aquí. Puedes preparar la respuesta y abrirla en WhatsApp.
-                      </p>
-                    )}
-                    {!redaccion && conPaco && (
-                      <button type="button" className="wa-btn" disabled={redactando} onClick={() => void responder()}>
-                        {redactando ? 'Paco está redactando…' : 'Responder'}
-                      </button>
-                    )}
-                    {!redaccion && !conPaco && !texto && (
-                      <button
-                        type="button"
-                        className="wa-btn"
-                        onClick={() => setRedaccion({ texto: null, mensajePaco: '', borrador: null, opciones: [], aprender: [] })}
-                      >
-                        Escribir respuesta
-                      </button>
-                    )}
-                    {redaccion && conPaco && !redaccion.texto && !texto && (
-                      <div>
-                        <p style={{ margin: '0 0 8px' }}>{redaccion.mensajePaco || '¿De qué niño habla la familia?'}</p>
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                          {(redaccion.opciones.length
-                            ? redaccion.opciones.map((o) => ({ label: o.label, run: () => elegirOpcion(o) }))
-                            : [
-                                ...hilo.ninos.map((n) => ({ label: n.nombre, run: null as null | (() => Promise<RespRedaccion>), nino: n })),
-                                { label: 'Sin datos del niño', run: null, nino: null },
-                              ]
-                          ).map((o: any) => (
-                            <button
-                              key={o.label}
-                              type="button"
-                              className="wa-btn wa-btn--sec"
-                              disabled={redactando}
-                              onClick={async () => {
-                                if (o.run) {
-                                  setRedactando(true);
-                                  try { aplicar(await o.run()); } catch (e) { setAviso(e instanceof Error ? e.message : 'Paco no ha podido redactar.'); } finally { setRedactando(false); }
-                                } else {
-                                  void responder(o.nino);
-                                }
-                              }}
-                            >
+              <div className="wa-mensajes">
+                {cargandoHilo && <p className="wa-sistema">Cargando…</p>}
+                {errorHilo && <p className="wa-sistema wa-sistema--error">{errorHilo}</p>}
+                {bloques.map((b, i) =>
+                  'dia' in b ? (
+                    <p key={`d${i}`} className="wa-sistema">
+                      {b.dia}
+                    </p>
+                  ) : (
+                    <div key={b.m.id} className={`wa-burbuja wa-burbuja--${b.m.direccion}${b.m.estado === 'failed' ? ' wa-burbuja--error' : ''}`}>
+                      <span className="wa-burbuja__texto">{b.m.texto || (b.m.tipo !== 'text' ? `[${b.m.tipo}]` : '')}</span>
+                      <span className="wa-burbuja__meta">
+                        {b.m.direccion === 'saliente' && b.m.origen === 'movil' ? 'móvil · ' : ''}
+                        {horaMensaje(b.m.enviado_at)}
+                        <Ticks m={b.m} />
+                      </span>
+                    </div>
+                  ),
+                )}
+                {hilo && !ventanaAbierta && (
+                  <p className="wa-sistema wa-sistema--aviso">
+                    Pasaron más de 24 h desde su último mensaje: WhatsApp no deja contestar desde aquí. Prepara el texto y pulsa «Abrir en WhatsApp».
+                  </p>
+                )}
+                <div ref={finRef} />
+              </div>
+
+              {hilo && (
+                <footer className="wa-pie">
+                  {(redactando || redaccion || aviso) && (
+                    <div className="wa-paco">
+                      <div className="wa-paco__cabecera">
+                        <span>✨ Paco</span>
+                        {redaccion && (
+                          <button type="button" onClick={limpiarBorrador} aria-label="Descartar propuesta de Paco">
+                            Descartar
+                          </button>
+                        )}
+                      </div>
+                      {redactando && <p className="wa-paco__escribiendo">Paco está escribiendo…</p>}
+                      {!redactando && redaccion?.mensajePaco && <p>{redaccion.mensajePaco}</p>}
+                      {!redactando && opcionesNino.length > 0 && (
+                        <div className="wa-chips">
+                          {opcionesNino.map((o) => (
+                            <button key={o.label} type="button" onClick={o.accion}>
                               {o.label}
                             </button>
                           ))}
                         </div>
-                      </div>
-                    )}
-                    {(texto || redaccion?.texto || (redaccion && !conPaco)) && (
-                      <div>
-                        {redaccion?.mensajePaco && <p style={{ margin: '0 0 6px', fontSize: 13, color: '#5b6470' }}>{redaccion.mensajePaco}</p>}
-                        <textarea
-                          placeholder="Escribe tu respuesta…"
-                          value={texto}
-                          onChange={(e) => setTexto(e.target.value)}
-                          rows={6}
-                          style={{ width: '100%', boxSizing: 'border-box', padding: 8, borderRadius: 8, border: '1px solid #cfd6de', font: 'inherit' }}
-                        />
-                        {conPaco && (
-                        <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-                          <input
-                            value={peticion}
-                            onChange={(e) => setPeticion(e.target.value)}
-                            onKeyDown={(e) => { if (e.key === 'Enter') void cambiar(); }}
-                            placeholder="Pedir un cambio a Paco (más corto, dile que sí…)"
-                            style={{ flex: 1, padding: 8, borderRadius: 8, border: '1px solid #cfd6de', font: 'inherit', minWidth: 0 }}
-                          />
-                          <button type="button" className="wa-btn wa-btn--sec" disabled={redactando || !peticion.trim() || !borrador} onClick={() => void cambiar()}>
-                            {redactando ? '…' : 'Cambiar'}
-                          </button>
-                        </div>
-                        )}
-                        <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
-                          {hilo.ventana.abierta && configurado ? (
-                            <button type="button" className="wa-btn" disabled={enviando || !texto.trim()} onClick={() => void enviar()}>
-                              {enviando ? 'Enviando…' : 'Enviar'}
+                      )}
+                      {!redactando && borrador && texto && (
+                        <>
+                          <div className="wa-chips">
+                            {CAMBIOS_RAPIDOS.map((c) => (
+                              <button key={c} type="button" onClick={() => void cambiar(c)}>
+                                {c}
+                              </button>
+                            ))}
+                          </div>
+                          <div className="wa-paco__pedir">
+                            <input
+                              value={peticion}
+                              onChange={(e) => setPeticion(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') void cambiar();
+                              }}
+                              placeholder="Pídele otro cambio a Paco…"
+                            />
+                            <button type="button" disabled={!peticion.trim()} onClick={() => void cambiar()}>
+                              Cambiar
                             </button>
-                          ) : (
-                            <a className="wa-btn" href={enlaceWhatsapp(hilo.telefono, texto)} target="_blank" rel="noreferrer">
-                              Abrir en WhatsApp
-                            </a>
-                          )}
-                          <button type="button" className="wa-btn wa-btn--sec" disabled={enviando} onClick={() => { setRedaccion(null); setBorrador(null); setTexto(''); }}>
-                            Descartar
-                          </button>
-                        </div>
-                      </div>
+                          </div>
+                        </>
+                      )}
+                      {aviso && <p className="wa-paco__error">{aviso}</p>}
+                    </div>
+                  )}
+                  <div className="wa-escribir">
+                    {conPaco && (
+                      <button type="button" className="wa-redondo wa-redondo--paco" disabled={redactando || enviando} onClick={() => void responder()} title="Que Paco proponga la respuesta" aria-label="Responder con Paco">
+                        ✨
+                      </button>
                     )}
-                    {aviso && <p style={{ margin: '8px 0 0', color: '#b42318' }}>{aviso}</p>}
+                    <textarea
+                      ref={textoRef}
+                      rows={1}
+                      value={texto}
+                      onChange={(e) => setTexto(e.target.value)}
+                      placeholder={conPaco ? 'Escribe o pulsa ✨ para que Paco proponga' : 'Escribe un mensaje'}
+                    />
+                    {puedeEnviar ? (
+                      <button type="button" className="wa-redondo" disabled={enviando || !texto.trim()} onClick={() => void enviar()} aria-label="Enviar">
+                        {enviando ? '…' : <IconoEnviar />}
+                      </button>
+                    ) : (
+                      <a className="wa-boton-wa" href={enlaceWhatsapp(hilo.telefono, texto)} target="_blank" rel="noreferrer">
+                        Abrir en WhatsApp
+                      </a>
+                    )}
                   </div>
-                )}
-              </>
-            )}
+                </footer>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      {ayuda && (
+        <div className="wa-modal" role="dialog" aria-modal="true" aria-label="Cómo funciona" onClick={() => setAyuda(false)}>
+          <div className="wa-modal__caja" onClick={(e) => e.stopPropagation()}>
+            <h3>Cómo funciona</h3>
+            <ol>
+              <li>Todo lo que llega al WhatsApp del club (647 02 76 92) entra aquí solo y te sigue llegando al móvil.</li>
+              <li>Las familias salen como «Familia de Lucas». Con ⋮ → «Es mamá de…» o «Es papá de…» queda guardado como «Mamá de Lucas»; con «Otro nombre…» pones el que quieras.</li>
+              <li>Los chats se colocan solos: si el teléfono es de un entrenador va a «Entrenadores», si es de la ficha de un niño a «Familias», y si no a «Otros». Con ⋮ puedes moverlo a mano.</li>
+              <li>
+                <strong>Familias:</strong> pulsa ✨ y Paco propone la respuesta con tu estilo y los datos del niño. Corrígela a mano o con los botones («Más corto», «Dile que sí»…).
+              </li>
+              <li>Pulsa enviar: sale por WhatsApp desde el número del club. Paco aprende de lo que envías (menú ⋮ → «Lo que ha aprendido Paco»).</li>
+              <li>
+                <strong>Entrenadores y otros:</strong> escribes tú directamente.
+              </li>
+              <li>Si te escribieron hace más de 24 horas, WhatsApp no deja contestar desde aquí: usa «Abrir en WhatsApp».</li>
+              <li>Para avisos a grupos desde tus notas: menú ⋮ → «Redactar con Paco».</li>
+              <li>Coste: Gemini y YCloud van en plan gratis y WhatsApp regala 1.000 respuestas al mes. Lo que contestes desde el móvil es gratis.</li>
+            </ol>
+            <button type="button" className="wa-redondo wa-redondo--ancho" onClick={() => setAyuda(false)}>
+              Entendido
+            </button>
           </div>
-        )}
-      </div>
+        </div>
+      )}
+
+      {renombrar && (
+        <div className="wa-modal" role="dialog" aria-modal="true" aria-label="Guardar con nombre" onClick={() => setRenombrar(null)}>
+          <form
+            className="wa-modal__caja"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={(e) => {
+              e.preventDefault();
+              void ajustar(renombrar.telefono, { nombre: renombrar.nombre });
+              setRenombrar(null);
+            }}
+          >
+            <h3>Guardar con nombre</h3>
+            <p className="wa-modal__nota">{telefonoBonito(renombrar.telefono)}. Déjalo vacío para volver al nombre automático.</p>
+            <input
+              className="wa-modal__campo"
+              autoFocus
+              maxLength={80}
+              value={renombrar.nombre}
+              onChange={(e) => setRenombrar({ ...renombrar, nombre: e.target.value })}
+              placeholder="Ej.: Abuela de Lucas"
+            />
+            <div className="wa-modal__botones">
+              <button type="button" className="wa-redondo wa-redondo--ancho wa-redondo--sec" onClick={() => setRenombrar(null)}>
+                Cancelar
+              </button>
+              <button type="submit" className="wa-redondo wa-redondo--ancho">
+                Guardar
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {panelPaco && <RespuestasPanel inicio={panelPaco} onCerrar={() => setPanelPaco(null)} />}
     </section>
   );
 }

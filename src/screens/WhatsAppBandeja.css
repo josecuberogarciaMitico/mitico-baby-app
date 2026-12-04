@@ -1,26 +1,874 @@
-/* Bandeja de WhatsApp de familias (WhatsAppBandeja.tsx). */
-.wa-btn {
+/* Bandeja WhatsApp (WhatsAppBandeja.tsx). Todo va con prefijo wa- para no tocar otras pantallas. */
+.wa-app {
+  --wa-verde: #008069;
+  --wa-verde-osc: #005c4b;
+  --wa-acento: #25d366;
+  --wa-saliente: #d9fdd3;
+  --wa-fondo: #efeae2;
+  --wa-linea: #e9edef;
+  --wa-texto: #111b21;
+  --wa-suave: #667781;
+  display: grid;
+  grid-template-columns: minmax(300px, 400px) minmax(0, 1fr);
+  height: min(860px, calc(100dvh - 120px));
+  min-height: 520px;
+  margin: 12px;
+  border: 1px solid var(--wa-linea);
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fff;
+  color: var(--wa-texto);
+  box-shadow: 0 10px 30px rgba(17, 27, 33, 0.08);
+  font-size: 15px;
+}
+
+.wa-app--movil {
+  display: block;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.wa-app button {
+  font: inherit;
+}
+
+/* ---------- Lista de chats ---------- */
+.wa-lista {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--wa-linea);
+  background: #fff;
+}
+
+.wa-lista__cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 12px 14px 18px;
+  background: var(--wa-verde);
+  color: #fff;
+}
+
+.wa-lista__cabecera h2 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.wa-lista__cabecera span {
+  font-size: 12.5px;
+  opacity: 0.85;
+}
+
+.wa-buscar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 12px 6px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: #f0f2f5;
+  color: var(--wa-suave);
+}
+
+.wa-buscar input {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  border: 0;
+  background: transparent;
+  color: var(--wa-texto);
+  font: inherit;
+  outline: none;
+}
+
+.wa-buscar button {
+  border: 0;
+  background: transparent;
+  color: var(--wa-suave);
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.wa-filtros {
+  display: flex;
+  gap: 6px;
+  padding: 6px 12px 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.wa-filtros::-webkit-scrollbar {
+  display: none;
+}
+
+.wa-filtros button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: #f0f2f5;
+  color: var(--wa-suave);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.wa-filtros button.activo {
+  background: #d9fdd3;
+  color: #008069;
+  font-weight: 600;
+}
+
+.wa-filtros em {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--wa-acento);
+  color: #fff;
+  font-size: 11.5px;
+  font-style: normal;
+  font-weight: 700;
+  text-align: center;
+}
+
+.wa-aviso {
+  margin: 0 12px 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fff4e5;
+  color: #8a5300;
+  font-size: 13px;
+}
+
+.wa-lista__chats {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.wa-vacio {
+  padding: 24px 18px;
+  color: var(--wa-suave);
+  text-align: center;
+}
+
+.wa-vacio--error {
+  color: #b42318;
+}
+
+.wa-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 14px;
+  border: 0;
+  background: #fff;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wa-item:hover {
+  background: #f5f6f6;
+}
+
+.wa-item.activo {
+  background: #f0f2f5;
+}
+
+.wa-item__cuerpo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--wa-linea);
+}
+
+.wa-item__fila {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.wa-item__fila strong {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wa-item__fila small {
+  flex: 0 0 auto;
+  color: var(--wa-suave);
+  font-size: 12px;
+}
+
+.wa-item__fila small.verde {
+  color: #1fa855;
+  font-weight: 600;
+}
+
+.wa-item__previa {
+  overflow: hidden;
+  color: var(--wa-suave);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wa-item__marcas {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.wa-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 40px;
-  padding: 8px 16px;
-  border-radius: 10px;
-  border: 1px solid #1f7a4d;
-  background: #1f7a4d;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--wa-acento);
   color: #fff;
-  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.wa-badge:empty {
+  min-width: 12px;
+  width: 12px;
+  height: 12px;
+  padding: 0;
+}
+
+.wa-pendiente {
+  color: #b45309;
+  font-size: 12px;
   font-weight: 600;
+}
+
+.wa-etiqueta {
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.wa-etiqueta--familia {
+  background: #e7f8ee;
+  color: #0b7a3e;
+}
+
+.wa-etiqueta--entrenador {
+  background: #e6f0ff;
+  color: #1d4ed8;
+}
+
+.wa-etiqueta--otro {
+  background: #f0f2f5;
+  color: var(--wa-suave);
+}
+
+/* ---------- Avatares ---------- */
+.wa-avatar {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.wa-avatar--grande {
+  width: 56px;
+  height: 56px;
+}
+
+.wa-avatar--familia {
+  background: linear-gradient(135deg, #25d366, #128c7e);
+}
+
+.wa-avatar--entrenador {
+  background: linear-gradient(135deg, #60a5fa, #1d4ed8);
+}
+
+.wa-avatar--otro {
+  background: linear-gradient(135deg, #b0bec5, #78909c);
+}
+
+.wa-hilo__cabecera .wa-avatar {
+  width: 40px;
+  height: 40px;
+  font-size: 14px;
+}
+
+/* ---------- Iconos y menú ---------- */
+.wa-icono {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--wa-suave);
+  font-size: 20px;
   text-decoration: none;
   cursor: pointer;
 }
 
-.wa-btn--sec {
-  background: #fff;
-  color: #1f7a4d;
+.wa-icono:hover {
+  background: rgba(0, 0, 0, 0.06);
 }
 
-.wa-btn:disabled {
-  opacity: 0.55;
+.wa-icono--claro {
+  color: #fff;
+}
+
+.wa-icono--claro:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.wa-icono--texto {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.wa-menu {
+  position: relative;
+}
+
+.wa-menu__lista {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  min-width: 250px;
+  padding: 6px 0;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 12px 32px rgba(11, 20, 26, 0.22);
+}
+
+.wa-menu__lista button {
+  padding: 11px 18px;
+  border: 0;
+  background: transparent;
+  color: var(--wa-texto);
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wa-menu__lista button:hover {
+  background: #f5f6f6;
+}
+
+.wa-menu__peligro {
+  color: #b42318 !important;
+}
+
+/* ---------- Chat abierto ---------- */
+.wa-hilo {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background-color: var(--wa-fondo);
+  background-image: radial-gradient(rgba(0, 0, 0, 0.035) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+.wa-app--movil .wa-hilo {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+  height: 100dvh;
+}
+
+.wa-hilo__vacio {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  background: #f8f9fa;
+  color: var(--wa-suave);
+  text-align: center;
+}
+
+.wa-hilo__vacio h3 {
+  margin: 12px 0 6px;
+  color: #41525d;
+  font-size: 24px;
+  font-weight: 400;
+}
+
+.wa-hilo__vacio p {
+  max-width: 420px;
+  margin: 0;
+  line-height: 1.5;
+}
+
+.wa-hilo__logo {
+  font-size: 54px;
+}
+
+.wa-hilo__cabecera {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 8px 10px 14px;
+  padding-top: max(10px, env(safe-area-inset-top));
+  background: var(--wa-verde);
+  color: #fff;
+}
+
+.wa-hilo__titulo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.wa-hilo__titulo strong {
+  overflow: hidden;
+  font-size: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wa-hilo__titulo span {
+  overflow: hidden;
+  font-size: 12.5px;
+  opacity: 0.85;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wa-ninos {
+  display: flex;
+  gap: 6px;
+  padding: 8px 12px;
+  overflow-x: auto;
+  background: rgba(255, 255, 255, 0.92);
+  border-bottom: 1px solid var(--wa-linea);
+}
+
+.wa-ninos span {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #e7f8ee;
+  color: #0b5e33;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.wa-ninos small {
+  color: #3d7a57;
+  font-weight: 500;
+}
+
+.wa-mensajes {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 0;
+  padding: 14px 6% 10px;
+  overflow-y: auto;
+}
+
+.wa-app--movil .wa-mensajes {
+  padding: 12px 10px 8px;
+}
+
+.wa-sistema {
+  align-self: center;
+  max-width: 90%;
+  margin: 8px 0;
+  padding: 5px 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 1px 0.5px rgba(11, 20, 26, 0.13);
+  color: #54656f;
+  font-size: 12.5px;
+  text-align: center;
+  text-transform: none;
+}
+
+.wa-sistema--aviso {
+  background: #fff8c5;
+  color: #6b5400;
+}
+
+.wa-sistema--error {
+  color: #b42318;
+}
+
+.wa-burbuja {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 2px 10px;
+  max-width: min(78%, 560px);
+  padding: 6px 8px 6px 10px;
+  border-radius: 10px;
+  box-shadow: 0 1px 0.5px rgba(11, 20, 26, 0.13);
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.wa-burbuja--entrante {
+  align-self: flex-start;
+  border-top-left-radius: 2px;
+  background: #fff;
+}
+
+.wa-burbuja--saliente {
+  align-self: flex-end;
+  border-top-right-radius: 2px;
+  background: var(--wa-saliente);
+}
+
+.wa-burbuja--error {
+  background: #fde8e8;
+}
+
+.wa-burbuja__texto {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.wa-burbuja__meta {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+  color: var(--wa-suave);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.wa-tick {
+  margin-right: 3px;
+  color: #8696a0;
+  font-size: 12px;
+  letter-spacing: -0.28em;
+}
+
+.wa-item__previa .wa-tick {
+  margin-right: 7px;
+}
+
+.wa-tick--leido {
+  color: #53bdeb;
+}
+
+.wa-tick--error {
+  color: #b42318;
+  font-weight: 800;
+  letter-spacing: 0;
+}
+
+/* ---------- Pie: Paco y barra de escribir ---------- */
+.wa-pie {
+  padding: 8px 10px;
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+  background: #f0f2f5;
+}
+
+.wa-paco {
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  border: 1px solid #c7ecd9;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(11, 20, 26, 0.06);
+}
+
+.wa-paco__cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  color: #008069;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.wa-paco__cabecera button {
+  border: 0;
+  background: transparent;
+  color: var(--wa-suave);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.wa-paco p {
+  margin: 4px 0 6px;
+  color: #41525d;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.wa-paco__escribiendo {
+  color: #008069 !important;
+  font-style: italic;
+}
+
+.wa-paco__error {
+  color: #b42318 !important;
+}
+
+.wa-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0;
+}
+
+.wa-chips button {
+  padding: 6px 12px;
+  border: 1px solid #c7ecd9;
+  border-radius: 999px;
+  background: #f3fbf6;
+  color: #0b5e33;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.wa-chips button:hover {
+  background: #e3f6ea;
+}
+
+.wa-paco__pedir {
+  display: flex;
+  gap: 6px;
+}
+
+.wa-paco__pedir input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--wa-linea);
+  border-radius: 999px;
+  font: inherit;
+  font-size: 14px;
+}
+
+.wa-paco__pedir button {
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #008069;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.wa-paco__pedir button:disabled {
+  opacity: 0.45;
   cursor: default;
+}
+
+.wa-escribir {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.wa-escribir textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  max-height: 220px;
+  padding: 11px 16px;
+  border: 0;
+  border-radius: 22px;
+  background: #fff;
+  color: var(--wa-texto);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.4;
+  resize: none;
+  outline: none;
+}
+
+.wa-redondo {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--wa-verde);
+  color: #fff;
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.wa-redondo:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.wa-redondo--paco {
+  background: #fff;
+  box-shadow: inset 0 0 0 1.5px #c7ecd9;
+  font-size: 20px;
+}
+
+.wa-redondo--ancho {
+  width: auto;
+  height: 42px;
+  padding: 0 22px;
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+.wa-boton-wa {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 22px;
+  background: var(--wa-acento);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+/* ---------- Ayuda ---------- */
+.wa-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(11, 20, 26, 0.45);
+}
+
+.wa-modal__caja {
+  width: min(520px, 100%);
+  max-height: 90dvh;
+  overflow-y: auto;
+  padding: 20px 22px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+}
+
+.wa-modal__caja h3 {
+  margin: 0 0 10px;
+  font-size: 20px;
+}
+
+.wa-modal__caja ol {
+  margin: 0 0 16px;
+  padding-left: 20px;
+  line-height: 1.55;
+}
+
+.wa-modal__caja li {
+  margin-bottom: 6px;
+}
+
+@media (max-width: 899px) {
+  .wa-lista {
+    border-right: 0;
+  }
+
+  .wa-lista__cabecera {
+    border-radius: 0;
+  }
+
+  .wa-burbuja {
+    max-width: 86%;
+  }
+}
+
+/* ---------- Guardar con nombre ---------- */
+.wa-modal__nota {
+  margin: 0 0 10px;
+  color: var(--wa-suave);
+  font-size: 13.5px;
+}
+
+.wa-modal__campo {
+  box-sizing: border-box;
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid #d1d7db;
+  border-radius: 10px;
+  font: inherit;
+  outline: none;
+}
+
+.wa-modal__campo:focus {
+  border-color: var(--wa-verde);
+}
+
+.wa-modal__botones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.wa-redondo--sec {
+  background: #fff;
+  box-shadow: inset 0 0 0 1px #d1d7db;
+  color: var(--wa-verde);
 }

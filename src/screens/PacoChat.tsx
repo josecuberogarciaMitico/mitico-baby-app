@@ -24,7 +24,6 @@ import { botonesDeAvisoPaco } from '../features/pacoAcciones/pacoAvisosAutomatic
 import { SessionPlanButton } from '../features/dashboard/SessionPlanTable';
 import { sesionDeClaveAviso } from '../features/dashboard/sessionPlanLogic';
 import { PacoVoz } from './PacoVoz';
-import { RespuestasPanel } from './RespuestasPanel';
 import './PacoChat.css';
 
 type MensajePaco = {
@@ -1009,9 +1008,6 @@ export function PacoChat() {
           )}
         </section>
       )}
-
-      {/* Seccion "Respuestas": mensajes a familias y entrenadores (aprende de Jose). */}
-      <RespuestasPanel />
     </>
   );
 }

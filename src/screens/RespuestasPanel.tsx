@@ -24,7 +24,8 @@ import {
 } from '../lib/respuestasClient';
 import './RespuestasPanel.css';
 
-type Pestana = 'escribir' | 'aprendido';
+export type RespuestasPestana = 'escribir' | 'aprendido';
+type Pestana = RespuestasPestana;
 
 // Conversación sobre un mensaje: lo que pegaste, lo que pides y lo que contesta
 // Paco (cada respuesta de Paco guarda su versión del texto).
@@ -84,10 +85,23 @@ async function copiarTexto(texto: string) {
   }
 }
 
-export function RespuestasPanel() {
+type RespuestasPanelProps = {
+  /** Si se indica, el panel se abre ya en esa pestaña (lo usa la Bandeja WhatsApp). */
+  inicio?: Pestana;
+  /** Si se indica, se llama al cerrar y no se pinta el botón flotante propio. */
+  onCerrar?: () => void;
+};
+
+export function RespuestasPanel({ inicio, onCerrar }: RespuestasPanelProps = {}) {
   const [autorizado, setAutorizado] = useState(false);
-  const [abierto, setAbierto] = useState(false);
-  const [pestana, setPestana] = useState<Pestana>('escribir');
+  const [abierto, setAbiertoInterno] = useState(Boolean(inicio));
+  const [pestana, setPestana] = useState<Pestana>(inicio ?? 'escribir');
+  const onCerrarRef = useRef(onCerrar);
+  onCerrarRef.current = onCerrar;
+  const setAbierto = useCallback((valor: boolean) => {
+    setAbiertoInterno(valor);
+    if (!valor) onCerrarRef.current?.();
+  }, []);
 
   // --- Escribir ---
   const [modo, setModo] = useState<RespModo>('respuesta');
@@ -144,7 +158,7 @@ export function RespuestasPanel() {
         window.setTimeout(() => void comprobarAcceso(), 4000);
       }
     }
-  }, []);
+  }, [setAbierto]);
 
   useEffect(() => {
     void comprobarAcceso();
@@ -374,7 +388,7 @@ export function RespuestasPanel() {
 
   return (
     <>
-      {autorizado && (
+      {autorizado && !onCerrar && (
         <button type="button" className="respuestas-fab" onClick={() => setAbierto(true)} aria-label="Abrir Respuestas">
           Respuestas
         </button>

@@ -5,6 +5,8 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 //   action "chats"  → lista de conversaciones (último mensaje, sin leer, niño,
 //                     y si es familia, entrenador u otro según el teléfono)
 //   action "hilo"   → mensajes de un teléfono + niños con ese teléfono
+//   action "ajustar"→ marcas manuales del chat (mover de pestaña, fijar,
+//                     archivar, no leído, guardar con nombre) en whatsapp_chats_ajustes
 //   action "enviar" → envía UN texto por YCloud. Solo cuando Jose pulsa
 //                     «Enviar» y solo si la familia escribió en las últimas 24 h
 //                     (regla de WhatsApp para mensajes libres).
@@ -96,6 +98,33 @@ export function ventanaAbierta(msgs: Pick<Msg, "direccion" | "enviado_at">[], ah
   return ult ? { abierta: ahora - ult < VENTANA_MS, cierra_at: new Date(ult + VENTANA_MS).toISOString() } : { abierta: false, cierra_at: null };
 }
 
+type Ajuste = { telefono: string; tipo_manual: string | null; fijado: boolean; archivado_at: string | null; no_leido: boolean; nombre?: string | null };
+
+const TIPOS = ["familia", "entrenador", "otro"];
+
+// Aplica a un chat lo que Jose ha marcado a mano. Un chat archivado vuelve a la
+// bandeja si la persona escribe después de archivarlo (como en WhatsApp).
+export function conAjuste<T extends { tipo: string; ultimo?: Pick<Msg, "direccion" | "enviado_at"> }>(c: T, a: Ajuste | undefined) {
+  const tipo_manual = a?.tipo_manual && TIPOS.includes(a.tipo_manual) ? a.tipo_manual : null;
+  const archivadoMs = a?.archivado_at ? Date.parse(a.archivado_at) : NaN;
+  const reaparece = c.ultimo ? c.ultimo.direccion === "entrante" && Date.parse(c.ultimo.enviado_at) > archivadoMs : false;
+  return {
+    ...c,
+    tipo_auto: c.tipo,
+    tipo: (tipo_manual || c.tipo) as T["tipo"],
+    tipo_manual,
+    fijado: Boolean(a?.fijado),
+    archivado: Number.isFinite(archivadoMs) && !reaparece,
+    no_leido: Boolean(a?.no_leido),
+    nombre_guardado: a?.nombre ? String(a.nombre) : null,
+  };
+}
+
+async function ajustesPorTelefono(): Promise<Map<string, Ajuste>> {
+  const rows = await db("GET", "/rest/v1/whatsapp_chats_ajustes?select=telefono,tipo_manual,fijado,archivado_at,no_leido,nombre&limit=5000");
+  return new Map((Array.isArray(rows) ? rows : []).map((r: Ajuste) => [r.telefono, r]));
+}
+
 // Agrupa los mensajes (más recientes primero) en conversaciones.
 export function agruparChats(msgs: Msg[], leidos: Map<string, number>, ninos: Map<string, Nino[]>, entrenadores: Map<string, string> = new Map()) {
   const chats = new Map<string, any>();
@@ -115,25 +144,53 @@ export function agruparChats(msgs: Msg[], leidos: Map<string, number>, ninos: Ma
 
 async function chats() {
   const desde = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString();
-  const [msgs, leidosRows, ninos, entrenadores] = await Promise.all([
+  const [msgs, leidosRows, ninos, entrenadores, ajustes] = await Promise.all([
     db("GET", `/rest/v1/whatsapp_mensajes?select=id,telefono,nombre_perfil,direccion,origen,tipo,texto,estado,error,enviado_at&enviado_at=gte.${encodeURIComponent(desde)}&order=enviado_at.desc&limit=3000`),
     db("GET", "/rest/v1/whatsapp_chats_leidos?select=telefono,leido_at&limit=5000"),
     ninosPorTelefono(),
     entrenadoresPorTelefono(),
+    ajustesPorTelefono(),
   ]);
   const leidos = new Map<string, number>((leidosRows || []).map((r: any) => [r.telefono, Date.parse(r.leido_at)]));
-  return J({ ok: true, chats: agruparChats(msgs || [], leidos, ninos, entrenadores).slice(0, 300), configurado: Boolean(YKEY && YFROM) });
+  const lista = agruparChats(msgs || [], leidos, ninos, entrenadores).slice(0, 300).map((c) => conAjuste(c, ajustes.get(c.telefono)));
+  return J({ ok: true, chats: lista, configurado: Boolean(YKEY && YFROM), ajustes: true });
 }
 
 async function hilo(telefono: string) {
-  const [msgs, ninos, entrenadores] = await Promise.all([
+  const [msgs, ninos, entrenadores, ajustes] = await Promise.all([
     db("GET", `/rest/v1/whatsapp_mensajes?select=id,telefono,nombre_perfil,direccion,origen,tipo,texto,estado,error,enviado_at&telefono=eq.${telefono}&order=enviado_at.desc&limit=200`),
     ninosPorTelefono(),
     entrenadoresPorTelefono(),
+    ajustesPorTelefono(),
   ]);
   const lista: Msg[] = (msgs || []).reverse();
   await db("POST", "/rest/v1/whatsapp_chats_leidos?on_conflict=telefono", { telefono, leido_at: new Date().toISOString() }, "resolution=merge-duplicates,return=minimal");
-  return J({ ok: true, telefono, mensajes: lista, ninos: ninos.get(clave9(telefono)) || [], ...tipoDeChat(telefono, ninos, entrenadores), ventana: ventanaAbierta(lista), configurado: Boolean(YKEY && YFROM) });
+  const ajuste = ajustes.get(telefono);
+  // Al abrirlo deja de estar marcado como no leído.
+  if (ajuste?.no_leido) await db("PATCH", `/rest/v1/whatsapp_chats_ajustes?telefono=eq.${telefono}`, { no_leido: false, updated_at: new Date().toISOString() }, "return=minimal");
+  const { tipo, tipo_manual, tipo_auto, entrenador, nombre_guardado } = conAjuste(tipoDeChat(telefono, ninos, entrenadores), ajuste);
+  return J({ ok: true, telefono, mensajes: lista, ninos: ninos.get(clave9(telefono)) || [], tipo, tipo_manual, tipo_auto, entrenador, nombre_guardado, nombre_perfil: lista.map((m) => m.nombre_perfil).filter(Boolean).pop() || null, ventana: ventanaAbierta(lista), configurado: Boolean(YKEY && YFROM) });
+}
+
+// Solo cambia los campos que llegan. tipo null = volver a la pestaña automática.
+export function filaAjuste(telefono: string, b: Record<string, unknown>, ahora = new Date().toISOString()) {
+  const fila: Record<string, unknown> = { telefono, updated_at: ahora };
+  if ("tipo" in b) {
+    if (b.tipo !== null && !TIPOS.includes(String(b.tipo))) return null;
+    fila.tipo_manual = b.tipo === null ? null : String(b.tipo);
+  }
+  if (typeof b.fijado === "boolean") fila.fijado = b.fijado;
+  if (typeof b.archivado === "boolean") fila.archivado_at = b.archivado ? ahora : null;
+  if (typeof b.no_leido === "boolean") fila.no_leido = b.no_leido;
+  if ("nombre" in b) fila.nombre = String(b.nombre ?? "").trim().slice(0, 80) || null;
+  return Object.keys(fila).length > 2 ? fila : null;
+}
+
+async function ajustar(telefono: string, b: Record<string, unknown>) {
+  const fila = filaAjuste(telefono, b);
+  if (!fila) return J({ ok: false, error: "No hay nada que cambiar." }, 400);
+  await db("POST", "/rest/v1/whatsapp_chats_ajustes?on_conflict=telefono", fila, "resolution=merge-duplicates,return=minimal");
+  return J({ ok: true });
 }
 
 async function enviar(telefono: string, texto: string, uid: string) {
@@ -175,6 +232,10 @@ Deno.serve(async (req) => {
     if (b.action === "hilo") {
       if (tel.length < 9) return J({ ok: false, error: "Teléfono no válido." }, 400);
       return await hilo(tel);
+    }
+    if (b.action === "ajustar") {
+      if (tel.length < 9) return J({ ok: false, error: "Teléfono no válido." }, 400);
+      return await ajustar(tel, b);
     }
     if (b.action === "enviar") {
       const texto = String(b.texto || "").trim();
