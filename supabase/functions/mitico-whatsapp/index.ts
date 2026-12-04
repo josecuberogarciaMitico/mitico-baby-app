@@ -7,6 +7,8 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 //   action "hilo"   → mensajes de un teléfono + niños con ese teléfono
 //   action "ajustar"→ marcas manuales del chat (mover de pestaña, fijar,
 //                     archivar, no leído, guardar con nombre) en whatsapp_chats_ajustes
+//   action "auto"   → lee o guarda las respuestas automáticas (interruptor y
+//                     textos fijos de Jose) en whatsapp_auto_config
 //   action "enviar" → envía UN texto por YCloud. Solo cuando Jose pulsa
 //                     «Enviar» y solo si la familia escribió en las últimas 24 h
 //                     (regla de WhatsApp para mensajes libres).
@@ -156,7 +158,7 @@ async function chats() {
   return J({ ok: true, chats: lista, configurado: Boolean(YKEY && YFROM), ajustes: true });
 }
 
-async function hilo(telefono: string) {
+async function hilo(telefono: string, marcar = true) {
   const [msgs, ninos, entrenadores, ajustes] = await Promise.all([
     db("GET", `/rest/v1/whatsapp_mensajes?select=id,telefono,nombre_perfil,direccion,origen,tipo,texto,estado,error,enviado_at&telefono=eq.${telefono}&order=enviado_at.desc&limit=200`),
     ninosPorTelefono(),
@@ -164,10 +166,12 @@ async function hilo(telefono: string) {
     ajustesPorTelefono(),
   ]);
   const lista: Msg[] = (msgs || []).reverse();
-  await db("POST", "/rest/v1/whatsapp_chats_leidos?on_conflict=telefono", { telefono, leido_at: new Date().toISOString() }, "resolution=merge-duplicates,return=minimal");
+  // marcar=false: la bandeja lo lee por detrás para preparar el borrador de Paco;
+  // no cuenta como leído hasta que Jose abre el chat.
+  if (marcar) await db("POST", "/rest/v1/whatsapp_chats_leidos?on_conflict=telefono", { telefono, leido_at: new Date().toISOString() }, "resolution=merge-duplicates,return=minimal");
   const ajuste = ajustes.get(telefono);
   // Al abrirlo deja de estar marcado como no leído.
-  if (ajuste?.no_leido) await db("PATCH", `/rest/v1/whatsapp_chats_ajustes?telefono=eq.${telefono}`, { no_leido: false, updated_at: new Date().toISOString() }, "return=minimal");
+  if (marcar && ajuste?.no_leido) await db("PATCH", `/rest/v1/whatsapp_chats_ajustes?telefono=eq.${telefono}`, { no_leido: false, updated_at: new Date().toISOString() }, "return=minimal");
   const { tipo, tipo_manual, tipo_auto, entrenador, nombre_guardado } = conAjuste(tipoDeChat(telefono, ninos, entrenadores), ajuste);
   return J({ ok: true, telefono, mensajes: lista, ninos: ninos.get(clave9(telefono)) || [], tipo, tipo_manual, tipo_auto, entrenador, nombre_guardado, nombre_perfil: lista.map((m) => m.nombre_perfil).filter(Boolean).pop() || null, ventana: ventanaAbierta(lista), configurado: Boolean(YKEY && YFROM) });
 }
@@ -191,6 +195,32 @@ async function ajustar(telefono: string, b: Record<string, unknown>) {
   if (!fila) return J({ ok: false, error: "No hay nada que cambiar." }, 400);
   await db("POST", "/rest/v1/whatsapp_chats_ajustes?on_conflict=telefono", fila, "resolution=merge-duplicates,return=minimal");
   return J({ ok: true });
+}
+
+const AUTO_CAMPOS = ["texto_enfermo", "texto_ausencia", "texto_tarde", "texto_gracias"] as const;
+
+// Solo cambia lo que llega; los textos no pueden quedar vacíos.
+export function cambiosAuto(b: Record<string, unknown>) {
+  const fila: Record<string, unknown> = {};
+  if (typeof b.activo === "boolean") fila.activo = b.activo;
+  for (const c of AUTO_CAMPOS) {
+    if (typeof b[c] === "string") {
+      const t = String(b[c]).trim().slice(0, 600);
+      if (!t) return null;
+      fila[c] = t;
+    }
+  }
+  return Object.keys(fila).length ? { ...fila, updated_at: new Date().toISOString() } : null;
+}
+
+async function auto(b: Record<string, unknown>) {
+  if (b.guardar === true) {
+    const fila = cambiosAuto(b);
+    if (!fila) return J({ ok: false, error: "Los textos no pueden quedar vacíos." }, 400);
+    await db("PATCH", "/rest/v1/whatsapp_auto_config?id=eq.1", fila, "return=minimal");
+  }
+  const rows = await db("GET", "/rest/v1/whatsapp_auto_config?select=activo,texto_enfermo,texto_ausencia,texto_tarde,texto_gracias,updated_at&id=eq.1");
+  return J({ ok: true, auto: Array.isArray(rows) ? rows[0] || null : null });
 }
 
 async function enviar(telefono: string, texto: string, uid: string) {
@@ -231,8 +261,9 @@ Deno.serve(async (req) => {
     if (b.action === "chats") return await chats();
     if (b.action === "hilo") {
       if (tel.length < 9) return J({ ok: false, error: "Teléfono no válido." }, 400);
-      return await hilo(tel);
+      return await hilo(tel, b.marcar !== false);
     }
+    if (b.action === "auto") return await auto(b);
     if (b.action === "ajustar") {
       if (tel.length < 9) return J({ ok: false, error: "Teléfono no válido." }, 400);
       return await ajustar(tel, b);

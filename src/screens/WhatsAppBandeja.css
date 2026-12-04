@@ -1,5 +1,6 @@
 /* Bandeja WhatsApp (WhatsAppBandeja.tsx). Todo va con prefijo wa- para no tocar otras pantallas. */
-.wa-app {
+.wa-app,
+.wa-capa {
   --wa-verde: #008069;
   --wa-verde-osc: #005c4b;
   --wa-acento: #25d366;
@@ -8,6 +9,15 @@
   --wa-linea: #e9edef;
   --wa-texto: #111b21;
   --wa-suave: #667781;
+  color: var(--wa-texto);
+  font-size: 15px;
+}
+
+.wa-capa button {
+  font: inherit;
+}
+
+.wa-app {
   display: grid;
   grid-template-columns: minmax(300px, 400px) minmax(0, 1fr);
   height: min(860px, calc(100dvh - 120px));
@@ -411,10 +421,10 @@
   background-size: 18px 18px;
 }
 
-.wa-app--movil .wa-hilo {
+.wa-hilo--movil {
   position: fixed;
   inset: 0;
-  z-index: 1500;
+  z-index: 1750;
   height: 100dvh;
 }
 
@@ -516,7 +526,7 @@
   overflow-y: auto;
 }
 
-.wa-app--movil .wa-mensajes {
+.wa-hilo--movil .wa-mensajes {
   padding: 12px 10px 8px;
 }
 
@@ -791,7 +801,7 @@
 .wa-modal {
   position: fixed;
   inset: 0;
-  z-index: 1700;
+  z-index: 1800;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1067,8 +1077,63 @@
 
 @media (max-width: 899px) {
   .wa-paco-panel {
-    height: 100dvh;
+    height: var(--wa-vv-alto, 100dvh);
     max-height: none;
     border-radius: 0;
   }
+
+  /* Con el teclado abierto, la ventana ocupa solo lo que se ve (no queda debajo). */
+  .wa-modal:has(.wa-paco-panel) {
+    top: var(--wa-vv-arriba, 0px);
+    bottom: auto;
+    height: var(--wa-vv-alto, 100dvh);
+    padding: 0;
+  }
+
+  .wa-hilo--movil {
+    top: var(--wa-vv-arriba, 0px);
+    bottom: auto;
+    height: var(--wa-vv-alto, 100dvh);
+  }
+}
+
+/* ---------- Respuestas automáticas ---------- */
+.wa-auto-interruptor {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--wa-linea);
+  border-radius: 12px;
+  background: #f7f8fa;
+}
+
+.wa-auto-interruptor.activo {
+  border-color: #b7e4c7;
+  background: #e7f8ee;
+}
+
+.wa-auto-interruptor span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.wa-auto-interruptor small,
+.wa-auto-campo small {
+  color: var(--wa-suave);
+  font-weight: 400;
+}
+
+.wa-auto-campo {
+  margin-top: 10px;
+}
+
+.wa-auto-ok {
+  align-self: center;
+  color: #0b7a3e;
+  font-size: 14px;
+  font-weight: 600;
 }

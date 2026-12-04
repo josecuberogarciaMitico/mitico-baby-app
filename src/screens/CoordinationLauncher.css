@@ -282,3 +282,15 @@
     width: min(300px, calc(100vw - 28px));
   }
 }
+
+/* Móvil: escondido mientras el teclado está abierto, y dentro de un chat de la
+   bandeja de WhatsApp (taparía el botón de enviar; Paco ya está en ✨). */
+.mitico-tools--oculto {
+  display: none;
+}
+
+@media (max-width: 899px) {
+  body.wa-chat-abierto .mitico-tools {
+    display: none;
+  }
+}

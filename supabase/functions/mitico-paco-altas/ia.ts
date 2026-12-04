@@ -13,6 +13,9 @@
 //     1. Cloudflare · gpt-oss-120b
 //     2. Cloudflare · Llama 3.3 70B fast
 //     3. Gemini 3.5 Flash (pensamiento mínimo)
+//   Con geminiPrimero: true, Gemini va el primero y, si a los 6 s no ha
+//   contestado, arranca también Cloudflare y vale la primera respuesta buena
+//   (lo usan los borradores de Paco para familias, 04/12/2026).
 //
 // Cloudflare Workers AI: plan gratis (10.000 neuronas/día, se renueva a las
 // 00:00 UTC). Si se agota devuelve error y se pasa a Gemini; nunca cobra.
@@ -41,6 +44,8 @@ export type PeticionIA = {
   timeoutMs?: number;
   /** Límite total para toda la cadena. */
   totalMs?: number;
+  /** true: prueba Gemini antes que Cloudflare (los borradores de Paco a familias). */
+  geminiPrimero?: boolean;
 };
 
 export type RespuestaIA = { texto: string; proveedor: string; modelo: string; ms: number };
@@ -132,13 +137,44 @@ async function gemini(p: Paso, req: PeticionIA, signal: AbortSignal): Promise<st
     .trim();
 }
 
-export async function pedirIA(req: PeticionIA): Promise<RespuestaIA> {
+// Gemini primero «con red»: si a los ESPERA_GEMINI_MS no ha contestado, arranca
+// también Cloudflare y vale la primera respuesta buena. Gemini a veces tarda
+// 20 s o más (04/12/2026: varios «tiempo agotado» seguidos) y Jose esperaba todo
+// ese rato antes de que entrara el respaldo.
+const ESPERA_GEMINI_MS = 6000;
+
+async function geminiConRed(req: PeticionIA): Promise<RespuestaIA> {
+  const nivel: NivelIA = req.nivel || "rapido";
+  const geminis = CADENAS[nivel].filter((p) => p.proveedor === "gemini");
+  const resto = CADENAS[nivel].filter((p) => p.proveedor !== "gemini");
+  const total = req.totalMs ?? (nivel === "rapido" ? 20000 : 40000);
+  const primero = pedirIA({ ...req, geminiPrimero: false, cadena: geminis, totalMs: total });
+  const respaldo = new Promise<RespuestaIA>((ok, mal) => {
+    let lanzado = false;
+    const lanzar = () => {
+      if (lanzado) return;
+      lanzado = true;
+      clearTimeout(t);
+      pedirIA({ ...req, geminiPrimero: false, cadena: resto, totalMs: total - ESPERA_GEMINI_MS }).then(ok, mal);
+    };
+    const t = setTimeout(lanzar, ESPERA_GEMINI_MS);
+    // Si Gemini falla rápido (sin cuota, error), el respaldo no espera.
+    primero.catch(lanzar);
+  });
+  return await Promise.any([primero, respaldo]).catch((e) => {
+    throw new Error(`ia: ${(e?.errors || []).map((x: Error) => x?.message).join(" | ") || "sin respuesta"}`);
+  });
+}
+
+export async function pedirIA(req: PeticionIA & { cadena?: Paso[] }): Promise<RespuestaIA> {
+  if (req.geminiPrimero && !req.cadena) return await geminiConRed(req);
   const nivel: NivelIA = req.nivel || "rapido";
   const inicio = Date.now();
   const total = req.totalMs ?? (nivel === "rapido" ? 20000 : 40000);
   const fallos: string[] = [];
 
-  for (const paso of CADENAS[nivel]) {
+  const cadena = req.cadena || CADENAS[nivel];
+  for (const paso of cadena) {
     const queda = total - (Date.now() - inicio);
     if (queda < 1500) break;
     const c = new AbortController();

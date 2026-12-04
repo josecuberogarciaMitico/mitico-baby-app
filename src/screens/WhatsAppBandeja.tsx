@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ajustarChat,
   cargarChats,
@@ -23,6 +24,7 @@ import {
   type RespRedaccion,
 } from '../lib/respuestasClient';
 import { WhatsAppPaco, type WaPacoVista } from './WhatsAppPaco';
+import { WhatsAppAuto } from './WhatsAppAuto';
 import { nombreBonito } from '../features/pacoAcciones/pacoAccionesLogic';
 import './WhatsAppBandeja.css';
 
@@ -240,6 +242,35 @@ function Menu({ items, etiqueta, claro }: { items: { label: string; onClick: () 
   );
 }
 
+// Las capas que ocupan toda la pantalla (chat en el móvil, ventanas) se pintan
+// directamente en <body>: la app anima las <section> con transform y eso hacía
+// que un position:fixed quedara encerrado (y sin altura) dentro de la pantalla.
+function enCapa(activa: boolean, contenido: ReactNode) {
+  if (!activa || typeof document === 'undefined') return contenido;
+  return createPortal(<div className="wa-capa">{contenido}</div>, document.body);
+}
+
+// Lo último que han escrito sin contestar (o, si ya se contestó, su último mensaje).
+function preguntaDe(h: WaHilo) {
+  return mensajesSinContestar(h.mensajes) || h.mensajes.filter((m) => m.direccion === 'entrante').slice(-1)[0]?.texto || '';
+}
+
+/** Pide a Paco la respuesta para un chat. null si no hay nada a lo que responder. */
+async function redactarPara(h: WaHilo, nino?: WaNino | null): Promise<RespRedaccion | null> {
+  const mensaje = preguntaDe(h);
+  if (!mensaje) return null;
+  // Si el teléfono es de un solo niño, Paco usa sus datos sin preguntar.
+  const elegido = nino !== undefined ? nino : h.ninos.length === 1 ? h.ninos[0] : null;
+  if (elegido) {
+    return elegirOpcion({ label: elegido.nombre, continuation: { kind: 'padre_pick', alumno_id: elegido.id, mensaje, instruccion: null } });
+  }
+  if (nino === null || h.ninos.length === 0) {
+    return redactarMensaje({ texto: mensaje, modo: 'respuesta', destino: h.tipo === 'entrenador' && !h.ninos.length ? 'entrenadores' : 'familias' });
+  }
+  // Hermanos con el mismo teléfono: que Jose elija.
+  return { texto: null, mensajePaco: '¿De qué niño habla la familia?', borrador: null, opciones: [], aprender: [] };
+}
+
 export function WhatsAppBandeja() {
   const [chats, setChats] = useState<WaChat[]>([]);
   const [configurado, setConfigurado] = useState(true);
@@ -250,6 +281,7 @@ export function WhatsAppBandeja() {
   const [filtro, setFiltro] = useState<Filtro>('todos');
   const [busqueda, setBusqueda] = useState('');
   const [ayuda, setAyuda] = useState(false);
+  const [verAuto, setVerAuto] = useState(false);
   const [renombrar, setRenombrar] = useState<{ telefono: string; nombre: string } | null>(null);
   // Herramientas que antes estaban en Paco → Respuestas (avisos desde notas, pegar mensaje, lo aprendido).
   const [panelPaco, setPanelPaco] = useState<WaPacoVista | null>(null);
@@ -267,6 +299,8 @@ export function WhatsAppBandeja() {
   const [enviando, setEnviando] = useState(false);
   const [aviso, setAviso] = useState('');
   const finRef = useRef<HTMLDivElement | null>(null);
+  // Chat abierto ahora mismo (para no poner un borrador en el chat equivocado).
+  const chatAbiertoRef = useRef<string | null>(null);
   const textoRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
@@ -324,13 +358,36 @@ export function WhatsAppBandeja() {
     el.style.height = `${Math.min(el.scrollHeight, 220)}px`;
   }, [texto]);
 
+  // iPhone: el teclado tapa la parte de abajo de las capas a pantalla completa
+  // (chat, panel de Paco). Se ajustan a la parte que de verdad se ve.
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!esMovil || !vv) return;
+    const raiz = document.documentElement;
+    const ajustar = () => {
+      raiz.style.setProperty('--wa-vv-alto', `${Math.round(vv.height)}px`);
+      raiz.style.setProperty('--wa-vv-arriba', `${Math.round(vv.offsetTop)}px`);
+    };
+    ajustar();
+    vv.addEventListener('resize', ajustar);
+    vv.addEventListener('scroll', ajustar);
+    return () => {
+      vv.removeEventListener('resize', ajustar);
+      vv.removeEventListener('scroll', ajustar);
+      raiz.style.removeProperty('--wa-vv-alto');
+      raiz.style.removeProperty('--wa-vv-arriba');
+    };
+  }, [esMovil]);
+
   // En el móvil, con un chat abierto, que la página de detrás no se desplace.
   useEffect(() => {
     if (!esMovil || !seleccionado) return;
     const previo = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    document.body.classList.add('wa-chat-abierto');
     return () => {
       document.body.style.overflow = previo;
+      document.body.classList.remove('wa-chat-abierto');
     };
   }, [esMovil, seleccionado]);
 
@@ -344,12 +401,14 @@ export function WhatsAppBandeja() {
 
   const abrir = async (telefono: string) => {
     setSeleccionado(telefono);
+    chatAbiertoRef.current = telefono;
     setHilo(null);
     limpiarBorrador();
     setErrorHilo('');
     setCargandoHilo(true);
     try {
-      setHilo(await cargarHilo(telefono));
+      const h = await cargarHilo(telefono);
+      setHilo(h);
       // Al abrirlo queda leído.
       setChats((cs) => {
         const nuevos = cs.map((c) => (c.telefono === telefono ? { ...c, sin_leer: 0, no_leido: false } : c));
@@ -365,6 +424,7 @@ export function WhatsAppBandeja() {
 
   const cerrarChat = () => {
     setSeleccionado(null);
+    chatAbiertoRef.current = null;
     setHilo(null);
     limpiarBorrador();
   };
@@ -412,24 +472,17 @@ export function WhatsAppBandeja() {
 
   const responder = async (nino?: WaNino | null) => {
     if (!hilo) return;
-    const mensaje = sinContestar || hilo.mensajes.filter((m) => m.direccion === 'entrante').slice(-1)[0]?.texto || '';
-    if (!mensaje) {
-      setAviso('No hay ningún mensaje suyo al que responder.');
-      return;
-    }
+    const telefono = hilo.telefono;
     setRedactando(true);
     setAviso('');
     try {
-      // Si el teléfono es de un solo niño, Paco usa sus datos sin preguntar.
-      const elegido = nino !== undefined ? nino : hilo.ninos.length === 1 ? hilo.ninos[0] : null;
-      if (elegido) {
-        aplicar(await elegirOpcion({ label: elegido.nombre, continuation: { kind: 'padre_pick', alumno_id: elegido.id, mensaje, instruccion: null } }));
-      } else if (nino === null || hilo.ninos.length === 0) {
-        aplicar(await redactarMensaje({ texto: mensaje, modo: 'respuesta', destino: hilo.tipo === 'entrenador' && !hilo.ninos.length ? 'entrenadores' : 'familias' }));
-      } else {
-        // Hermanos con el mismo teléfono: que Jose elija.
-        setRedaccion({ texto: null, mensajePaco: '¿De qué niño habla la familia?', borrador: null, opciones: [], aprender: [] });
+      const r = await redactarPara(hilo, nino);
+      if (!r) {
+        setAviso('No hay ningún mensaje suyo al que responder.');
+        return;
       }
+      // Si Jose ya ha cambiado de chat, no se le pone este borrador al otro.
+      if (chatAbiertoRef.current === telefono) aplicar(r);
     } catch (e) {
       setAviso(e instanceof Error ? e.message : 'Paco no ha podido redactar ahora mismo.');
     } finally {
@@ -553,6 +606,7 @@ export function WhatsAppBandeja() {
   const menuGeneral = [
     { label: '✨ Lo que sabe Paco', onClick: () => setPanelPaco('aprendido') },
     { label: 'Aviso a un grupo desde notas', onClick: () => setPanelPaco('notas') },
+    { label: '⚡ Respuestas automáticas', onClick: () => setVerAuto(true) },
     { label: 'Actualizar', onClick: () => void refrescarChats() },
     { label: 'Cómo funciona', onClick: () => setAyuda(true) },
   ];
@@ -649,8 +703,8 @@ export function WhatsAppBandeja() {
         </aside>
       )}
 
-      {verHilo && (
-        <div className="wa-hilo">
+      {verHilo && enCapa(esMovil,
+        <div className={`wa-hilo${esMovil ? ' wa-hilo--movil' : ''}`}>
           {!seleccionado && (
             <div className="wa-hilo__vacio">
               <span className="wa-hilo__logo" aria-hidden="true">💬</span>
@@ -708,6 +762,7 @@ export function WhatsAppBandeja() {
                       <span className="wa-burbuja__texto">{b.m.texto || (b.m.tipo !== 'text' ? `[${b.m.tipo}]` : '')}</span>
                       <span className="wa-burbuja__meta">
                         {b.m.direccion === 'saliente' && b.m.origen === 'movil' ? 'móvil · ' : ''}
+                        {b.m.origen === 'auto' ? '⚡ automático · ' : ''}
                         {horaMensaje(b.m.enviado_at)}
                         <Ticks m={b.m} />
                       </span>
@@ -802,7 +857,7 @@ export function WhatsAppBandeja() {
         </div>
       )}
 
-      {ayuda && (
+      {ayuda && enCapa(true,
         <div className="wa-modal" role="dialog" aria-modal="true" aria-label="Cómo funciona" onClick={() => setAyuda(false)}>
           <div className="wa-modal__caja" onClick={(e) => e.stopPropagation()}>
             <h3>Cómo funciona</h3>
@@ -817,6 +872,7 @@ export function WhatsAppBandeja() {
               <li>
                 <strong>Entrenadores y otros:</strong> también puedes pulsar ✨ (Paco escribe con tu estilo, sin datos de niño) o escribir tú directamente.
               </li>
+              <li><strong>Automático (⋮ → «Respuestas automáticas»):</strong> si lo enciendes, a los avisos de que el niño no viene y a los «gracias/ok» de familias con ficha les contesta solo con tu texto fijo. Si hay una pregunta o duda, no contesta.</li>
               <li>Si te escribieron hace más de 24 horas, WhatsApp no deja contestar desde aquí: usa «Abrir en WhatsApp».</li>
               <li>Para avisos a grupos desde tus notas: menú ⋮ → «Aviso a un grupo desde notas».</li>
               <li>Coste: Gemini y YCloud van en plan gratis y WhatsApp regala 1.000 respuestas al mes. Lo que contestes desde el móvil es gratis.</li>
@@ -828,7 +884,7 @@ export function WhatsAppBandeja() {
         </div>
       )}
 
-      {renombrar && (
+      {renombrar && enCapa(true,
         <div className="wa-modal" role="dialog" aria-modal="true" aria-label="Guardar con nombre" onClick={() => setRenombrar(null)}>
           <form
             className="wa-modal__caja"
@@ -861,7 +917,8 @@ export function WhatsAppBandeja() {
         </div>
       )}
 
-      {panelPaco && <WhatsAppPaco vista={panelPaco} onVista={setPanelPaco} onCerrar={() => setPanelPaco(null)} />}
+      {verAuto && enCapa(true, <WhatsAppAuto onCerrar={() => setVerAuto(false)} />)}
+      {panelPaco && enCapa(true, <WhatsAppPaco vista={panelPaco} onVista={setPanelPaco} onCerrar={() => setPanelPaco(null)} />)}
     </section>
   );
 }

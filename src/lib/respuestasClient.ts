@@ -80,7 +80,18 @@ async function peticion(payload: Record<string, unknown>) {
   });
 }
 
+// iPhone: si se sale de la app mientras Paco escribe, Safari corta la conexión y
+// solo dice «Load failed». Se explica en claro.
 async function llamar(payload: Record<string, unknown>) {
+  try {
+    return await llamarSinTraducir(payload);
+  } catch (e) {
+    if (e instanceof TypeError) throw new Error('Se ha cortado la conexión mientras Paco escribía. Vuelve a pulsar ✨.');
+    throw e;
+  }
+}
+
+async function llamarSinTraducir(payload: Record<string, unknown>) {
   // Antes se comprobaba el acceso con una llamada aparte en CADA accion (una ida y
   // vuelta de mas). Ahora se llama directamente y solo si la sesion ha caducado
   // (401) se renueva y se repite una vez.
