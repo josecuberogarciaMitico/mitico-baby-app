@@ -8,6 +8,7 @@ import type {
   IntensivoFormState,
   PlantillaCuatroSesionesIntensivoState,
 } from './intensiveTypes';
+import { claveMayusculas as normalizeGroupName } from '../../core/text/normalizeText';
 
 export function intensivoInicial(): IntensivoFormState {
   return { temporada: '', nombre: '', lugar: 'Madrid SnowZone', estado: 'Abierto' };
@@ -80,10 +81,6 @@ export function grupoEdadIntensivo(
   const diferenciaMes = fechaReferencia.getMonth() - nacimiento.getMonth();
   if (diferenciaMes < 0 || (diferenciaMes === 0 && fechaReferencia.getDate() < nacimiento.getDate())) edad -= 1;
   return edad >= 7 ? 'Mayores' : 'Pequeños';
-}
-
-function normalizeGroupName(value: string | null | undefined): string {
-  return String(value || '').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }
 
 export type IntensiveFutureMove = {

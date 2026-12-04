@@ -1,6 +1,7 @@
 // «➕ Grupo nuevo» en «Cambiar de grupo» (18/11/2026, Jose): nombre del grupo
 // nuevo con los niveles reales de sus niños.
 import { technicalLevelOrder } from '../../core/levels/levelContract';
+import { claveMayusculas } from '../../core/text/normalizeText';
 
 /** Niveles del grupo nuevo, para su nombre («Nivel B+», «Nivel INICIACIÓN / A»). */
 export function nivelesDe(niveles: Array<string | null>): string {
@@ -21,7 +22,7 @@ export function avisoRatioGrupoBaby(g: {
 }): string | null {
   const total = Number(g.total_alumnos || 0);
   if (/^PARTICULAR · /i.test(String(g.nombre_grupo || '').trim())) return null;
-  const sinTilde = (t: string | null | undefined) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().trim();
+  const sinTilde = claveMayusculas;
   const nivel = sinTilde(g.nivel_grupo);
   const pista = sinTilde(g.pista);
   const bajo = pista.includes('PEQUENA') || nivel.includes('INICIACION') || nivel.includes('DEBUT')

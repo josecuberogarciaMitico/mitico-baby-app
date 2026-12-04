@@ -1,6 +1,7 @@
 // Informe SnowZone (13/11): semanas de entreno (lunes a domingo, como la
 // «Semana de trabajo» de la app) para elegir semana y para los subtotales
 // del informe mensual.
+import { lunesDeIso as lunesDe } from '../../core/dates/isoWeek';
 
 export type FilaSnowZone = { fecha: string; pista_pequena: number; pista_grande: number; total: number };
 
@@ -15,12 +16,7 @@ export function sumarDias(fecha: string, dias: number) {
 }
 
 /** Lunes de la semana de entreno de esa fecha. */
-export function lunesDe(fecha: string) {
-  const d = new Date(`${fecha}T12:00:00`);
-  const dia = d.getDay();
-  d.setDate(d.getDate() + (dia === 0 ? -6 : 1 - dia));
-  return iso(d);
-}
+export { lunesDe };
 
 const ddmm = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}`;
 

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { sinAcentosMinusculas as textoSinAcentosGrupoApp } from './core/text/normalizeText';
 
 type BeforeInstallPromptEventMitico = Event & {
   prompt: () => Promise<void>;
@@ -14532,10 +14533,6 @@ Confirma solo si los padres han aceptado el cambio de día/horario.`
     return limpio.length > maximo
       ? `${limpio.slice(0, maximo).trim()}...`
       : limpio;
-  }
-
-  function textoSinAcentosGrupoApp(texto: string) {
-    return texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   }
 
   function observacionUtilParaGrupoApp(texto: string | null | undefined) {

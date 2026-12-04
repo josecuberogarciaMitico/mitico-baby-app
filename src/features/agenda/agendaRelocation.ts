@@ -2,6 +2,7 @@ import { recommendLevelCompatibility } from '../../core/recommendations/baseReco
 import { parseTechnicalLevel } from '../../core/levels/levelContract';
 import { babyGroupMaximum, babyRatioMessage } from '../baby/babyPolicy';
 import type { AgendaGrupoSesionApp, AgendaRecomendacionSesionApp, AgendaSesionDirectaApp } from './agendaTypes';
+import { claveMayusculas } from '../../core/text/normalizeText';
 
 export type BabyRelocationStudent = Pick<
   AgendaRecomendacionSesionApp,
@@ -42,13 +43,7 @@ function unique(values: string[]) {
   return Array.from(new Set(values.filter(Boolean)));
 }
 
-export function normalizeAgendaModality(value: unknown) {
-  return String(value || '')
-    .trim()
-    .toUpperCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
-}
+export const normalizeAgendaModality = claveMayusculas;
 
 export function isBabyAgendaSession(session: Pick<AgendaSesionDirectaApp, 'modalidad' | 'modalidad_codigo'>) {
   const modality = normalizeAgendaModality(session.modalidad_codigo || session.modalidad);

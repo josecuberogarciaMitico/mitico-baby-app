@@ -20,6 +20,7 @@ import {
   sortBabyRelocationOptions,
   type BabyRelocationOption,
 } from '../agenda/agendaRelocation';
+import { quitarAcentos } from '../../core/text/normalizeText';
 
 export type TurnoBaby = {
   sesion: AgendaSesionDirectaApp;
@@ -53,11 +54,7 @@ export type SalidaAccion = {
 
 // ---------- Texto y nombres ----------------------------------------------------
 
-export function sinTildes(valor: unknown) {
-  return String(valor ?? '')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '');
-}
+export const sinTildes = quitarAcentos;
 
 // Copia fiel de partesAlumnoListadoOperativoApp / nombreRealAlumnoListadoOperativo
 // (App.tsx): los listados guardan «NOMBRE · NIVEL · PISTA» y hay que quedarse con el nombre.

@@ -10,6 +10,7 @@
  * «Todo el grupo» y las líneas sin nombre quedan como notas. No cambia lo que
  * se guarda: solo cómo se lee.
  */
+import { sinAcentosMinusculas as sinAcentos } from '../text/normalizeText';
 
 export type DatoObservacion = { etiqueta: string; valor: string };
 export type AlumnoObservacion = {
@@ -43,10 +44,6 @@ const CABECERAS_RUIDO = [
 
 const RUIDO_DATO =
   /^(alumno nuevo|alumno conocido|ficha pendiente|ok|nivel estimado|nivel real de ficha|pendiente completar|completa|nada relevante)\.?$/i;
-
-function sinAcentos(texto: string) {
-  return texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-}
 
 /** Decide qué es cada trozo por su contenido (el orden no es fiable: faltan datos). */
 export function etiquetaDatoObservacion(valor: string): string {
