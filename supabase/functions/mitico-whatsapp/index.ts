@@ -2,7 +2,8 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 // ---------------------------------------------------------------------------
 // mitico-whatsapp  (bandeja de WhatsApp de familias · solo coordinador_jefe)
-//   action "chats"  → lista de conversaciones (último mensaje, sin leer, niño)
+//   action "chats"  → lista de conversaciones (último mensaje, sin leer, niño,
+//                     y si es familia, entrenador u otro según el teléfono)
 //   action "hilo"   → mensajes de un teléfono + niños con ese teléfono
 //   action "enviar" → envía UN texto por YCloud. Solo cuando Jose pulsa
 //                     «Enviar» y solo si la familia escribió en las últimas 24 h
@@ -71,18 +72,37 @@ async function ninosPorTelefono(): Promise<Map<string, Nino[]>> {
   return m;
 }
 
+// Teléfono → nombre del entrenador (para la pestaña «Entrenadores»).
+async function entrenadoresPorTelefono(): Promise<Map<string, string>> {
+  const rows = await db("GET", "/rest/v1/entrenadores?select=nombre_completo,telefono&activo=eq.true&limit=1000");
+  const m = new Map<string, string>();
+  for (const r of Array.isArray(rows) ? rows : []) {
+    const k = clave9(r.telefono);
+    if (k.length === 9) m.set(k, String(r.nombre_completo || ""));
+  }
+  return m;
+}
+
+// familia = el teléfono está en la ficha de algún niño · entrenador = en la de un entrenador.
+export function tipoDeChat(telefono: string, ninos: Map<string, Nino[]>, entrenadores: Map<string, string>) {
+  const k = clave9(telefono);
+  if (entrenadores.has(k)) return { tipo: "entrenador" as const, entrenador: entrenadores.get(k) || null };
+  if ((ninos.get(k) || []).length) return { tipo: "familia" as const, entrenador: null };
+  return { tipo: "otro" as const, entrenador: null };
+}
+
 export function ventanaAbierta(msgs: Pick<Msg, "direccion" | "enviado_at">[], ahora = Date.now()) {
   const ult = msgs.filter((x) => x.direccion === "entrante").map((x) => Date.parse(x.enviado_at)).filter(Number.isFinite).sort((a, b) => b - a)[0];
   return ult ? { abierta: ahora - ult < VENTANA_MS, cierra_at: new Date(ult + VENTANA_MS).toISOString() } : { abierta: false, cierra_at: null };
 }
 
 // Agrupa los mensajes (más recientes primero) en conversaciones.
-export function agruparChats(msgs: Msg[], leidos: Map<string, number>, ninos: Map<string, Nino[]>) {
+export function agruparChats(msgs: Msg[], leidos: Map<string, number>, ninos: Map<string, Nino[]>, entrenadores: Map<string, string> = new Map()) {
   const chats = new Map<string, any>();
   for (const x of msgs) {
     let c = chats.get(x.telefono);
     if (!c) {
-      c = { telefono: x.telefono, nombre_perfil: null, ultimo: x, sin_leer: 0, ninos: ninos.get(clave9(x.telefono)) || [] };
+      c = { telefono: x.telefono, nombre_perfil: null, ultimo: x, sin_leer: 0, ninos: ninos.get(clave9(x.telefono)) || [], ...tipoDeChat(x.telefono, ninos, entrenadores) };
       chats.set(x.telefono, c);
     }
     if (!c.nombre_perfil && x.nombre_perfil) c.nombre_perfil = x.nombre_perfil;
@@ -95,23 +115,25 @@ export function agruparChats(msgs: Msg[], leidos: Map<string, number>, ninos: Ma
 
 async function chats() {
   const desde = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString();
-  const [msgs, leidosRows, ninos] = await Promise.all([
+  const [msgs, leidosRows, ninos, entrenadores] = await Promise.all([
     db("GET", `/rest/v1/whatsapp_mensajes?select=id,telefono,nombre_perfil,direccion,origen,tipo,texto,estado,error,enviado_at&enviado_at=gte.${encodeURIComponent(desde)}&order=enviado_at.desc&limit=3000`),
     db("GET", "/rest/v1/whatsapp_chats_leidos?select=telefono,leido_at&limit=5000"),
     ninosPorTelefono(),
+    entrenadoresPorTelefono(),
   ]);
   const leidos = new Map<string, number>((leidosRows || []).map((r: any) => [r.telefono, Date.parse(r.leido_at)]));
-  return J({ ok: true, chats: agruparChats(msgs || [], leidos, ninos).slice(0, 300), configurado: Boolean(YKEY && YFROM) });
+  return J({ ok: true, chats: agruparChats(msgs || [], leidos, ninos, entrenadores).slice(0, 300), configurado: Boolean(YKEY && YFROM) });
 }
 
 async function hilo(telefono: string) {
-  const [msgs, ninos] = await Promise.all([
+  const [msgs, ninos, entrenadores] = await Promise.all([
     db("GET", `/rest/v1/whatsapp_mensajes?select=id,telefono,nombre_perfil,direccion,origen,tipo,texto,estado,error,enviado_at&telefono=eq.${telefono}&order=enviado_at.desc&limit=200`),
     ninosPorTelefono(),
+    entrenadoresPorTelefono(),
   ]);
   const lista: Msg[] = (msgs || []).reverse();
   await db("POST", "/rest/v1/whatsapp_chats_leidos?on_conflict=telefono", { telefono, leido_at: new Date().toISOString() }, "resolution=merge-duplicates,return=minimal");
-  return J({ ok: true, telefono, mensajes: lista, ninos: ninos.get(clave9(telefono)) || [], ventana: ventanaAbierta(lista), configurado: Boolean(YKEY && YFROM) });
+  return J({ ok: true, telefono, mensajes: lista, ninos: ninos.get(clave9(telefono)) || [], ...tipoDeChat(telefono, ninos, entrenadores), ventana: ventanaAbierta(lista), configurado: Boolean(YKEY && YFROM) });
 }
 
 async function enviar(telefono: string, texto: string, uid: string) {

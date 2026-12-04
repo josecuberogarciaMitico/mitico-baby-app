@@ -21,7 +21,11 @@ export type WaMensaje = {
 
 export type WaNino = { id: string; nombre: string; seccion: string | null };
 
+export type WaTipoChat = 'familia' | 'entrenador' | 'otro';
+
 export type WaChat = {
+  tipo: WaTipoChat;
+  entrenador: string | null;
   telefono: string;
   nombre_perfil: string | null;
   ultimo: WaMensaje;
@@ -31,6 +35,8 @@ export type WaChat = {
 };
 
 export type WaHilo = {
+  tipo: WaTipoChat;
+  entrenador: string | null;
   telefono: string;
   mensajes: WaMensaje[];
   ninos: WaNino[];
@@ -76,6 +82,8 @@ export async function cargarChats(): Promise<{ chats: WaChat[]; configurado: boo
 export async function cargarHilo(telefono: string): Promise<WaHilo> {
   const d = await llamar({ action: 'hilo', telefono });
   return {
+    tipo: d.tipo === 'familia' || d.tipo === 'entrenador' ? d.tipo : 'otro',
+    entrenador: d.entrenador || null,
     telefono: d.telefono,
     mensajes: Array.isArray(d.mensajes) ? d.mensajes : [],
     ninos: Array.isArray(d.ninos) ? d.ninos : [],

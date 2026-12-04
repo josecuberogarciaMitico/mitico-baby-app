@@ -8,6 +8,7 @@ import {
   type WaChat,
   type WaHilo,
   type WaNino,
+  type WaTipoChat,
 } from '../lib/whatsappBandejaClient';
 import {
   elegirOpcion,
@@ -36,7 +37,14 @@ function hora(iso: string) {
     : d.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' });
 }
 
-function nombreChat(c: { telefono: string; nombre_perfil: string | null; ninos: WaNino[] }) {
+const PESTANAS: { tipo: WaTipoChat; label: string }[] = [
+  { tipo: 'familia', label: 'Familias' },
+  { tipo: 'entrenador', label: 'Entrenadores' },
+  { tipo: 'otro', label: 'Otros' },
+];
+
+function nombreChat(c: { tipo?: WaTipoChat; entrenador?: string | null; telefono: string; nombre_perfil: string | null; ninos: WaNino[] }) {
+  if (c.tipo === 'entrenador' && c.entrenador) return c.entrenador;
   if (c.ninos.length) return `Familia de ${c.ninos.map((n) => n.nombre.split(' ')[0]).join(' y ')}`;
   return c.nombre_perfil || telefonoBonito(c.telefono);
 }
@@ -51,6 +59,7 @@ export function WhatsAppBandeja() {
   const [cargandoChats, setCargandoChats] = useState(true);
   const [errorChats, setErrorChats] = useState('');
   const [seleccionado, setSeleccionado] = useState<string | null>(null);
+  const [pestana, setPestana] = useState<WaTipoChat>('familia');
   const [hilo, setHilo] = useState<WaHilo | null>(null);
   const [cargandoHilo, setCargandoHilo] = useState(false);
   const [errorHilo, setErrorHilo] = useState('');
@@ -202,15 +211,46 @@ export function WhatsAppBandeja() {
   };
 
   const chatActual = chats.find((c) => c.telefono === seleccionado) || null;
+  const chatsPestana = chats.filter((c) => c.tipo === pestana);
+  const sinLeerPorTipo = (t: WaTipoChat) => chats.filter((c) => c.tipo === t && (c.sin_leer > 0 || c.pendiente)).length;
+  // Paco solo redacta para familias; a entrenadores y otros se les escribe a mano.
+  const conPaco = (hilo?.tipo || chatActual?.tipo) === 'familia';
   const verLista = !esMovil || !seleccionado;
   const verHilo = !esMovil || Boolean(seleccionado);
 
   return (
     <section style={{ padding: esMovil ? 8 : 16 }}>
-      <h2 style={{ margin: '4px 0 4px', fontSize: 26 }}>WhatsApp familias</h2>
-      <p style={{ margin: '0 0 12px', color: '#5b6470' }}>
-        Lo que escriben las familias al WhatsApp del club. Pulsa «Responder», revisa lo que propone Paco y pulsa «Enviar». Nada se envía solo.
+      <h2 style={{ margin: '4px 0 4px', fontSize: 26 }}>Bandeja WhatsApp</h2>
+      <p style={{ margin: '0 0 8px', color: '#5b6470' }}>
+        Todo lo que llega al WhatsApp del club (647 02 76 92), separado en familias, entrenadores y otros. Nada se envía solo.
       </p>
+      <details style={{ margin: '0 0 12px', background: '#f6f7f9', borderRadius: 10, padding: '8px 12px' }}>
+        <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Cómo funciona</summary>
+        <ol style={{ margin: '8px 0 4px', paddingLeft: 20, lineHeight: 1.5 }}>
+          <li>Los mensajes entran solos aquí y también te siguen llegando al móvil.</li>
+          <li><strong>Familias:</strong> pulsa «Responder» y Paco (Gemini) propone una respuesta con tu estilo y los datos del niño, buscándolo por el teléfono de su ficha.</li>
+          <li>Corrígela a mano o pídele un cambio («más corto», «dile que sí»…).</li>
+          <li>Pulsa «Enviar»: sale por WhatsApp desde el número del club. Paco aprende de lo que envías (lo ves en Paco → Respuestas → Aprendido).</li>
+          <li><strong>Entrenadores y otros:</strong> escribes tú directamente y pulsas «Enviar».</li>
+          <li>Si la última vez que te escribieron fue hace más de 24 horas, WhatsApp no deja contestar desde aquí: usa «Abrir en WhatsApp».</li>
+          <li>Lo que contestes desde el móvil también aparece aquí. Sin coste: Gemini y YCloud van en plan gratis y WhatsApp regala 1.000 respuestas al mes.</li>
+        </ol>
+      </details>
+      {(!esMovil || !seleccionado) && (
+        <div style={{ display: 'flex', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
+          {PESTANAS.map((p) => (
+            <button
+              key={p.tipo}
+              type="button"
+              className={`wa-btn ${pestana === p.tipo ? '' : 'wa-btn--sec'}`}
+              onClick={() => setPestana(p.tipo)}
+            >
+              {p.label}
+              {sinLeerPorTipo(p.tipo) > 0 ? ` (${sinLeerPorTipo(p.tipo)})` : ''}
+            </button>
+          ))}
+        </div>
+      )}
       {!configurado && (
         <p style={{ background: '#fff4e5', border: '1px solid #f0c27b', borderRadius: 10, padding: 10 }}>
           Falta terminar de conectar el envío en el servidor. Puedes leer los mensajes, pero todavía no enviar desde aquí.
@@ -221,10 +261,10 @@ export function WhatsAppBandeja() {
           <div style={{ flex: esMovil ? 1 : '0 0 320px', border: '1px solid #e3e7ec', borderRadius: 12, overflow: 'auto', maxHeight: '75vh', background: '#fff' }}>
             {cargandoChats && <p style={{ padding: 12 }}>Cargando…</p>}
             {errorChats && <p style={{ padding: 12, color: '#b42318' }}>{errorChats}</p>}
-            {!cargandoChats && !errorChats && chats.length === 0 && (
-              <p style={{ padding: 12, color: '#5b6470' }}>Todavía no ha entrado ningún mensaje.</p>
+            {!cargandoChats && !errorChats && chatsPestana.length === 0 && (
+              <p style={{ padding: 12, color: '#5b6470' }}>No hay chats en esta pestaña.</p>
             )}
-            {chats.map((c) => (
+            {chatsPestana.map((c) => (
               <button
                 key={c.telefono}
                 type="button"
@@ -268,7 +308,11 @@ export function WhatsAppBandeja() {
                     <strong>{chatActual ? nombreChat(chatActual) : telefonoBonito(seleccionado)}</strong>
                     <div style={{ fontSize: 13, color: '#5b6470' }}>
                       {telefonoBonito(seleccionado)}
-                      {hilo?.ninos.length ? ` · ${hilo.ninos.map((n) => n.nombre).join(', ')}` : ' · sin ficha con este teléfono'}
+                      {hilo?.tipo === 'entrenador'
+                        ? ' · entrenador'
+                        : hilo?.ninos.length
+                          ? ` · ${hilo.ninos.map((n) => n.nombre).join(', ')}`
+                          : ' · sin ficha con este teléfono'}
                     </div>
                   </div>
                 </div>
@@ -303,12 +347,21 @@ export function WhatsAppBandeja() {
                         Han pasado más de 24 horas desde el último mensaje de esta familia: WhatsApp no deja contestar desde aquí. Puedes preparar la respuesta y abrirla en WhatsApp.
                       </p>
                     )}
-                    {!redaccion && (
+                    {!redaccion && conPaco && (
                       <button type="button" className="wa-btn" disabled={redactando} onClick={() => void responder()}>
                         {redactando ? 'Paco está redactando…' : 'Responder'}
                       </button>
                     )}
-                    {redaccion && !redaccion.texto && !texto && (
+                    {!redaccion && !conPaco && !texto && (
+                      <button
+                        type="button"
+                        className="wa-btn"
+                        onClick={() => setRedaccion({ texto: null, mensajePaco: '', borrador: null, opciones: [], aprender: [] })}
+                      >
+                        Escribir respuesta
+                      </button>
+                    )}
+                    {redaccion && conPaco && !redaccion.texto && !texto && (
                       <div>
                         <p style={{ margin: '0 0 8px' }}>{redaccion.mensajePaco || '¿De qué niño habla la familia?'}</p>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -339,15 +392,17 @@ export function WhatsAppBandeja() {
                         </div>
                       </div>
                     )}
-                    {(texto || redaccion?.texto) && (
+                    {(texto || redaccion?.texto || (redaccion && !conPaco)) && (
                       <div>
                         {redaccion?.mensajePaco && <p style={{ margin: '0 0 6px', fontSize: 13, color: '#5b6470' }}>{redaccion.mensajePaco}</p>}
                         <textarea
+                          placeholder="Escribe tu respuesta…"
                           value={texto}
                           onChange={(e) => setTexto(e.target.value)}
                           rows={6}
                           style={{ width: '100%', boxSizing: 'border-box', padding: 8, borderRadius: 8, border: '1px solid #cfd6de', font: 'inherit' }}
                         />
+                        {conPaco && (
                         <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
                           <input
                             value={peticion}
@@ -360,6 +415,7 @@ export function WhatsAppBandeja() {
                             {redactando ? '…' : 'Cambiar'}
                           </button>
                         </div>
+                        )}
                         <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
                           {hilo.ventana.abierta && configurado ? (
                             <button type="button" className="wa-btn" disabled={enviando || !texto.trim()} onClick={() => void enviar()}>

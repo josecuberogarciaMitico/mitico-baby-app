@@ -20197,7 +20197,7 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
                   {perfilUsuario?.rol === 'coordinador_jefe' && (
                     <button className={`mitico-nav-item ${pantalla === 'bandejaWhatsapp' ? 'is-active' : ''}`} onClick={() => abrirPantallaConScroll('bandejaWhatsapp')}>
                       <IconoNavegacionApp tipo="whatsapp" />
-                      <span>WhatsApp familias</span>
+                      <span>Bandeja WhatsApp</span>
                     </button>
                   )}
                 </div>
