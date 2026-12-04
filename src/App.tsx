@@ -573,6 +573,7 @@ import { UserAccessScreen } from './features/admin/UserAccessScreen';
 import { descargarInformeSnowZonePdf } from './features/reports/snowZonePdf';
 import { aplicarMarcasRecientes, marcarAsistenciaRapida } from './features/trainers/asistenciaRapida';
 import { ContadorMensajes, PantallaMensajesInternos } from './features/dashboard/PanelMensajes';
+import { WhatsAppBandeja } from './screens/WhatsAppBandeja';
 import { DailySummaryScreen } from './features/dashboard/DailySummaryScreen';
 import { HomeScreen } from './features/dashboard/HomeScreen';
 import { OcioStudentsScreen } from './features/ocio/OcioStudentsScreen';
@@ -1312,6 +1313,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
     | 'analisis'
     | 'intensivos'
     | 'mensajes'
+    | 'bandejaWhatsapp'
   >(esEntrenadorApp ? 'entrenador' : 'inicio');
 
   const contenidoPantallaRef = useRef<HTMLDivElement | null>(null);
@@ -20192,6 +20194,12 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
                       <span>Mensajes internos <ContadorMensajes /></span>
                     </button>
                   )}
+                  {perfilUsuario?.rol === 'coordinador_jefe' && (
+                    <button className={`mitico-nav-item ${pantalla === 'bandejaWhatsapp' ? 'is-active' : ''}`} onClick={() => abrirPantallaConScroll('bandejaWhatsapp')}>
+                      <IconoNavegacionApp tipo="whatsapp" />
+                      <span>WhatsApp familias</span>
+                    </button>
+                  )}
                 </div>
 
                 <div className="mitico-nav-group">
@@ -21733,6 +21741,7 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
         />
       )}
       {pantalla === 'mensajes' && <PantallaMensajesInternos entrenadores={entrenadores} soloLectura={esSoloConsultaUsuarioApp} />}
+      {pantalla === 'bandejaWhatsapp' && perfilUsuario?.rol === 'coordinador_jefe' && <WhatsAppBandeja />}
       {pantalla === 'reportes' && (
         <ReportsScreen
           ctx={{

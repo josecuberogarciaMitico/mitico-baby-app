@@ -1,0 +1,26 @@
+/* Bandeja de WhatsApp de familias (WhatsAppBandeja.tsx). */
+.wa-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: 10px;
+  border: 1px solid #1f7a4d;
+  background: #1f7a4d;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.wa-btn--sec {
+  background: #fff;
+  color: #1f7a4d;
+}
+
+.wa-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}

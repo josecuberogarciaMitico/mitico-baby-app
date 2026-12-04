@@ -1,0 +1,169 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+
+// ---------------------------------------------------------------------------
+// mitico-whatsapp  (bandeja de WhatsApp de familias · solo coordinador_jefe)
+//   action "chats"  → lista de conversaciones (último mensaje, sin leer, niño)
+//   action "hilo"   → mensajes de un teléfono + niños con ese teléfono
+//   action "enviar" → envía UN texto por YCloud. Solo cuando Jose pulsa
+//                     «Enviar» y solo si la familia escribió en las últimas 24 h
+//                     (regla de WhatsApp para mensajes libres).
+// La redacción NO está aquí: la hace mitico-paco-padres, como en «Respuestas».
+// Secretos: YCLOUD_API_KEY, YCLOUD_FROM (número de la empresa, +34...).
+// La clave de YCloud nunca sale de aquí hacia el navegador.
+// ---------------------------------------------------------------------------
+
+const U = Deno.env.get("SUPABASE_URL") || "";
+const K = Deno.env.get("SUPABASE_ANON_KEY") || "";
+const S = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+const YKEY = Deno.env.get("YCLOUD_API_KEY") || "";
+const YFROM = Deno.env.get("YCLOUD_FROM") || "";
+const YCLOUD_SEND = "https://api.ycloud.com/v2/whatsapp/messages/sendDirectly";
+const VENTANA_MS = 24 * 60 * 60 * 1000;
+
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const J = (x: unknown, s = 200) => new Response(JSON.stringify(x), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
+
+export const soloDigitos = (x: unknown) => String(x ?? "").replace(/\D/g, "").slice(0, 15);
+// Los teléfonos de las fichas suelen ir sin prefijo: se comparan los 9 últimos.
+export const clave9 = (x: unknown) => soloDigitos(x).slice(-9);
+
+async function db(method: string, path: string, body?: unknown, prefer?: string) {
+  const r = await fetch(U + path, {
+    method,
+    headers: { apikey: S, Authorization: `Bearer ${S}`, "Content-Type": "application/json", Accept: "application/json", ...(prefer ? { Prefer: prefer } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const t = await r.text();
+  let d: any = null;
+  try { d = t ? JSON.parse(t) : null; } catch { d = t; }
+  if (!r.ok) throw new Error(`DB ${r.status}: ${String(t).slice(0, 160)}`);
+  return d;
+}
+
+async function authorize(req: Request): Promise<string | null> {
+  const a = req.headers.get("Authorization") || "";
+  if (!a.startsWith("Bearer ")) return null;
+  const ur = await fetch(U + "/auth/v1/user", { headers: { apikey: K, Authorization: a } });
+  if (!ur.ok) return null;
+  const u = await ur.json();
+  if (!u?.id) return null;
+  const rows = await db("GET", `/rest/v1/usuarios_app?select=rol&auth_user_id=eq.${encodeURIComponent(String(u.id))}&activo=eq.true&limit=1`);
+  return Array.isArray(rows) && rows[0]?.rol === "coordinador_jefe" ? String(u.id) : null;
+}
+
+type Msg = { id: string; telefono: string; nombre_perfil: string | null; direccion: "entrante" | "saliente"; origen: string; tipo: string; texto: string | null; estado: string | null; error: string | null; enviado_at: string };
+type Nino = { id: string; nombre: string; seccion: string | null };
+
+async function ninosPorTelefono(): Promise<Map<string, Nino[]>> {
+  const rows = await db("GET", "/rest/v1/alumnos?select=id,nombre_completo,seccion_principal,telefono&activo=eq.true&limit=2000");
+  const m = new Map<string, Nino[]>();
+  for (const r of Array.isArray(rows) ? rows : []) {
+    const k = clave9(r.telefono);
+    if (k.length !== 9) continue;
+    const l = m.get(k) || [];
+    l.push({ id: r.id, nombre: String(r.nombre_completo || ""), seccion: r.seccion_principal || null });
+    m.set(k, l);
+  }
+  return m;
+}
+
+export function ventanaAbierta(msgs: Pick<Msg, "direccion" | "enviado_at">[], ahora = Date.now()) {
+  const ult = msgs.filter((x) => x.direccion === "entrante").map((x) => Date.parse(x.enviado_at)).filter(Number.isFinite).sort((a, b) => b - a)[0];
+  return ult ? { abierta: ahora - ult < VENTANA_MS, cierra_at: new Date(ult + VENTANA_MS).toISOString() } : { abierta: false, cierra_at: null };
+}
+
+// Agrupa los mensajes (más recientes primero) en conversaciones.
+export function agruparChats(msgs: Msg[], leidos: Map<string, number>, ninos: Map<string, Nino[]>) {
+  const chats = new Map<string, any>();
+  for (const x of msgs) {
+    let c = chats.get(x.telefono);
+    if (!c) {
+      c = { telefono: x.telefono, nombre_perfil: null, ultimo: x, sin_leer: 0, ninos: ninos.get(clave9(x.telefono)) || [] };
+      chats.set(x.telefono, c);
+    }
+    if (!c.nombre_perfil && x.nombre_perfil) c.nombre_perfil = x.nombre_perfil;
+    const leido = leidos.get(x.telefono) || 0;
+    if (x.direccion === "entrante" && Date.parse(x.enviado_at) > leido) c.sin_leer++;
+  }
+  // Si después de lo último de la familia ya contestó Mítico, no cuenta como pendiente.
+  return [...chats.values()].map((c) => ({ ...c, pendiente: c.ultimo.direccion === "entrante" }));
+}
+
+async function chats() {
+  const desde = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString();
+  const [msgs, leidosRows, ninos] = await Promise.all([
+    db("GET", `/rest/v1/whatsapp_mensajes?select=id,telefono,nombre_perfil,direccion,origen,tipo,texto,estado,error,enviado_at&enviado_at=gte.${encodeURIComponent(desde)}&order=enviado_at.desc&limit=3000`),
+    db("GET", "/rest/v1/whatsapp_chats_leidos?select=telefono,leido_at&limit=5000"),
+    ninosPorTelefono(),
+  ]);
+  const leidos = new Map<string, number>((leidosRows || []).map((r: any) => [r.telefono, Date.parse(r.leido_at)]));
+  return J({ ok: true, chats: agruparChats(msgs || [], leidos, ninos).slice(0, 300), configurado: Boolean(YKEY && YFROM) });
+}
+
+async function hilo(telefono: string) {
+  const [msgs, ninos] = await Promise.all([
+    db("GET", `/rest/v1/whatsapp_mensajes?select=id,telefono,nombre_perfil,direccion,origen,tipo,texto,estado,error,enviado_at&telefono=eq.${telefono}&order=enviado_at.desc&limit=200`),
+    ninosPorTelefono(),
+  ]);
+  const lista: Msg[] = (msgs || []).reverse();
+  await db("POST", "/rest/v1/whatsapp_chats_leidos?on_conflict=telefono", { telefono, leido_at: new Date().toISOString() }, "resolution=merge-duplicates,return=minimal");
+  return J({ ok: true, telefono, mensajes: lista, ninos: ninos.get(clave9(telefono)) || [], ventana: ventanaAbierta(lista), configurado: Boolean(YKEY && YFROM) });
+}
+
+async function enviar(telefono: string, texto: string, uid: string) {
+  if (!YKEY || !YFROM) return J({ ok: false, error: "Falta configurar YCloud en el servidor." }, 503);
+  const recientes: Msg[] = await db("GET", `/rest/v1/whatsapp_mensajes?select=direccion,enviado_at&telefono=eq.${telefono}&direccion=eq.entrante&order=enviado_at.desc&limit=1`);
+  if (!ventanaAbierta(recientes || []).abierta) {
+    return J({ ok: false, error: "Han pasado más de 24 horas desde el último mensaje de esta familia. WhatsApp no deja contestar desde aquí: escríbele desde el móvil." }, 409);
+  }
+  const r = await fetch(YCLOUD_SEND, {
+    method: "POST",
+    headers: { "X-API-Key": YKEY, "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ from: YFROM, to: `+${telefono}`, type: "text", text: { body: texto } }),
+  });
+  const t = await r.text();
+  let d: any = null;
+  try { d = t ? JSON.parse(t) : null; } catch { d = null; }
+  if (!r.ok || d?.status === "failed") {
+    console.error("mitico-whatsapp ycloud", r.status, String(t).slice(0, 300));
+    return J({ ok: false, error: "WhatsApp no ha aceptado el mensaje. No se ha enviado." }, 502);
+  }
+  const fila = {
+    ycloud_id: d?.id || null, wamid: d?.wamid || null, telefono, direccion: "saliente", origen: "app", tipo: "text",
+    texto, estado: d?.status || "accepted", enviado_por: uid, enviado_at: new Date().toISOString(),
+  };
+  const guardado = await db("POST", "/rest/v1/whatsapp_mensajes", fila, "return=representation");
+  return J({ ok: true, mensaje: Array.isArray(guardado) ? guardado[0] : fila });
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  if (!U || !K || !S) return J({ ok: false, error: "Servicio no disponible." }, 503);
+  try {
+    const uid = await authorize(req);
+    if (!uid) return J({ ok: false, error: "Acceso restringido a coordinador_jefe." }, 403);
+    if (req.method !== "POST") return J({ ok: false, error: "Método no permitido." }, 405);
+    const b = await req.json().catch(() => ({}));
+    const tel = soloDigitos(b.telefono);
+    if (b.action === "chats") return await chats();
+    if (b.action === "hilo") {
+      if (tel.length < 9) return J({ ok: false, error: "Teléfono no válido." }, 400);
+      return await hilo(tel);
+    }
+    if (b.action === "enviar") {
+      const texto = String(b.texto || "").trim();
+      if (tel.length < 9) return J({ ok: false, error: "Teléfono no válido." }, 400);
+      if (!texto) return J({ ok: false, error: "El mensaje está vacío." }, 400);
+      if (texto.length > 4000) return J({ ok: false, error: "El mensaje es demasiado largo." }, 400);
+      return await enviar(tel, texto, uid);
+    }
+    return J({ ok: false, error: "Acción no válida." }, 400);
+  } catch (e) {
+    console.error("mitico-whatsapp", e);
+    return J({ ok: false, error: "No he podido cargar WhatsApp ahora mismo." }, 500);
+  }
+});
