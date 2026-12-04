@@ -4807,3 +4807,11 @@ section:has(input[placeholder^='Buscar entrenador, teléfono, email o especialid
   font-size: 14px;
   line-height: 1.35;
 }
+
+/* Tanda 5: mientras se descarga una pantalla de coordinación. */
+.pantalla-diferida-cargando {
+  padding: 32px 16px;
+  text-align: center;
+  color: #64748b;
+  font-weight: 600;
+}
