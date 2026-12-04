@@ -19,6 +19,7 @@ import {
   type TurnoDisponibilidadEditor,
 } from '../availability/availabilityEditor';
 import { diaDeSemanaIso, diaDesdeTexto, limpiarHora, sinTildes } from './pacoAccionesLogic';
+import { lunesDeIso as lunesDe } from '../../core/dates/isoWeek';
 
 // ---------- Tipos --------------------------------------------------------------------
 
@@ -112,9 +113,7 @@ function deMinutos(total: number) {
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 }
 
-export function lunesDe(fechaIso: string) {
-  return sumarDiasEditor(fechaIso, -(diaDeSemanaIso(fechaIso) - 1));
-}
+export { lunesDe };
 
 // «Esta semana» el domingo por la noche es, en la práctica, la semana que empieza mañana.
 export function semanaPorDefecto(hoyIso: string) {

@@ -4,6 +4,7 @@ import type {
   TrainerIdentity,
   TrainerStudentIdentity,
 } from './trainerTypes';
+import { claveMayusculas } from '../text/normalizeText';
 
 export const opcionesEspecialidadEntrenador = [
   'Baby', 'Ocio', 'Intensivos', 'Pista pequeña', 'Pista grande',
@@ -138,8 +139,7 @@ export function trainersMissingJacket(
   }>,
   trainers: Array<{ entrenador_id: string; nombre_completo: string; chaqueta_entregada?: boolean | null; activo?: boolean | null }>
 ): Array<{ entrenador_id: string; nombre_completo: string }> {
-  const norm = (value: string | null | undefined) =>
-    String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toUpperCase();
+  const norm = claveMayusculas;
   const byId = new Map(trainers.map((t) => [t.entrenador_id, t]));
   const byName = new Map(trainers.map((t) => [norm(t.nombre_completo), t]));
   const found = new Map<string, { entrenador_id: string; nombre_completo: string }>();
@@ -171,8 +171,7 @@ export function groupTrainersJacket(
   },
   trainers: Array<{ entrenador_id: string; nombre_completo: string; chaqueta_entregada?: boolean | null }>
 ): Array<{ rol: 'principal' | 'apoyo'; entrenador_id: string; nombre_completo: string; chaqueta: boolean }> {
-  const norm = (value: string | null | undefined) =>
-    String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase();
+  const norm = claveMayusculas;
   const byId = new Map(trainers.map((t) => [t.entrenador_id, t]));
   const byName = new Map(trainers.map((t) => [norm(t.nombre_completo), t]));
   const out: Array<{ rol: 'principal' | 'apoyo'; entrenador_id: string; nombre_completo: string; chaqueta: boolean }> = [];

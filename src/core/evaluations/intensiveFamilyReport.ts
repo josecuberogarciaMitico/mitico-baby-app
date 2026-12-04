@@ -15,6 +15,7 @@ import type { PdfBlock } from '../../features/billing/simplePdf';
 import { habilidadesDelNivel, reportTechnicalLevelForRender } from '../../lib/adaptiveReport';
 import { TECHNICAL_LEVELS, technicalLevelOrder } from '../levels/levelContract';
 import type { ReporteDetalleIntensivoApp, ResumenFinalIntensivoApp } from './evaluationTypes';
+import { textoArchivoSeguro } from '../text/normalizeText';
 
 export type EstadoFamilia = 'Lo consigue' | 'En progreso' | 'Seguimos trabajándolo';
 
@@ -286,7 +287,6 @@ export function textoWhatsappInforme(inf: InformeIntensivoFamilia, enlacePdf = '
 
 export function nombreArchivoInforme(nombre: string, intensivo: string) {
   // Sin tildes: algunos navegadores cambian el nombre a «download» si las lleva.
-  const limpio = (t: string) =>
-    String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 ._-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const limpio = textoArchivoSeguro;
   return `Evaluacion ${limpio(intensivo)} - ${limpio(nombre) || 'Alumno'}.pdf`;
 }

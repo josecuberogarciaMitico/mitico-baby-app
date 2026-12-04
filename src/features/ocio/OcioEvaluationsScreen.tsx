@@ -8,6 +8,7 @@ import { InformesFamiliaTemporada } from '../informesFamilia/InformesFamiliaTemp
 import { cargarInformesTemporada, cargarTemporadaActiva, type FilaInformeTemporada } from '../../services/intensivos/informesTemporadaService';
 import { tipoSugerido, type TipoInformeTemporada } from '../../core/evaluations/familyReportTemporada';
 import type { OcioAlumnoApp } from './ocioTypes';
+import { claveMinusculas as normalizar } from '../../core/text/normalizeText';
 
 type FiltroDia = 'Todos' | 'Jueves' | 'Sábado' | 'Domingo';
 const DIAS: FiltroDia[] = ['Todos', 'Jueves', 'Sábado', 'Domingo'];
@@ -15,13 +16,6 @@ const DIAS: FiltroDia[] = ['Todos', 'Jueves', 'Sábado', 'Domingo'];
 type OcioEvaluationsScreenProps = {
   ctx: Record<string, any>;
 };
-
-const normalizar = (t: string) =>
-  String(t || '')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .trim();
 
 function diaDe(a: OcioAlumnoApp) {
   return String(a.dia_fijo || a.grupo_dia || '').trim();

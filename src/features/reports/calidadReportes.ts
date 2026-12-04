@@ -14,6 +14,7 @@
 // entrenador): si se cambian aquí, cambiarlas también allí.
 
 import { faltaJustificacionTodoConsigue } from '../../lib/adaptiveReport';
+import { lunesDeIso as lunesDe } from '../../core/dates/isoWeek';
 
 export type ReporteParaCalidad = {
   reporte_id: string | null;
@@ -278,11 +279,7 @@ export function fortalezasDe(p: PeriodoCalidad): string[] {
 export type CierreTarjeta = { fecha: string };
 
 /** Lunes (YYYY-MM-DD) de la semana de una fecha. */
-export function lunesDe(iso: string): string {
-  const d = new Date(`${iso}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
-  return d.toISOString().slice(0, 10);
-}
+export { lunesDe };
 
 /** ¿Sigue oculta? Sí mientras sea la misma semana (lunes a domingo) en que la cerró. */
 export function tarjetaSigueCerrada(cierre: CierreTarjeta | null, hoyIso: string): boolean {

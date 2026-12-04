@@ -12,6 +12,7 @@
 import { recommendLevelCompatibility } from '../../core/recommendations/baseRecommendation';
 import { parseTechnicalLevel, TECHNICAL_LEVEL_ORDER } from '../../core/levels/levelContract';
 import { babyGroupMaximum } from '../baby/babyPolicy';
+import { claveMayusculas as sinTildes } from '../../core/text/normalizeText';
 
 export type SesionPlan = {
   sesionId: string;
@@ -95,9 +96,6 @@ export function normalizarTelefono(valor: string | null | undefined) {
   const sinPrefijo = d.length === 11 && d.startsWith('34') ? d.slice(2) : d;
   return sinPrefijo.length >= 9 ? sinPrefijo.slice(-9) : '';
 }
-
-const sinTildes = (s: string) =>
-  String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().trim();
 
 /** Apellidos aproximados: las dos últimas palabras del nombre completo. */
 function apellidos(nombre: string) {

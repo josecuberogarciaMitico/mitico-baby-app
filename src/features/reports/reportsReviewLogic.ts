@@ -1,5 +1,7 @@
 // Revisar reportes (01/11): lógica pura. Ordena los reportes de una semana por
 // día → turno (hora + modalidad) → grupo, con hechos y pendientes juntos.
+import { sinAcentosMinusculas as normalizar } from '../../core/text/normalizeText';
+import { lunesDeIso } from '../../core/dates/isoWeek';
 
 export type FilaRevision = {
   reporte_id: string | null;
@@ -61,10 +63,6 @@ export function tieneTextoEscrito(f: FilaRevision) {
   );
 }
 
-function normalizar(x: string) {
-  return x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-}
-
 export function filtrarRevision<T extends FilaRevision>(filas: T[], filtro: FiltroRevision, busqueda = '') {
   const q = normalizar(busqueda.trim());
   return filas.filter((f) => {
@@ -116,10 +114,7 @@ export function sumarDiasIso(iso: string, n: number) {
   return d.toISOString().slice(0, 10);
 }
 
-export function lunesDeIso(iso: string) {
-  const d = new Date(`${iso.slice(0, 10)}T12:00:00Z`);
-  return sumarDiasIso(iso, -(((d.getUTCDay() || 7) - 1)));
-}
+export { lunesDeIso };
 
 const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 

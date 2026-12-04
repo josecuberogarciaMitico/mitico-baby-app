@@ -16,6 +16,7 @@
  */
 import { construirInformeIntensivo, nombreBonito } from './intensiveFamilyReport';
 import type { ReporteDetalleIntensivoApp, ResumenFinalIntensivoApp } from './evaluationTypes';
+import { textoArchivoSeguro } from '../text/normalizeText';
 
 export type EstadoObjetivo = 'conseguido' | 'en_progreso';
 export type DiaInforme = { jornada: number; etiqueta: string; asistio: boolean | null };
@@ -333,7 +334,6 @@ export function datosParaIA(registro: ResumenFinalIntensivoApp, reportes: Report
 
 /** «Informe Ainhoa Montero Calzadilla - Intensivo Nov Domingos.pdf» (sin tildes). */
 export function nombreArchivoFamilia(nombre: string, modalidad: string) {
-  const limpio = (t: string) =>
-    String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 ._-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const limpio = textoArchivoSeguro;
   return `Informe ${limpio(nombre) || 'Alumno'} - ${limpio(modalidad)}.pdf`;
 }

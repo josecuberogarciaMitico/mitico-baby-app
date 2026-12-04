@@ -1,4 +1,5 @@
 // Trabajo en pista (06/11): semana y días de entreno (miércoles a domingo).
+import { lunesDeIso as lunesDe } from '../../core/dates/isoWeek';
 
 export function sumarDiasIso(iso: string, n: number) {
   const d = new Date(`${iso.slice(0, 10)}T12:00:00Z`);
@@ -6,10 +7,7 @@ export function sumarDiasIso(iso: string, n: number) {
   return d.toISOString().slice(0, 10);
 }
 
-export function lunesDe(iso: string) {
-  const d = new Date(`${iso.slice(0, 10)}T12:00:00Z`);
-  return sumarDiasIso(iso, -((d.getUTCDay() + 6) % 7));
-}
+export { lunesDe };
 
 const NOMBRES = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 

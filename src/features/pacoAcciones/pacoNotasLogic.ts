@@ -1,6 +1,7 @@
 // Memoria de Paco (lógica pura, sin red): valida las notas que prepara el
 // agente antes de guardarlas con el botón Confirmar, y decide qué mensajes van
 // al agente en vez de a la Secretaría.
+import { sinAcentosMinusculas as sinTildes } from '../../core/text/normalizeText';
 
 export type PropuestaNotaAgente =
   | {
@@ -28,10 +29,6 @@ export function esPropuestaNotaAgente(x: unknown): x is PropuestaNotaAgente {
   if (!UUID.test(String(p.alumno_id))) return false;
   if (p.entrenador_id !== null && !UUID.test(String(p.entrenador_id))) return false;
   return typeof p.una_vez === 'boolean';
-}
-
-function sinTildes(s: string) {
-  return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 }
 
 /**

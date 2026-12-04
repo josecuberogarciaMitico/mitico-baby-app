@@ -1,4 +1,5 @@
 import type { SesionAgendaOperativa } from './agendaTypes';
+import { claveMayusculas as normalize } from '../../core/text/normalizeText';
 
 export type AgendaTrainerAssignmentRow = {
   entrenador_id: string;
@@ -17,14 +18,6 @@ export type SessionTrainerCoverage = {
   trainerNames: string[];
 };
 
-
-function normalize(value: unknown) {
-  return String(value || '')
-    .trim()
-    .toUpperCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
-}
 
 function canonicalModality(value: unknown) {
   const normalized = normalize(value);

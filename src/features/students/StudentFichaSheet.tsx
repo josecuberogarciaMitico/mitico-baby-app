@@ -15,6 +15,7 @@ import {
 } from '../../core/reports/skillProgress';
 import { cerrarFichaAlumno, abrirFichaAlumno, useFichaAlumnoAbierta } from './studentFichaStore';
 import { InformesFamiliaTemporada } from '../informesFamilia/InformesFamiliaTemporada';
+import { claveMinusculas as normalizar } from '../../core/text/normalizeText';
 
 /**
  * Ficha única del alumno (fase 2, 01/10/2026). La misma para Baby, Ocio e
@@ -31,9 +32,6 @@ type Props = {
   /** Carga la lista de alumnos si todavía no está (p. ej. al abrir desde la Agenda). */
   cargarAlumnos?: () => Promise<unknown> | void;
 };
-
-const normalizar = (texto: string) =>
-  String(texto || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
 const nombreNivel = (nivel: string | null | undefined) => (nivel === 'INICIACION' ? 'Iniciación' : nivel || '');
 
