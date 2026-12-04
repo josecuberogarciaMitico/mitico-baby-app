@@ -25,6 +25,7 @@ if (typeof window !== 'undefined') {
 import { createPortal } from 'react-dom';
 import './App.css';
 import { pantallaDiferida } from './features/shell/pantallaDiferida';
+import { CobroPdfPreview } from './features/billing/CobroPdfPreview';
 import { FOTO_MITICO_HERO } from './assets/imagenes';
 import {
   CampoSelect,
@@ -511,7 +512,6 @@ import type {
   CobroMensual,
   CobroPdfPreviewState,
 } from './features/billing/billingTypes';
-import { descargarPdfCobroPreview } from './features/billing/cobroPdfDownload';
 import type {
   BorradorDisponibilidadEditor,
   DisponibilidadEntrenador,
@@ -20273,100 +20273,6 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
         ) : null}
       </header>
 
-      <style>{`
-        .mitico-app-shell {
-          --mitico-navy: #061b2d;
-          --mitico-green: #0f9f4d;
-          --mitico-green-dark: #08783a;
-          --mitico-ink: #122033;
-          --mitico-border: #e4eaf1;
-          --mitico-bg: #f4f7fb;
-          padding: 0 !important;
-          background: var(--mitico-bg) !important;
-          min-height: 100vh;
-          color: var(--mitico-ink);
-        }
-        .mitico-product-header { position: relative; z-index: 40; }
-        .mitico-topbar {
-          min-height: 74px; display: grid;
-          grid-template-columns: minmax(230px, 1fr) minmax(330px, .9fr) minmax(280px, 1fr);
-          align-items: center; gap: 18px; padding: 10px 24px;
-          background: linear-gradient(110deg, #041724 0%, #06243a 64%, #092d43 100%);
-          color: #fff; box-shadow: 0 8px 28px rgba(3,20,33,.16);
-          position: sticky; top: 0; z-index: 60;
-        }
-        .mitico-brand-block { display:flex; align-items:center; gap:12px; min-width:0; }
-        .mitico-brand-logo { width:44px; height:44px; border-radius:12px; object-fit:cover; background:#fff; border:1px solid rgba(255,255,255,.18); box-shadow:0 6px 20px rgba(0,0,0,.18); }
-        .mitico-brand-copy { display:grid; min-width:0; }
-        .mitico-brand-copy strong { font-size:18px; letter-spacing:.08em; line-height:1.05; }
-        .mitico-brand-copy span { margin-top:4px; color:#38d277; font-size:10px; font-weight:900; text-transform:uppercase; letter-spacing:.12em; }
-        .mitico-week-control { min-height:46px; display:flex; align-items:center; justify-content:center; gap:12px; padding:7px 13px; border:1px solid rgba(255,255,255,.08); border-radius:14px; background:rgba(255,255,255,.055); min-width:0; }
-        .mitico-week-label { color:#cbd7e4; font-size:12px; font-weight:750; white-space:nowrap; }
-        .mitico-week-control select { min-width:0; max-width:240px; border:0; outline:0; background:transparent; color:#fff; font-weight:850; font-size:13px; padding:4px 22px 4px 0; }
-        .mitico-week-control select option { color:#172033; background:#fff; }
-        .mitico-week-value { min-width:0; font-size:13px; color:#fff; overflow-wrap:anywhere; }
-        .mitico-topbar-actions { display:flex; justify-content:space-between; align-items:center; gap:12px; min-width:0; width:100%; }
-        .mitico-install-button { height:42px; display:inline-flex; align-items:center; gap:8px; padding:6px 10px; border-radius:12px; border:1px solid rgba(117,229,155,.2); background:rgba(15,159,77,.13); color:#d9ffe6; font-weight:800; font-size:12px; }
-        .mitico-install-button img { width:28px; height:28px; border-radius:8px; }
-        .mitico-user-block { display:flex; align-items:center; gap:10px; min-width:0; }
-        .mitico-user-avatar { width:40px; height:40px; border-radius:50%; display:grid; place-items:center; background:linear-gradient(145deg,#34475c,#1c3046); color:#fff; font-weight:900; font-size:12px; border:1px solid rgba(255,255,255,.09); }
-        .mitico-user-copy { display:grid; min-width:0; line-height:1.15; }
-        .mitico-user-copy strong { color:#fff; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-        .mitico-user-copy small { color:#b8c6d5; font-size:11px; margin-top:3px; }
-        .mitico-logout-button { min-height:34px; padding:7px 11px; border-radius:10px; border:1px solid rgba(248,113,113,.42); color:#fecaca; background:rgba(185,28,28,.18); font-size:11px; font-weight:900; box-shadow:none; }
-        .mitico-install-help { position:fixed; top:82px; right:24px; z-index:70; width:min(390px,calc(100vw - 32px)); padding:12px 14px; border-radius:14px; background:#fff; color:#31503d; border:1px solid #ccebd7; box-shadow:0 18px 55px rgba(15,23,42,.16); font-size:12px; line-height:1.45; }
-        .mitico-sidebar { position:fixed; top:74px; left:0; bottom:0; width:222px; z-index:45; display:flex; flex-direction:column; gap:2px; overflow-y:auto; padding:20px 8px 16px; background:rgba(255,255,255,.98); border-right:1px solid var(--mitico-border); box-shadow:8px 0 30px rgba(15,23,42,.025); overscroll-behavior-y:contain; scrollbar-gutter:stable; }
-        .mitico-nav-group { display:grid; gap:3px; padding:0 0 14px; margin-bottom:10px; border-bottom:1px solid #edf1f5; }
-        .mitico-nav-heading { padding:0 8px 7px; color:var(--mitico-green-dark); font-size:10px; font-weight:950; text-transform:uppercase; letter-spacing:.13em; }
-        .mitico-nav-item { position:relative; width:100%; min-height:42px; display:grid; grid-template-columns:22px minmax(0,1fr); align-items:center; gap:8px; padding:9px 8px; border:0; border-radius:10px; background:transparent; color:#506078; text-align:left; font-size:13px; font-weight:760; box-shadow:none; cursor:pointer; }
-        .mitico-nav-item:hover { background:#f5f8fa; color:#17324a; }
-        .mitico-nav-item.is-active { color:#08783a; background:linear-gradient(90deg,#eaf8ef 0%,#f7fbf8 100%); font-weight:900; }
-        .mitico-nav-item.is-active::before { content:''; position:absolute; left:0; width:3px; height:28px; border-radius:0 3px 3px 0; background:var(--mitico-green); }
-        .mitico-nav-item svg { width:19px; height:19px; }
-        .mitico-sidebar-footer { margin-top:auto; padding:14px 8px 2px; display:flex; align-items:center; gap:9px; color:#64748b; }
-        .mitico-sidebar-footer img { width:34px; height:34px; object-fit:cover; border-radius:9px; }
-        .mitico-sidebar-footer span { display:grid; min-width:0; }
-        .mitico-sidebar-footer strong { font-size:11px; color:#344256; }
-        .mitico-sidebar-footer small { font-size:10px; margin-top:2px; }
-        .mitico-content-shell { margin-left:222px; padding:28px 32px 64px; min-width:0; min-height:calc(100vh - 74px); max-width:1700px; }
-        .mitico-app-shell.trainer-only .mitico-content-shell { margin-left:auto; margin-right:auto; max-width:1120px; }
-        @media (min-width:901px) {
-          .mitico-product-header { position:sticky; top:0; z-index:60; }
-          .mitico-topbar { position:relative; top:auto; }
-        }
-        @media (max-width:1080px) {
-          .mitico-topbar { grid-template-columns:minmax(200px,1fr) minmax(280px,1fr); }
-          .mitico-topbar-actions { grid-column:1 / -1; justify-content:space-between; padding-top:2px; }
-          .mitico-sidebar { top:126px; }
-        }
-        @media (max-width:900px) {
-          .mitico-topbar { position:relative; grid-template-columns:1fr; padding:10px 14px; gap:8px; }
-          .mitico-brand-logo { width:38px; height:38px; }
-          .mitico-brand-copy strong { font-size:16px; }
-          .mitico-week-control { justify-content:flex-start; }
-          .mitico-week-control select { max-width:100%; flex:1; }
-          .mitico-user-copy { flex:1; }
-          .mitico-topbar-actions { grid-column:auto; }
-          .mitico-sidebar { position:static; width:100%; height:auto; max-height:none; padding:10px 12px 11px; flex-direction:row; align-items:flex-start; gap:12px; overflow-x:auto; overflow-y:hidden; overscroll-behavior-x:contain; scroll-snap-type:x proximity; -webkit-overflow-scrolling:touch; border-right:0; border-bottom:1px solid var(--mitico-border); box-shadow:none; }
-          .mitico-nav-group { min-width:215px; margin:0; padding:0 10px 0 0; border-bottom:0; border-right:1px solid #edf1f5; scroll-snap-align:start; }
-          .mitico-sidebar-footer { display:none; }
-          .mitico-content-shell, .mitico-app-shell.trainer-only .mitico-content-shell { margin-left:0; max-width:none; padding:18px 14px 54px; }
-          .mitico-install-help { top:12px; right:12px; }
-        }
-        @media (max-width:600px) {
-          .mitico-topbar-actions { align-items:center; gap:8px; }
-          .mitico-user-copy strong { font-size:12px; }
-          .mitico-user-copy small { font-size:10px; }
-          .mitico-logout-button { padding-inline:8px; }
-          .mitico-content-shell, .mitico-app-shell.trainer-only .mitico-content-shell { padding:14px 10px 46px; }
-          .mitico-install-button { height:36px; padding:5px 8px; gap:6px; font-size:10px; white-space:nowrap; }
-          .mitico-install-button img { width:22px; height:22px; border-radius:6px; }
-          .mitico-app-shell.trainer-only .mitico-brand-copy span,
-          .mitico-app-shell.trainer-only .mitico-week-label,
-          .mitico-app-shell.trainer-only .mitico-user-copy small { display:none; }
-        }
-      `}</style>
-
       <div className="mitico-content-shell">
         {esSoloConsultaUsuarioApp && (
           <div className="mitico-consulta-banner" role="note">
@@ -20603,109 +20509,12 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
         }
       `}</style>
 
-      <style>{`
-        @media print {
-          body * { visibility: hidden !important; }
-          #cobro-pdf-preview, #cobro-pdf-preview * { visibility: visible !important; }
-          #cobro-pdf-preview { position: absolute !important; left: 0 !important; top: 0 !important; width: 100% !important; padding: 0 !important; box-shadow: none !important; border: 0 !important; }
-          .cobro-pdf-overlay { position: static !important; overflow: visible !important; padding: 0 !important; background: none !important; }
-          .no-imprimir-cobro { display: none !important; }
-        }
-      `}</style>
-
       {cobroPdfPreview && (
-        <div
-          className="cobro-pdf-overlay"
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(0,0,0,0.45)',
-            zIndex: 9998,
-            padding: 16,
-            overflow: 'auto',
-          }}
-        >
-          <article
-            id="cobro-pdf-preview"
-            style={{
-              background: '#fff',
-              color: '#111',
-              borderRadius: 22,
-              padding: 22,
-              maxWidth: 980,
-              margin: '0 auto',
-              boxShadow: '0 24px 80px rgba(0,0,0,0.30)',
-              border: '1px solid #e5e7eb',
-              fontFamily: 'Arial, sans-serif',
-            }}
-          >
-            <div
-              className="no-imprimir-cobro"
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                gap: 12,
-                alignItems: 'flex-start',
-                marginBottom: 14,
-              }}
-            >
-              <div>
-                <p style={etiquetaSuperior}>PREVISUALIZACIÓN PDF</p>
-                <h2 style={{ margin: 0 }}>{cobroPdfPreview.titulo}</h2>
-                <p style={{ margin: '6px 0 0', color: '#dbeafe' }}>
-                  Revisa el resumen y pulsa «Descargar PDF» para guardarlo o
-                  enviarlo.
-                </p>
-              </div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <button
-                  onClick={() => void descargarPdfCobroPreview(cobroPdfPreview.titulo)}
-                  style={botonPrincipal}
-                >
-                  Descargar PDF
-                </button>
-                <button
-                  onClick={imprimirCobroPdfPreview}
-                  style={botonSecundario}
-                >
-                  Imprimir
-                </button>
-                <button
-                  onClick={() => setCobroPdfPreview(null)}
-                  style={botonSecundario}
-                >
-                  Cerrar
-                </button>
-              </div>
-            </div>
-
-            <style>{`
-              #cobro-pdf-preview h1, #cobro-pdf-preview h2, #cobro-pdf-preview h3 { margin-bottom: 8px; }
-              #cobro-pdf-preview .portada { border: 2px solid #111; border-radius: 16px; padding: 18px; margin-bottom: 24px; }
-              #cobro-pdf-preview .cobro { page-break-inside: avoid; border-bottom: 1px solid #ddd; padding: 18px 0; }
-              #cobro-pdf-preview .resumen { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 14px 0; }
-              #cobro-pdf-preview .resumen div { border: 1px solid #ddd; border-radius: 10px; padding: 10px; }
-              #cobro-pdf-preview table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
-              #cobro-pdf-preview th, #cobro-pdf-preview td { border: 1px solid #ddd; padding: 7px; text-align: left; }
-              #cobro-pdf-preview th { background: #f2f2f2; }
-              #cobro-pdf-preview pre { white-space: pre-wrap; background: #f7f7f7; padding: 10px; border-radius: 10px; }
-              #cobro-pdf-preview .preparacion-efectivo { page-break-before: always; break-before: page; padding-top: 8px; }
-              #cobro-pdf-preview .preparacion-efectivo .kicker-efectivo { margin: 0 0 5px; color: #0f766e; font-size: 11px; font-weight: 900; letter-spacing: .1em; }
-              #cobro-pdf-preview .preparacion-efectivo .subtitulo-efectivo { margin-top: 0; color: #475569; font-weight: 700; }
-              #cobro-pdf-preview .efectivo-destacado { display: grid; gap: 4px; border: 2px solid #0f766e; border-radius: 14px; padding: 15px 16px; margin: 16px 0; background: #f0fdfa; }
-              #cobro-pdf-preview .efectivo-destacado span { color: #475569; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
-              #cobro-pdf-preview .efectivo-destacado strong { color: #0f5132; font-size: 27px; }
-              #cobro-pdf-preview .efectivo-destacado small { color: #64748b; }
-              #cobro-pdf-preview .nota-efectivo { border-left: 4px solid #0f9f4d; background: #f8fafc; padding: 11px 13px; margin: 14px 0 18px; line-height: 1.45; }
-              #cobro-pdf-preview .tabla-efectivo { margin-bottom: 22px; }
-              #cobro-pdf-preview .tabla-efectivo th { background: #ecfdf5; color: #14532d; }
-              #cobro-pdf-preview .tabla-entrenadores-efectivo td:last-child { font-size: 11px; line-height: 1.4; }
-              #cobro-pdf-preview .pie-efectivo { margin-top: 12px; color: #64748b; font-size: 11px; line-height: 1.45; }
-            `}</style>
-
-            <div dangerouslySetInnerHTML={{ __html: cobroPdfPreview.cuerpo }} />
-          </article>
-        </div>
+        <CobroPdfPreview
+          cobroPdfPreview={cobroPdfPreview}
+          imprimirCobroPdfPreview={imprimirCobroPdfPreview}
+          setCobroPdfPreview={setCobroPdfPreview}
+        />
       )}
 
       <div ref={contenidoPantallaRef} style={{ scrollMarginTop: 24 }} />
