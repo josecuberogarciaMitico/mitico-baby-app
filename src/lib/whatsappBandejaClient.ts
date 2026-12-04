@@ -120,7 +120,7 @@ export async function cargarHilo(telefono: string, opciones: { marcar?: boolean 
 }
 
 /** Respuestas automáticas: interruptor y textos fijos de Jose. {nino} = nombre del niño. */
-export type WaAutoConfig = { activo: boolean; texto_enfermo: string; texto_ausencia: string; texto_gracias: string };
+export type WaAutoConfig = { activo: boolean; texto_enfermo: string; texto_ausencia: string; texto_tarde: string; texto_gracias: string };
 
 export async function leerAuto(): Promise<WaAutoConfig | null> {
   const d = await llamar({ action: 'auto' });

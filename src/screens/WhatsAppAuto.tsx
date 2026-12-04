@@ -9,6 +9,7 @@ import { guardarAuto, leerAuto, type WaAutoConfig } from '../lib/whatsappBandeja
 const CAMPOS: { clave: keyof Omit<WaAutoConfig, 'activo'>; titulo: string; ejemplo: string }[] = [
   { clave: 'texto_enfermo', titulo: 'Avisan de que no viene porque está malo', ejemplo: '«Lucas tiene fiebre, hoy no va»' },
   { clave: 'texto_ausencia', titulo: 'Avisan de que no viene por otro motivo', ejemplo: '«Este finde estamos fuera, no vamos»' },
+  { clave: 'texto_tarde', titulo: 'Avisan de que llegan tarde', ejemplo: '«Hay atasco, llegamos a las 18:10»' },
   { clave: 'texto_gracias', titulo: 'Solo dan las gracias o dicen ok', ejemplo: '«Perfecto, gracias!»' },
 ];
 
@@ -79,7 +80,7 @@ export function WhatsAppAuto({ onCerrar }: { onCerrar: () => void }) {
               </div>
 
               <div className="wa-paco-panel__info">
-                Solo con <strong>familias que tienen ficha</strong>. Espera 40 segundos por si escriben algo más o contestas tú. Si el mensaje trae una pregunta, pide algo
+                Solo con <strong>familias que tienen ficha</strong>. Espera 4 minutos desde su último mensaje por si escriben algo más o contestas tú. La despedida cambia cada vez, a tu estilo («Un abrazo familia», «Nos vemos en pista familia»…), para que no suene a robot. Si el mensaje trae una pregunta, pide algo
                 o hay cualquier duda, <strong>no contesta</strong> y te lo deja a ti. Como mucho una respuesta automática por chat cada 6 horas. En el chat se ve marcada como
                 «automático». Escribe <code>{'{nino}'}</code> donde quieras el nombre del niño.
               </div>
@@ -94,7 +95,7 @@ export function WhatsAppAuto({ onCerrar }: { onCerrar: () => void }) {
                     className="wa-paco-panel__area"
                     rows={2}
                     maxLength={600}
-                    value={borrador[c.clave]}
+                    value={borrador[c.clave] ?? ''}
                     onChange={(e) => {
                       setGuardado(false);
                       setBorrador({ ...borrador, [c.clave]: e.target.value });
@@ -107,8 +108,8 @@ export function WhatsAppAuto({ onCerrar }: { onCerrar: () => void }) {
                 <button
                   type="button"
                   className="wa-redondo wa-redondo--ancho"
-                  disabled={guardando || !textosCambiados || CAMPOS.some((c) => !borrador[c.clave].trim())}
-                  onClick={() => void guardar({ texto_enfermo: borrador.texto_enfermo, texto_ausencia: borrador.texto_ausencia, texto_gracias: borrador.texto_gracias })}
+                  disabled={guardando || !textosCambiados || CAMPOS.some((c) => !(borrador[c.clave] ?? '').trim())}
+                  onClick={() => void guardar({ texto_enfermo: borrador.texto_enfermo, texto_ausencia: borrador.texto_ausencia, texto_tarde: borrador.texto_tarde, texto_gracias: borrador.texto_gracias })}
                 >
                   Guardar textos
                 </button>

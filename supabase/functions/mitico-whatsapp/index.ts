@@ -197,7 +197,7 @@ async function ajustar(telefono: string, b: Record<string, unknown>) {
   return J({ ok: true });
 }
 
-const AUTO_CAMPOS = ["texto_enfermo", "texto_ausencia", "texto_gracias"] as const;
+const AUTO_CAMPOS = ["texto_enfermo", "texto_ausencia", "texto_tarde", "texto_gracias"] as const;
 
 // Solo cambia lo que llega; los textos no pueden quedar vacíos.
 export function cambiosAuto(b: Record<string, unknown>) {
@@ -219,7 +219,7 @@ async function auto(b: Record<string, unknown>) {
     if (!fila) return J({ ok: false, error: "Los textos no pueden quedar vacíos." }, 400);
     await db("PATCH", "/rest/v1/whatsapp_auto_config?id=eq.1", fila, "return=minimal");
   }
-  const rows = await db("GET", "/rest/v1/whatsapp_auto_config?select=activo,texto_enfermo,texto_ausencia,texto_gracias,updated_at&id=eq.1");
+  const rows = await db("GET", "/rest/v1/whatsapp_auto_config?select=activo,texto_enfermo,texto_ausencia,texto_tarde,texto_gracias,updated_at&id=eq.1");
   return J({ ok: true, auto: Array.isArray(rows) ? rows[0] || null : null });
 }
 

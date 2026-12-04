@@ -255,11 +255,6 @@ function preguntaDe(h: WaHilo) {
   return mensajesSinContestar(h.mensajes) || h.mensajes.filter((m) => m.direccion === 'entrante').slice(-1)[0]?.texto || '';
 }
 
-/** Id del último mensaje recibido: si cambia, el borrador preparado ya no vale. */
-function claveBorrador(h: Pick<WaHilo, 'mensajes'>) {
-  return h.mensajes.filter((m) => m.direccion === 'entrante').slice(-1)[0]?.id || '';
-}
-
 /** Pide a Paco la respuesta para un chat. null si no hay nada a lo que responder. */
 async function redactarPara(h: WaHilo, nino?: WaNino | null): Promise<RespRedaccion | null> {
   const mensaje = preguntaDe(h);
@@ -306,10 +301,6 @@ export function WhatsAppBandeja() {
   const finRef = useRef<HTMLDivElement | null>(null);
   // Chat abierto ahora mismo (para no poner un borrador en el chat equivocado).
   const chatAbiertoRef = useRef<string | null>(null);
-  // Borradores que Paco deja preparados por detrás: teléfono → último mensaje recibido + propuesta.
-  const borradoresRef = useRef(new Map<string, { clave: string; r: RespRedaccion }>());
-  const preparandoRef = useRef(false);
-  const [listos, setListos] = useState<Set<string>>(new Set());
   const textoRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
@@ -377,37 +368,6 @@ export function WhatsAppBandeja() {
     };
   }, [esMovil, seleccionado]);
 
-  // En cuanto entra un mensaje sin contestar, Paco prepara la respuesta por detrás
-  // (de uno en uno). Nada se envía: al abrir el chat, el borrador ya está escrito.
-  useEffect(() => {
-    if (preparandoRef.current) return;
-    const pendientes = chats.filter(
-      (c) => c.pendiente && !c.archivado && c.ultimo.direccion === 'entrante' && borradoresRef.current.get(c.telefono)?.clave !== c.ultimo.id,
-    );
-    if (!pendientes.length) return;
-    preparandoRef.current = true;
-    void (async () => {
-      for (const c of pendientes.slice(0, 5)) {
-        try {
-          const h = await cargarHilo(c.telefono, { marcar: false });
-          const clave = claveBorrador(h);
-          if (!clave || borradoresRef.current.get(c.telefono)?.clave === clave) continue;
-          const r = await redactarPara(h);
-          if (!r) continue;
-          borradoresRef.current.set(c.telefono, { clave, r });
-          setListos((prev) => new Set(prev).add(c.telefono));
-          // Si Jose tiene ese chat abierto y aún no ha empezado a escribir, se lo pone.
-          if (chatAbiertoRef.current === c.telefono) setRedaccion((actual) => actual ?? (aplicar(r), r));
-        } catch {
-          // Sin cuota de Gemini o sin red: lo intentará en la siguiente vuelta.
-          borradoresRef.current.set(c.telefono, { clave: c.ultimo.id, r: { texto: null, mensajePaco: '', borrador: null, opciones: [], aprender: [] } });
-        }
-      }
-      preparandoRef.current = false;
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chats]);
-
   const limpiarBorrador = () => {
     setRedaccion(null);
     setBorrador(null);
@@ -426,24 +386,6 @@ export function WhatsAppBandeja() {
     try {
       const h = await cargarHilo(telefono);
       setHilo(h);
-      // Si quedó algo sin contestar, el borrador de Paco aparece ya escrito.
-      const pendiente = h.mensajes[h.mensajes.length - 1]?.direccion === 'entrante';
-      const guardado = borradoresRef.current.get(telefono);
-      if (pendiente && guardado && guardado.clave === claveBorrador(h) && (guardado.r.texto || guardado.r.opciones.length || guardado.r.mensajePaco)) {
-        aplicar(guardado.r);
-      } else if (pendiente) {
-        setRedactando(true);
-        void redactarPara(h)
-          .then((r) => {
-            if (!r) return;
-            borradoresRef.current.set(telefono, { clave: claveBorrador(h), r });
-            if (chatAbiertoRef.current === telefono) aplicar(r);
-          })
-          .catch((e) => {
-            if (chatAbiertoRef.current === telefono) setAviso(e instanceof Error ? e.message : 'Paco no ha podido redactar ahora mismo.');
-          })
-          .finally(() => setRedactando(false));
-      }
       // Al abrirlo queda leído.
       setChats((cs) => {
         const nuevos = cs.map((c) => (c.telefono === telefono ? { ...c, sin_leer: 0, no_leido: false } : c));
@@ -560,12 +502,6 @@ export function WhatsAppBandeja() {
       // Paco aprende de lo que Jose ha enviado (igual que «Está bien» en Respuestas).
       if (borrador) void guardarVersionFinal({ borrador, textoFinal: texto.trim() }).catch(() => undefined);
       setHilo((h) => (h ? { ...h, mensajes: [...h.mensajes, enviado] } : h));
-      borradoresRef.current.delete(hilo.telefono);
-      setListos((prev) => {
-        const n = new Set(prev);
-        n.delete(hilo.telefono);
-        return n;
-      });
       limpiarBorrador();
       void refrescarChats();
     } catch (e) {
@@ -726,7 +662,6 @@ export function WhatsAppBandeja() {
                       </span>
                       <span className="wa-item__marcas">
                         {c.fijado && <span title="Fijado">📌</span>}
-                        {c.pendiente && listos.has(c.telefono) && <span className="wa-listo" title="Paco ya tiene la respuesta preparada">✨</span>}
                         {noLeidos ? (
                           <span className="wa-badge">{c.sin_leer || ''}</span>
                         ) : c.pendiente ? (

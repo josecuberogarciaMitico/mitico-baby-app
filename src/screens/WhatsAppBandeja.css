@@ -1083,11 +1083,6 @@
   }
 }
 
-/* ✨ en la lista: Paco ya tiene la respuesta preparada. */
-.wa-listo {
-  font-size: 14px;
-}
-
 /* ---------- Respuestas automáticas ---------- */
 .wa-auto-interruptor {
   display: flex;

@@ -221,6 +221,8 @@ export async function gemini(models: string[], sys: string, user: string, json: 
     user,
     json,
     nivel: models === ROUTER_MODELS ? "rapido" : "pensar",
+    // Redactar: Gemini primero, que escribe mejor que los modelos gratis de Cloudflare.
+    geminiPrimero: models !== ROUTER_MODELS,
     temperatura: opc.temp ?? (json ? 0.4 : 0.5),
     maxTokens: 4096,
   });

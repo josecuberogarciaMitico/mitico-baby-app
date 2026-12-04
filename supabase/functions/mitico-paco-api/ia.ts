@@ -13,6 +13,8 @@
 //     1. Cloudflare · gpt-oss-120b
 //     2. Cloudflare · Llama 3.3 70B fast
 //     3. Gemini 3.5 Flash (pensamiento mínimo)
+//   Con geminiPrimero: true, Gemini va el primero y Cloudflare queda de respaldo
+//   (lo usan los borradores de Paco para familias, 04/12/2026).
 //
 // Cloudflare Workers AI: plan gratis (10.000 neuronas/día, se renueva a las
 // 00:00 UTC). Si se agota devuelve error y se pasa a Gemini; nunca cobra.
@@ -41,6 +43,8 @@ export type PeticionIA = {
   timeoutMs?: number;
   /** Límite total para toda la cadena. */
   totalMs?: number;
+  /** true: prueba Gemini antes que Cloudflare (los borradores de Paco a familias). */
+  geminiPrimero?: boolean;
 };
 
 export type RespuestaIA = { texto: string; proveedor: string; modelo: string; ms: number };
@@ -138,7 +142,10 @@ export async function pedirIA(req: PeticionIA): Promise<RespuestaIA> {
   const total = req.totalMs ?? (nivel === "rapido" ? 20000 : 40000);
   const fallos: string[] = [];
 
-  for (const paso of CADENAS[nivel]) {
+  const cadena = req.geminiPrimero
+    ? [...CADENAS[nivel].filter((p) => p.proveedor === "gemini"), ...CADENAS[nivel].filter((p) => p.proveedor !== "gemini")]
+    : CADENAS[nivel];
+  for (const paso of cadena) {
     const queda = total - (Date.now() - inicio);
     if (queda < 1500) break;
     const c = new AbortController();
