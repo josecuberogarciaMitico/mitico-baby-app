@@ -11,7 +11,7 @@ export type WaMensaje = {
   telefono: string;
   nombre_perfil: string | null;
   direccion: 'entrante' | 'saliente';
-  origen: 'familia' | 'movil' | 'app';
+  origen: 'familia' | 'movil' | 'app' | 'auto';
   tipo: string;
   texto: string | null;
   estado: string | null;
@@ -103,8 +103,9 @@ export async function ajustarChat(telefono: string, cambios: WaAjustesChat): Pro
   await llamar({ action: 'ajustar', telefono, ...cambios });
 }
 
-export async function cargarHilo(telefono: string): Promise<WaHilo> {
-  const d = await llamar({ action: 'hilo', telefono });
+/** marcar=false lo lee sin marcarlo como leído (para preparar borradores por detrás). */
+export async function cargarHilo(telefono: string, opciones: { marcar?: boolean } = {}): Promise<WaHilo> {
+  const d = await llamar({ action: 'hilo', telefono, ...(opciones.marcar === false ? { marcar: false } : {}) });
   return {
     tipo: d.tipo === 'familia' || d.tipo === 'entrenador' ? d.tipo : 'otro',
     entrenador: d.entrenador || null,
@@ -116,6 +117,19 @@ export async function cargarHilo(telefono: string): Promise<WaHilo> {
     nombre_guardado: d.nombre_guardado || null,
     nombre_perfil: d.nombre_perfil || null,
   };
+}
+
+/** Respuestas automáticas: interruptor y textos fijos de Jose. {nino} = nombre del niño. */
+export type WaAutoConfig = { activo: boolean; texto_enfermo: string; texto_ausencia: string; texto_gracias: string };
+
+export async function leerAuto(): Promise<WaAutoConfig | null> {
+  const d = await llamar({ action: 'auto' });
+  return d.auto || null;
+}
+
+export async function guardarAuto(cambios: Partial<WaAutoConfig>): Promise<WaAutoConfig | null> {
+  const d = await llamar({ action: 'auto', guardar: true, ...cambios });
+  return d.auto || null;
 }
 
 export async function enviarWhatsapp(telefono: string, texto: string): Promise<WaMensaje> {

@@ -1,7 +1,8 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { pedirIA } from "./ia.ts";
 
 // ---------------------------------------------------------------------------
-// mitico-whatsapp-webhook  (solo recibe; no envía nada a nadie)
+// mitico-whatsapp-webhook  (recibe; solo envía las respuestas automáticas que Jose encienda)
 // YCloud llama aquí con cada novedad del WhatsApp Business de la empresa:
 //   · whatsapp.inbound_message.received  → mensaje de una familia
 //   · whatsapp.smb.message.echoes        → Jose contesta desde el móvil
@@ -9,6 +10,10 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 // Además, cuando Jose contesta desde el móvil a una familia o a un entrenador
 // con ficha, se guarda como ejemplo para Paco (paco_respuestas_ejemplos, tipo
 // «manual»): así Paco aprende también de lo que escribe fuera de la app.
+// Y si Jose tiene encendidas las respuestas automáticas (whatsapp_auto_config),
+// a los avisos de que el niño no viene y a los «gracias/ok» de familias con
+// ficha les contesta solo con SU texto fijo. La IA solo clasifica el mensaje;
+// ante cualquier duda o pregunta no contesta y lo deja para Jose.
 // Se comprueba la firma YCloud-Signature (HMAC-SHA256 con el secreto del
 // endpoint) y se guarda en public.whatsapp_mensajes. Se despliega SIN
 // verificación de JWT (YCloud no tiene sesión): la firma es la protección.
@@ -19,6 +24,16 @@ const U = Deno.env.get("SUPABASE_URL") || "";
 const S = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
 const SECRETO = Deno.env.get("YCLOUD_WEBHOOK_SECRET") || "";
 const TOLERANCIA_S = 10 * 60;
+const YKEY = Deno.env.get("YCLOUD_API_KEY") || "";
+const YFROM = Deno.env.get("YCLOUD_FROM") || "";
+const YCLOUD_SEND = "https://api.ycloud.com/v2/whatsapp/messages/sendDirectly";
+// Espera antes de contestar solo: por si la familia manda otro mensaje seguido
+// («... y otra cosa, ¿puede recuperar?») o Jose contesta él.
+const ESPERA_AUTO_MS = 40_000;
+// Como mucho una respuesta automática por chat en este tiempo (evita bucles «gracias» ↔ «a vosotros»).
+const PAUSA_AUTO_MS = 6 * 60 * 60 * 1000;
+
+declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
 
 export function soloDigitos(x: unknown): string {
   return String(x ?? "").replace(/\D/g, "").slice(0, 15);
@@ -153,6 +168,109 @@ async function aprenderDeRespuestaMovil(fila: Record<string, unknown>) {
   if (ejemplo) await db("POST", "/rest/v1/paco_respuestas_ejemplos", ejemplo, "return=minimal");
 }
 
+// ---- Respuestas automáticas (solo lo repetitivo) ----
+type AutoConfig = { activo: boolean; texto_enfermo: string; texto_ausencia: string; texto_gracias: string };
+type Clase = { tipo: "ausencia" | "agradecimiento" | "otro"; enfermo: boolean; pide_algo: boolean };
+type MsgAuto = { ycloud_id: string | null; direccion: string; origen: string; tipo: string; texto: string | null; enviado_at: string };
+
+// Filtro previo sin IA: si hay pregunta, es largo o no es texto, no se contesta solo.
+export function candidatoAuto(texto: string): boolean {
+  const t = texto.trim();
+  if (!t || t.length > 300) return false;
+  if (/[?¿]/.test(t)) return false;
+  return true;
+}
+
+export function clasificacionValida(x: any): Clase | null {
+  if (!x || typeof x !== "object") return null;
+  const tipo = x.tipo === "ausencia" || x.tipo === "agradecimiento" ? x.tipo : "otro";
+  return { tipo, enfermo: x.enfermo === true, pide_algo: x.pide_algo !== false };
+}
+
+// Texto fijo de Jose para esa clase. null = no se contesta solo.
+export function textoAutomatico(c: Clase | null, cfg: AutoConfig, ninos: string[]): string | null {
+  if (!c || c.pide_algo || c.tipo === "otro") return null;
+  const base = c.tipo === "agradecimiento" ? cfg.texto_gracias : c.enfermo ? cfg.texto_enfermo : cfg.texto_ausencia;
+  const nombres = ninos.map((n) => n.split(/\s+/)[0]).filter(Boolean).map((n) => n.charAt(0).toUpperCase() + n.slice(1).toLowerCase());
+  const nino = nombres.length > 1 ? `${nombres.slice(0, -1).join(", ")} y ${nombres[nombres.length - 1]}` : nombres[0] || "";
+  const t = base.replace(/\{nino\}/g, nino).replace(/\s+([!.,💪😊])/gu, " $1").replace(/\s{2,}/g, " ").replace(/ ([!.,])/g, "$1").trim();
+  return t || null;
+}
+
+async function clasificar(texto: string): Promise<Clase | null> {
+  const sys = `Clasificas mensajes de WhatsApp que una familia manda a una escuela deportiva infantil. Devuelve SOLO JSON:
+{"tipo": "ausencia" | "agradecimiento" | "otro", "enfermo": true|false, "pide_algo": true|false}
+- "ausencia": SOLO avisa de que el niño o la niña no vendrá (o llegará tarde) a la clase, sin pedir nada.
+- "agradecimiento": SOLO da las gracias, dice ok/vale/perfecto o se despide, sin añadir nada más.
+- "otro": cualquier otra cosa (preguntas, dudas, quejas, cambios de grupo, recuperar clases, pagos, información nueva, enfados, temas delicados, o si no estás seguro).
+- "enfermo": true si dice que está malo, enfermo, con fiebre, lesionado, en el médico, etc.
+- "pide_algo": true si pide, pregunta o propone cualquier cosa (recuperar, cambiar, que le avisen, que le guarden plaza...).
+Ante la mínima duda: "otro" y pide_algo true.`;
+  try {
+    const r = await pedirIA({ system: sys, user: texto.slice(0, 1200), json: true, nivel: "rapido", temperatura: 0, maxTokens: 200, totalMs: 25000 });
+    return clasificacionValida(JSON.parse(r.texto));
+  } catch (e) {
+    console.error("mitico-whatsapp-webhook clasificar", e);
+    return null;
+  }
+}
+
+async function enviarYCloud(telefono: string, texto: string) {
+  const r = await fetch(YCLOUD_SEND, {
+    method: "POST",
+    headers: { "X-API-Key": YKEY, "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ from: YFROM, to: `+${telefono}`, type: "text", text: { body: texto } }),
+  });
+  const t = await r.text();
+  let d: any = null;
+  try { d = t ? JSON.parse(t) : null; } catch { d = null; }
+  if (!r.ok || d?.status === "failed") throw new Error(`ycloud ${r.status}: ${String(t).slice(0, 200)}`);
+  return d;
+}
+
+async function responderSolo(fila: Record<string, unknown>) {
+  if (!YKEY || !YFROM || fila.tipo !== "text") return;
+  const cfgRows = await db("GET", "/rest/v1/whatsapp_auto_config?select=activo,texto_enfermo,texto_ausencia,texto_gracias&id=eq.1");
+  const cfg: AutoConfig | undefined = Array.isArray(cfgRows) ? cfgRows[0] : undefined;
+  if (!cfg?.activo) return;
+  await new Promise((r) => setTimeout(r, ESPERA_AUTO_MS));
+  const tel = String(fila.telefono);
+  const k = clave9(tel);
+  const [ultimos, alumnos, cfg2] = await Promise.all([
+    db("GET", `/rest/v1/whatsapp_mensajes?select=ycloud_id,direccion,origen,tipo,texto,enviado_at&telefono=eq.${tel}&order=enviado_at.desc&limit=30`),
+    db("GET", "/rest/v1/alumnos?select=nombre_completo,telefono&activo=eq.true&telefono=not.is.null&limit=3000"),
+    db("GET", "/rest/v1/whatsapp_auto_config?select=activo&id=eq.1"),
+  ]);
+  if (!Array.isArray(cfg2) || !cfg2[0]?.activo) return; // lo apagó mientras esperaba
+  const lista: MsgAuto[] = Array.isArray(ultimos) ? ultimos : [];
+  // Solo el último mensaje lanza la respuesta (si después llegó otro, ese se encarga),
+  // y nada si Jose ya ha contestado.
+  if (!lista.length || lista[0].direccion !== "entrante" || lista[0].ycloud_id !== fila.ycloud_id) return;
+  // Solo familias con ficha.
+  const ninos = (Array.isArray(alumnos) ? alumnos : []).filter((a: any) => clave9(a.telefono) === k).map((a: any) => String(a.nombre_completo || ""));
+  if (!ninos.length) return;
+  // Una automática como mucho cada 6 h por chat.
+  const ahora = Date.now();
+  if (lista.some((m) => m.origen === "auto" && ahora - Date.parse(m.enviado_at) < PAUSA_AUTO_MS)) return;
+  // Todo lo que han escrito sin contestar, y que sea solo texto.
+  const sinContestar: MsgAuto[] = [];
+  for (const m of lista) {
+    if (m.direccion === "saliente") break;
+    sinContestar.unshift(m);
+  }
+  if (sinContestar.some((m) => m.tipo !== "text")) return;
+  const texto = sinContestar.map((m) => m.texto || "").join("\n").trim();
+  if (!candidatoAuto(texto)) return;
+  const respuesta = textoAutomatico(await clasificar(texto), cfg, ninos);
+  if (!respuesta) return;
+  const d = await enviarYCloud(tel, respuesta);
+  await db("POST", "/rest/v1/whatsapp_mensajes", {
+    ycloud_id: d?.id || null, wamid: d?.wamid || null, telefono: tel, direccion: "saliente", origen: "auto", tipo: "text",
+    texto: respuesta, estado: d?.status || "accepted", enviado_at: new Date().toISOString(),
+  }, "return=minimal");
+  console.log("mitico-whatsapp-webhook auto enviado", tel.slice(-4));
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("ok", { status: 200 });
   if (!U || !S || !SECRETO) return new Response("no configurado", { status: 503 });
@@ -170,6 +288,11 @@ Deno.serve(async (req) => {
       // Solo la primera vez (un reintento de YCloud no vuelve a enseñar a Paco).
       if (x.fila.origen === "movil" && Array.isArray(nuevos) && nuevos.length) {
         await aprenderDeRespuestaMovil(x.fila).catch((e) => console.error("mitico-whatsapp-webhook aprender", e));
+      }
+      // Respuesta automática: se contesta 200 a YCloud ya y se sigue en segundo plano.
+      if (x.fila.origen === "familia" && Array.isArray(nuevos) && nuevos.length) {
+        const tarea = responderSolo(x.fila).catch((e) => console.error("mitico-whatsapp-webhook auto", e));
+        if (typeof EdgeRuntime !== "undefined" && EdgeRuntime?.waitUntil) EdgeRuntime.waitUntil(tarea);
       }
     } else if (x?.tipo === "estado") {
       const cambios: Record<string, unknown> = { estado: x.estado, error: x.error };
