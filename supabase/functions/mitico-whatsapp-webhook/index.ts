@@ -6,6 +6,9 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 //   · whatsapp.inbound_message.received  → mensaje de una familia
 //   · whatsapp.smb.message.echoes        → Jose contesta desde el móvil
 //   · whatsapp.message.updated           → estado de un mensaje enviado
+// Además, cuando Jose contesta desde el móvil a una familia o a un entrenador
+// con ficha, se guarda como ejemplo para Paco (paco_respuestas_ejemplos, tipo
+// «manual»): así Paco aprende también de lo que escribe fuera de la app.
 // Se comprueba la firma YCloud-Signature (HMAC-SHA256 con el secreto del
 // endpoint) y se guarda en public.whatsapp_mensajes. Se despliega SIN
 // verificación de JWT (YCloud no tiene sesión): la firma es la protección.
@@ -100,11 +103,54 @@ export function filaDeEvento(ev: any): { tipo: "insertar"; fila: Record<string, 
 async function db(method: string, path: string, body?: unknown, prefer?: string) {
   const r = await fetch(U + path, {
     method,
-    headers: { apikey: S, Authorization: `Bearer ${S}`, "Content-Type": "application/json", ...(prefer ? { Prefer: prefer } : {}) },
+    headers: { apikey: S, Authorization: `Bearer ${S}`, "Content-Type": "application/json", Accept: "application/json", ...(prefer ? { Prefer: prefer } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+  const t = await r.text();
   // 409 = ya estaba guardado (reintento de YCloud): no es un error.
-  if (!r.ok && r.status !== 409) throw new Error(`DB ${r.status}: ${(await r.text()).slice(0, 160)}`);
+  if (!r.ok && r.status !== 409) throw new Error(`DB ${r.status}: ${t.slice(0, 160)}`);
+  try { return t ? JSON.parse(t) : null; } catch { return null; }
+}
+
+// ---- Paco aprende de las respuestas desde el móvil ----
+const MIN_RESPUESTA = 15; // «ok», «gracias», «👍» no enseñan nada.
+const clave9 = (x: unknown) => soloDigitos(x).slice(-9);
+
+type MsgCorto = { direccion: string; tipo: string; texto: string | null };
+
+// Lo que escribió la otra persona desde la última respuesta de Mítico
+// (mensajes más recientes primero, sin contar la respuesta nueva).
+export function preguntaSinContestar(previos: MsgCorto[]): string {
+  const out: string[] = [];
+  for (const m of previos) {
+    if (m.direccion === "saliente") break;
+    if (m.tipo === "text" && m.texto) out.unshift(m.texto);
+  }
+  return out.join("\n").trim();
+}
+
+export function ejemploDeRespuesta(pregunta: string, respuesta: string, destino: "familias" | "entrenadores" | null) {
+  const r = respuesta.trim();
+  if (!destino || !pregunta || r.length < MIN_RESPUESTA) return null;
+  return { mensaje_familia: pregunta.slice(0, 4000), borrador_paco: null, respuesta_final: r.slice(0, 3000), tipo: "manual", modo: "respuesta", destino };
+}
+
+async function aprenderDeRespuestaMovil(fila: Record<string, unknown>) {
+  const tel = String(fila.telefono || "");
+  const k = clave9(tel);
+  if (fila.tipo !== "text" || !fila.texto || k.length !== 9) return;
+  const [previos, alumnos, entrenadores] = await Promise.all([
+    db("GET", `/rest/v1/whatsapp_mensajes?select=direccion,tipo,texto&telefono=eq.${tel}&enviado_at=lt.${encodeURIComponent(String(fila.enviado_at))}&order=enviado_at.desc&limit=20`),
+    // Las fichas guardan el teléfono con espacios a veces: se comparan los 9 últimos dígitos.
+    db("GET", "/rest/v1/alumnos?select=telefono&activo=eq.true&telefono=not.is.null&limit=3000"),
+    db("GET", "/rest/v1/entrenadores?select=telefono&activo=eq.true&telefono=not.is.null&limit=1000"),
+  ]);
+  const esFamilia = (alumnos || []).some((r: any) => clave9(r.telefono) === k);
+  const esEntrenador = (entrenadores || []).some((r: any) => clave9(r.telefono) === k);
+  // Solo chats con ficha: proveedores y desconocidos no enseñan el estilo del club.
+  const destino = esFamilia ? "familias" : esEntrenador ? "entrenadores" : null;
+  const ejemplo = ejemploDeRespuesta(preguntaSinContestar(previos || []), String(fila.texto), destino);
+  if (ejemplo) await db("POST", "/rest/v1/paco_respuestas_ejemplos", ejemplo, "return=minimal");
 }
 
 Deno.serve(async (req) => {
@@ -120,7 +166,11 @@ Deno.serve(async (req) => {
     const x = filaDeEvento(ev);
     if (x?.tipo === "insertar") {
       // Reintentos de YCloud: ycloud_id (y wamid) únicos evitan duplicados.
-      await db("POST", "/rest/v1/whatsapp_mensajes?on_conflict=ycloud_id", x.fila, "resolution=ignore-duplicates,return=minimal");
+      const nuevos = await db("POST", "/rest/v1/whatsapp_mensajes?on_conflict=ycloud_id", x.fila, "resolution=ignore-duplicates,return=representation");
+      // Solo la primera vez (un reintento de YCloud no vuelve a enseñar a Paco).
+      if (x.fila.origen === "movil" && Array.isArray(nuevos) && nuevos.length) {
+        await aprenderDeRespuestaMovil(x.fila).catch((e) => console.error("mitico-whatsapp-webhook aprender", e));
+      }
     } else if (x?.tipo === "estado") {
       const cambios: Record<string, unknown> = { estado: x.estado, error: x.error };
       if (x.wamid) cambios.wamid = x.wamid;

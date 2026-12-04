@@ -22,7 +22,8 @@ import {
   type RespOpcion,
   type RespRedaccion,
 } from '../lib/respuestasClient';
-import { RespuestasPanel, type RespuestasPestana } from './RespuestasPanel';
+import { WhatsAppPaco, type WaPacoVista } from './WhatsAppPaco';
+import { nombreBonito } from '../features/pacoAcciones/pacoAccionesLogic';
 import './WhatsAppBandeja.css';
 
 // 04/12/2026 (Jose): bandeja de WhatsApp del club, con aspecto de WhatsApp.
@@ -78,8 +79,15 @@ function etiquetaDia(iso: string) {
   return d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
+// Las fichas guardan los nombres en mayúsculas («JIMENA CUBERO»): aquí se ven «Jimena Cubero».
 function nombresNinos(ninos: WaNino[]) {
-  return ninos.map((n) => n.nombre.split(' ')[0]).join(' y ');
+  return ninos.map((n) => nombreBonito(n.nombre).split(' ')[0]).join(' y ');
+}
+
+// «BABY_INTENSIVOS» → «Baby intensivos».
+function seccionBonita(seccion: string) {
+  const t = seccion.replace(/_/g, ' ').trim().toLowerCase();
+  return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
 // Nombre del chat: el que Jose le ha puesto («Mamá de Lucas»); si no, el entrenador;
@@ -87,7 +95,7 @@ function nombresNinos(ninos: WaNino[]) {
 // padre, así que eso se elige con un toque en el menú ⋮ y queda guardado.
 function nombreChat(c: { tipo?: WaTipoChat; entrenador?: string | null; telefono: string; nombre_perfil?: string | null; nombre_guardado?: string | null; ninos: WaNino[] }) {
   if (c.nombre_guardado) return c.nombre_guardado;
-  if (c.tipo === 'entrenador' && c.entrenador) return c.entrenador;
+  if (c.tipo === 'entrenador' && c.entrenador) return nombreBonito(c.entrenador);
   if (c.ninos.length) return `Familia de ${nombresNinos(c.ninos)}`;
   return c.nombre_perfil || telefonoBonito(c.telefono);
 }
@@ -97,6 +105,48 @@ function iniciales(nombre: string) {
   if (!limpio) return '#';
   const partes = limpio.split(/\s+/).filter((p) => p.length > 1 && p.toLowerCase() !== 'y');
   return ((partes[0]?.[0] || '') + (partes[1]?.[0] || '')).toUpperCase() || limpio[0].toUpperCase();
+}
+
+// ---- Numerito del menú lateral («Bandeja WhatsApp 3») ----
+const EVENTO_SIN_LEER = 'mitico-whatsapp-sin-leer';
+
+function contarSinLeer(lista: WaChat[]) {
+  return lista.filter((c) => !c.archivado && (c.sin_leer > 0 || c.no_leido)).length;
+}
+
+function avisarSinLeer(lista: WaChat[]) {
+  window.dispatchEvent(new CustomEvent(EVENTO_SIN_LEER, { detail: contarSinLeer(lista) }));
+}
+
+/** Chats con mensajes sin leer, para el menú lateral. Se actualiza cada minuto y al leer en la bandeja. */
+export function WhatsAppSinLeerBadge() {
+  const [total, setTotal] = useState(0);
+  useEffect(() => {
+    let vivo = true;
+    const cargar = async () => {
+      try {
+        const r = await cargarChats();
+        if (vivo) setTotal(contarSinLeer(r.chats));
+      } catch {
+        // Sin conexión o sin permiso: no se muestra número.
+      }
+    };
+    const alAvisar = (e: Event) => setTotal(Number((e as CustomEvent).detail) || 0);
+    void cargar();
+    const t = window.setInterval(() => void cargar(), 60000);
+    window.addEventListener(EVENTO_SIN_LEER, alAvisar);
+    return () => {
+      vivo = false;
+      window.clearInterval(t);
+      window.removeEventListener(EVENTO_SIN_LEER, alAvisar);
+    };
+  }, []);
+  if (total <= 0) return null;
+  return (
+    <span className="wa-nav-badge" aria-label={`${total} chat${total === 1 ? '' : 's'} sin leer`}>
+      {total}
+    </span>
+  );
 }
 
 function enlaceWhatsapp(telefono: string, texto: string) {
@@ -202,7 +252,7 @@ export function WhatsAppBandeja() {
   const [ayuda, setAyuda] = useState(false);
   const [renombrar, setRenombrar] = useState<{ telefono: string; nombre: string } | null>(null);
   // Herramientas que antes estaban en Paco → Respuestas (avisos desde notas, pegar mensaje, lo aprendido).
-  const [panelPaco, setPanelPaco] = useState<RespuestasPestana | null>(null);
+  const [panelPaco, setPanelPaco] = useState<WaPacoVista | null>(null);
   const [hilo, setHilo] = useState<WaHilo | null>(null);
   const [cargandoHilo, setCargandoHilo] = useState(false);
   const [errorHilo, setErrorHilo] = useState('');
@@ -229,6 +279,7 @@ export function WhatsAppBandeja() {
     try {
       const r = await cargarChats();
       setChats(r.chats);
+      avisarSinLeer(r.chats);
       setConfigurado(r.configurado);
       setConAjustes(r.ajustes);
       setErrorChats('');
@@ -300,7 +351,11 @@ export function WhatsAppBandeja() {
     try {
       setHilo(await cargarHilo(telefono));
       // Al abrirlo queda leído.
-      setChats((cs) => cs.map((c) => (c.telefono === telefono ? { ...c, sin_leer: 0, no_leido: false } : c)));
+      setChats((cs) => {
+        const nuevos = cs.map((c) => (c.telefono === telefono ? { ...c, sin_leer: 0, no_leido: false } : c));
+        avisarSinLeer(nuevos);
+        return nuevos;
+      });
     } catch (e) {
       setErrorHilo(e instanceof Error ? e.message : 'No he podido cargar el chat.');
     } finally {
@@ -359,7 +414,7 @@ export function WhatsAppBandeja() {
     if (!hilo) return;
     const mensaje = sinContestar || hilo.mensajes.filter((m) => m.direccion === 'entrante').slice(-1)[0]?.texto || '';
     if (!mensaje) {
-      setAviso('No hay ningún mensaje de la familia al que responder.');
+      setAviso('No hay ningún mensaje suyo al que responder.');
       return;
     }
     setRedactando(true);
@@ -370,7 +425,7 @@ export function WhatsAppBandeja() {
       if (elegido) {
         aplicar(await elegirOpcion({ label: elegido.nombre, continuation: { kind: 'padre_pick', alumno_id: elegido.id, mensaje, instruccion: null } }));
       } else if (nino === null || hilo.ninos.length === 0) {
-        aplicar(await redactarMensaje({ texto: mensaje, modo: 'respuesta', destino: 'familias' }));
+        aplicar(await redactarMensaje({ texto: mensaje, modo: 'respuesta', destino: hilo.tipo === 'entrenador' && !hilo.ninos.length ? 'entrenadores' : 'familias' }));
       } else {
         // Hermanos con el mismo teléfono: que Jose elija.
         setRedaccion({ texto: null, mensajePaco: '¿De qué niño habla la familia?', borrador: null, opciones: [], aprender: [] });
@@ -456,9 +511,10 @@ export function WhatsAppBandeja() {
 
   const filtrosVisibles = FILTROS.filter((f) => f.id !== 'archivados' || chats.some((c) => c.archivado));
 
-  // Paco solo redacta para familias; a entrenadores y otros se les escribe a mano.
+  // Paco redacta en cualquier chat: con los datos del niño si el teléfono está en
+  // alguna ficha (aunque también sea de un entrenador) y, si no, sin datos de niño.
   const tipoActual: WaTipoChat = hilo?.tipo || chatActual?.tipo || 'otro';
-  const conPaco = tipoActual === 'familia';
+  const conPaco = true;
   const nombreActual = chatActual ? nombreChat(chatActual) : hilo ? nombreChat(hilo) : telefonoBonito(seleccionado || '');
   const ventanaAbierta = Boolean(hilo?.ventana.abierta);
   const puedeEnviar = ventanaAbierta && configurado;
@@ -468,7 +524,7 @@ export function WhatsAppBandeja() {
       ? redaccion.opciones.length
         ? redaccion.opciones.map((o) => ({ label: o.label, accion: () => void elegir(o) }))
         : [
-            ...hilo.ninos.map((n) => ({ label: n.nombre, accion: () => void responder(n) })),
+            ...hilo.ninos.map((n) => ({ label: nombreBonito(n.nombre), accion: () => void responder(n) })),
             { label: 'Sin datos del niño', accion: () => void responder(null) },
           ]
       : [];
@@ -495,8 +551,8 @@ export function WhatsAppBandeja() {
   };
 
   const menuGeneral = [
-    { label: '✨ Redactar con Paco (pegar mensaje o desde notas)', onClick: () => setPanelPaco('escribir') },
-    { label: 'Lo que ha aprendido Paco', onClick: () => setPanelPaco('aprendido') },
+    { label: '✨ Lo que sabe Paco', onClick: () => setPanelPaco('aprendido') },
+    { label: 'Aviso a un grupo desde notas', onClick: () => setPanelPaco('notas') },
     { label: 'Actualizar', onClick: () => void refrescarChats() },
     { label: 'Cómo funciona', onClick: () => setAyuda(true) },
   ];
@@ -632,8 +688,8 @@ export function WhatsAppBandeja() {
                 <div className="wa-ninos">
                   {hilo.ninos.map((n) => (
                     <span key={n.id}>
-                      {n.nombre}
-                      {n.seccion ? <small>{n.seccion}</small> : null}
+                      {nombreBonito(n.nombre)}
+                      {n.seccion ? <small>{seccionBonita(n.seccion)}</small> : null}
                     </span>
                   ))}
                 </div>
@@ -757,12 +813,12 @@ export function WhatsAppBandeja() {
               <li>
                 <strong>Familias:</strong> pulsa ✨ y Paco propone la respuesta con tu estilo y los datos del niño. Corrígela a mano o con los botones («Más corto», «Dile que sí»…).
               </li>
-              <li>Pulsa enviar: sale por WhatsApp desde el número del club. Paco aprende de lo que envías (menú ⋮ → «Lo que ha aprendido Paco»).</li>
+              <li>Pulsa enviar: sale por WhatsApp desde el número del club. Paco aprende solo de lo que contestas, aquí o desde el móvil (lo ves en el menú ⋮ → «Lo que sabe Paco»).</li>
               <li>
-                <strong>Entrenadores y otros:</strong> escribes tú directamente.
+                <strong>Entrenadores y otros:</strong> también puedes pulsar ✨ (Paco escribe con tu estilo, sin datos de niño) o escribir tú directamente.
               </li>
               <li>Si te escribieron hace más de 24 horas, WhatsApp no deja contestar desde aquí: usa «Abrir en WhatsApp».</li>
-              <li>Para avisos a grupos desde tus notas: menú ⋮ → «Redactar con Paco».</li>
+              <li>Para avisos a grupos desde tus notas: menú ⋮ → «Aviso a un grupo desde notas».</li>
               <li>Coste: Gemini y YCloud van en plan gratis y WhatsApp regala 1.000 respuestas al mes. Lo que contestes desde el móvil es gratis.</li>
             </ol>
             <button type="button" className="wa-redondo wa-redondo--ancho" onClick={() => setAyuda(false)}>
@@ -805,7 +861,7 @@ export function WhatsAppBandeja() {
         </div>
       )}
 
-      {panelPaco && <RespuestasPanel inicio={panelPaco} onCerrar={() => setPanelPaco(null)} />}
+      {panelPaco && <WhatsAppPaco vista={panelPaco} onVista={setPanelPaco} onCerrar={() => setPanelPaco(null)} />}
     </section>
   );
 }

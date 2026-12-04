@@ -573,7 +573,7 @@ import { UserAccessScreen } from './features/admin/UserAccessScreen';
 import { descargarInformeSnowZonePdf } from './features/reports/snowZonePdf';
 import { aplicarMarcasRecientes, marcarAsistenciaRapida } from './features/trainers/asistenciaRapida';
 import { ContadorMensajes, PantallaMensajesInternos } from './features/dashboard/PanelMensajes';
-import { WhatsAppBandeja } from './screens/WhatsAppBandeja';
+import { WhatsAppBandeja, WhatsAppSinLeerBadge } from './screens/WhatsAppBandeja';
 import { DailySummaryScreen } from './features/dashboard/DailySummaryScreen';
 import { HomeScreen } from './features/dashboard/HomeScreen';
 import { OcioStudentsScreen } from './features/ocio/OcioStudentsScreen';
@@ -20197,7 +20197,7 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
                   {perfilUsuario?.rol === 'coordinador_jefe' && (
                     <button className={`mitico-nav-item ${pantalla === 'bandejaWhatsapp' ? 'is-active' : ''}`} onClick={() => abrirPantallaConScroll('bandejaWhatsapp')}>
                       <IconoNavegacionApp tipo="whatsapp" />
-                      <span>Bandeja WhatsApp</span>
+                      <span>Bandeja WhatsApp<WhatsAppSinLeerBadge /></span>
                     </button>
                   )}
                 </div>
