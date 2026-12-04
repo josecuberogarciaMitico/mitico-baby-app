@@ -358,13 +358,36 @@ export function WhatsAppBandeja() {
     el.style.height = `${Math.min(el.scrollHeight, 220)}px`;
   }, [texto]);
 
+  // iPhone: el teclado tapa la parte de abajo de las capas a pantalla completa
+  // (chat, panel de Paco). Se ajustan a la parte que de verdad se ve.
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!esMovil || !vv) return;
+    const raiz = document.documentElement;
+    const ajustar = () => {
+      raiz.style.setProperty('--wa-vv-alto', `${Math.round(vv.height)}px`);
+      raiz.style.setProperty('--wa-vv-arriba', `${Math.round(vv.offsetTop)}px`);
+    };
+    ajustar();
+    vv.addEventListener('resize', ajustar);
+    vv.addEventListener('scroll', ajustar);
+    return () => {
+      vv.removeEventListener('resize', ajustar);
+      vv.removeEventListener('scroll', ajustar);
+      raiz.style.removeProperty('--wa-vv-alto');
+      raiz.style.removeProperty('--wa-vv-arriba');
+    };
+  }, [esMovil]);
+
   // En el móvil, con un chat abierto, que la página de detrás no se desplace.
   useEffect(() => {
     if (!esMovil || !seleccionado) return;
     const previo = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    document.body.classList.add('wa-chat-abierto');
     return () => {
       document.body.style.overflow = previo;
+      document.body.classList.remove('wa-chat-abierto');
     };
   }, [esMovil, seleccionado]);
 

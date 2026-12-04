@@ -1077,9 +1077,23 @@
 
 @media (max-width: 899px) {
   .wa-paco-panel {
-    height: 100dvh;
+    height: var(--wa-vv-alto, 100dvh);
     max-height: none;
     border-radius: 0;
+  }
+
+  /* Con el teclado abierto, la ventana ocupa solo lo que se ve (no queda debajo). */
+  .wa-modal:has(.wa-paco-panel) {
+    top: var(--wa-vv-arriba, 0px);
+    bottom: auto;
+    height: var(--wa-vv-alto, 100dvh);
+    padding: 0;
+  }
+
+  .wa-hilo--movil {
+    top: var(--wa-vv-arriba, 0px);
+    bottom: auto;
+    height: var(--wa-vv-alto, 100dvh);
   }
 }
 

@@ -82,6 +82,32 @@ function IconoSecretaria() {
 export function CoordinationLauncher() {
   const [abierto, setAbierto] = useState(false);
   const [estado, setEstado] = useState<ToolAvailability>(ESTADO_INICIAL);
+  // Móvil: mientras se escribe (teclado abierto) el botón se esconde. En iPhone,
+  // al cerrar el teclado los botones fijos se quedaban a media pantalla tapando
+  // cosas; al salir del campo se recoloca la página para que vuelva abajo.
+  const [escribiendo, setEscribiendo] = useState(false);
+
+  useEffect(() => {
+    const esCampo = (el: EventTarget | null) =>
+      el instanceof HTMLElement && (el.isContentEditable || el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit', 'range', 'file'].includes((el as HTMLInputElement).type)));
+    const entra = (e: FocusEvent) => {
+      if (window.innerWidth < 720 && esCampo(e.target)) setEscribiendo(true);
+    };
+    const sale = (e: FocusEvent) => {
+      if (!esCampo(e.target)) return;
+      window.setTimeout(() => {
+        if (esCampo(document.activeElement)) return;
+        setEscribiendo(false);
+        window.scrollTo(window.scrollX, window.scrollY);
+      }, 80);
+    };
+    document.addEventListener('focusin', entra);
+    document.addEventListener('focusout', sale);
+    return () => {
+      document.removeEventListener('focusin', entra);
+      document.removeEventListener('focusout', sale);
+    };
+  }, []);
   const contenedorRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -155,7 +181,7 @@ export function CoordinationLauncher() {
   }
 
   return (
-    <div className="mitico-tools" ref={contenedorRef}>
+    <div className={`mitico-tools${escribiendo ? ' mitico-tools--oculto' : ''}`} ref={contenedorRef}>
       {abierto && (
         <div className="mitico-tools__menu" role="menu" aria-label="Herramientas">
           <span className="mitico-tools__titulo">Herramientas</span>
