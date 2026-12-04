@@ -24,6 +24,7 @@ if (typeof window !== 'undefined') {
 }
 import { createPortal } from 'react-dom';
 import './App.css';
+import { pantallaDiferida } from './features/shell/pantallaDiferida';
 import { FOTO_MITICO_HERO } from './assets/imagenes';
 import {
   CampoSelect,
@@ -205,8 +206,6 @@ import {
   turnoEntrenadorBox,
   vistaEntrenadorShell,
 } from './lib/appHelpers';
-import { PantallaIntensivos } from './screens/IntensivosScreen';
-import { OcioGroupsScreen } from './features/ocio/OcioGroupsScreen';
 import { closeWeekPublishingGroups } from './features/agenda/agendaWeekClosing';
 import { guardarBorradorPropuestaIntensivo, leerBorradorPropuestaIntensivo, intensivosRecientes, marcarIntensivosCargados } from './features/intensivos/intensiveProposalDraft';
 import {
@@ -497,7 +496,6 @@ import type {
   ResumenCierreTemporadaApp,
   TipoListadoAlumnosApp,
 } from './features/seasons/seasonTypes';
-import { SeasonManagementScreen } from './features/seasons/SeasonManagementScreen';
 import {
   billingDetailsForTrainer,
   billingPeriodForWeek,
@@ -523,10 +521,7 @@ import type {
   RespuestaDisponibilidadPublicadaEntrenadoresEditor,
   TurnoDisponibilidadEditor,
 } from './features/availability/availabilityEditor';
-import { AvailabilityScreen } from './features/availability/AvailabilityScreen';
-import { OperationalAnalysisScreen } from './features/analysis/OperationalAnalysisScreen';
 import { QuickHelp } from './features/shell/QuickHelp';
-import { WhatsAppManagementScreen } from './features/communications/WhatsAppManagementScreen';
 import {
   babyClassHours as horasClaseBabyAimHarder,
   normalizeBabyAttendees,
@@ -559,26 +554,17 @@ import {
 } from './services/aimharder/ocioAimHarderService';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from './config/supabase';
 import { createSupabaseRestClient } from './services/supabase/restClient';
-import { StudentRecordsScreen } from './features/students/StudentRecordsScreen';
 import { StudentFichaSheet } from './features/students/StudentFichaSheet';
 import { CoordinationAlerts } from './features/reports/CoordinationAlerts';
 import { abrirFichaAlumno } from './features/students/studentFichaStore';
-import { ReportsScreen } from './features/reports/ReportsScreen';
-import { ManagementReportsScreen } from './features/reports/ManagementReportsScreen';
 import { TrainerViewScreen } from './features/trainers/TrainerViewScreen';
-import { TrainerManagementScreen } from './features/trainers/TrainerManagementScreen';
-import { AdminEnrolmentScreen } from './features/admin/AdminEnrolmentScreen';
 import { AltasPendientesBadge, AltasRespondidasAviso } from './features/admin/AltasRespondidasAviso';
 import { useAltasRespondidasAviso } from './features/admin/useAltasRespondidasAviso';
-import { UserAccessScreen } from './features/admin/UserAccessScreen';
 import { descargarInformeSnowZonePdf } from './features/reports/snowZonePdf';
 import { aplicarMarcasRecientes, marcarAsistenciaRapida } from './features/trainers/asistenciaRapida';
 import { ContadorMensajes, PantallaMensajesInternos } from './features/dashboard/PanelMensajes';
 import { WhatsAppBandeja, WhatsAppSinLeerBadge } from './screens/WhatsAppBandeja';
-import { DailySummaryScreen } from './features/dashboard/DailySummaryScreen';
 import { HomeScreen } from './features/dashboard/HomeScreen';
-import { OcioStudentsScreen } from './features/ocio/OcioStudentsScreen';
-import { OcioEvaluationsScreen } from './features/ocio/OcioEvaluationsScreen';
 import {
   OcioChangesScreen,
   OcioWeekScreen,
@@ -643,6 +629,23 @@ import type {
   ProgresionInicialAlumnoApp,
   TrabajoDiarioHistoricoApp,
 } from './core/daily-work/dailyWorkTypes';
+
+// Tanda 5: pantallas de coordinación que se descargan solo al abrirlas.
+const PantallaIntensivos = pantallaDiferida(() => import('./screens/IntensivosScreen').then((m) => m.PantallaIntensivos));
+const AdminEnrolmentScreen = pantallaDiferida(() => import('./features/admin/AdminEnrolmentScreen').then((m) => m.AdminEnrolmentScreen));
+const StudentRecordsScreen = pantallaDiferida(() => import('./features/students/StudentRecordsScreen').then((m) => m.StudentRecordsScreen));
+const DailySummaryScreen = pantallaDiferida(() => import('./features/dashboard/DailySummaryScreen').then((m) => m.DailySummaryScreen));
+const OcioGroupsScreen = pantallaDiferida(() => import('./features/ocio/OcioGroupsScreen').then((m) => m.OcioGroupsScreen));
+const SeasonManagementScreen = pantallaDiferida(() => import('./features/seasons/SeasonManagementScreen').then((m) => m.SeasonManagementScreen));
+const ManagementReportsScreen = pantallaDiferida(() => import('./features/reports/ManagementReportsScreen').then((m) => m.ManagementReportsScreen));
+const AvailabilityScreen = pantallaDiferida(() => import('./features/availability/AvailabilityScreen').then((m) => m.AvailabilityScreen));
+const ReportsScreen = pantallaDiferida(() => import('./features/reports/ReportsScreen').then((m) => m.ReportsScreen));
+const TrainerManagementScreen = pantallaDiferida(() => import('./features/trainers/TrainerManagementScreen').then((m) => m.TrainerManagementScreen));
+const OcioStudentsScreen = pantallaDiferida(() => import('./features/ocio/OcioStudentsScreen').then((m) => m.OcioStudentsScreen));
+const OperationalAnalysisScreen = pantallaDiferida(() => import('./features/analysis/OperationalAnalysisScreen').then((m) => m.OperationalAnalysisScreen));
+const UserAccessScreen = pantallaDiferida(() => import('./features/admin/UserAccessScreen').then((m) => m.UserAccessScreen));
+const OcioEvaluationsScreen = pantallaDiferida(() => import('./features/ocio/OcioEvaluationsScreen').then((m) => m.OcioEvaluationsScreen));
+const WhatsAppManagementScreen = pantallaDiferida(() => import('./features/communications/WhatsAppManagementScreen').then((m) => m.WhatsAppManagementScreen));
 
 type ModalidadAnalisisAdminApp = 'BABY' | 'OCIO' | 'INTENSIVOS';
 
