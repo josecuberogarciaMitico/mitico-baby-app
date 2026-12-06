@@ -308,6 +308,23 @@ Deno.serve(async (req) => {
       return Number(count || 0) > 0
     }
 
+    // 04/12: ¿le acaban de quitar de otro grupo de este mismo turno y su aviso
+    // «ya no está asignado» sigue en espera (mitico-group-assignment-push)?
+    // Entonces es un cambio de grupo dentro del turno: no se le avisa.
+    const retiradaEnEsperaMismoTurno = async (entrenadorId: string, sesionId: string) => {
+      if (!sesionId) return false
+      const { count, error } = await admin
+        .from('push_notificaciones_log_app')
+        .select('id', { count: 'exact', head: true })
+        .eq('tipo', 'GRUPO_REASIGNADO_RETIRADO')
+        .eq('estado', 'reservada')
+        .eq('entrenador_id', entrenadorId)
+        .eq('metadata->>sesion_id', sesionId)
+        .gte('created_at', new Date(Date.now() - 10 * 60_000).toISOString())
+      if (error) throw error
+      return Number(count || 0) > 0
+    }
+
     const acumular = (destino: ResumenEnvio, parcial: Partial<ResumenEnvio>) => {
       destino.sent += Number(parcial.sent || 0)
       destino.skipped += Number(parcial.skipped || 0)
@@ -515,6 +532,10 @@ Deno.serve(async (req) => {
         const nombre = String(grupo?.nombre_grupo || 'Grupo')
 
         for (const entrenadorId of entrenadores) {
+          if (await retiradaEnEsperaMismoTurno(entrenadorId, String(grupo?.sesion_id || ''))) {
+            acumular(resumen, { skipped: 1 })
+            continue
+          }
           const sinGrupos = await recibioSinGrupos(entrenadorId, semanaInicio)
           const parcial = await reservarYEnviar({
             tipo: 'GRUPO_REASIGNADO_NUEVO',
@@ -585,6 +606,9 @@ Deno.serve(async (req) => {
       const dia = DIAS_SEMANA[new Date(`${fecha}T12:00:00Z`).getUTCDay()]
       const horas = sesion.hora_inicio ? ` · ${hhmm(sesion.hora_inicio)}–${hhmm(sesion.hora_fin)}` : ''
       const nombre = String(grupo.nombre_grupo || 'Grupo')
+      if (await retiradaEnEsperaMismoTurno(entrenadorId, String(grupo.sesion_id || ''))) {
+        return json({ ok: true, sent: 0, skipped: true, reason: 'cambio_mismo_turno', semana_inicio: semanaInicio })
+      }
       const sinGrupos = await recibioSinGrupos(entrenadorId, semanaInicio)
       const papel = String(extra.rol || '') === 'tercero' ? 'tercer entrenador' : 'segundo entrenador'
       const parcial = await reservarYEnviar({

@@ -5,6 +5,16 @@ import webpush from 'npm:web-push@3.6.7'
 // Copia de la versión desplegada (v20) + 06/11: si al cerrar la semana al
 // entrenador nuevo se le dijo «esta semana no tienes grupos», el aviso dice
 // «Al final sí tienes grupo esta semana».
+// 04/12: cambio de grupo dentro del mismo turno sin avisos. El aviso al que
+// quitan espera 90 s; si en ese tiempo vuelve a tener grupo en ese turno
+// (Jose le ha movido a otro grupo), no se manda ninguno de los dos avisos.
+
+// Tiempo que espera el aviso «ya no está asignado a ti» antes de salir.
+const ESPERA_AVISO_RETIRADO_MS = 90_000
+// Una retirada «en espera» más antigua que esto ya no cuenta como movimiento.
+const VENTANA_MOVIMIENTO_MS = 10 * 60_000
+
+declare const EdgeRuntime: { waitUntil(promesa: Promise<unknown>): void } | undefined
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -138,19 +148,16 @@ Deno.serve(async (req) => {
     const nombreGrupo = String(grupo.nombre_grupo || 'Grupo')
     webpush.setVapidDetails(subject, publicKey, privateKey)
 
-    async function enviar({
-      entrenadorId,
-      tipo,
-      dedupeKey,
-      titulo,
-      cuerpo,
-    }: {
+    type Aviso = {
       entrenadorId: string
       tipo: string
       dedupeKey: string
       titulo: string
       cuerpo: string
-    }) {
+    }
+    type Resultado = { sent: number; duplicate: number; without_subscription: number; failed: number; skipped?: number; reason?: string }
+
+    async function reservar({ entrenadorId, tipo, dedupeKey, titulo, cuerpo }: Aviso) {
       const { data: reserva, error: reservaError } = await admin
         .from('push_notificaciones_log_app')
         .insert({
@@ -161,18 +168,29 @@ Deno.serve(async (req) => {
           titulo,
           cuerpo,
           estado: 'reservada',
-          metadata: { grupo_id: grupoId, fecha: sesion.fecha },
+          metadata: { grupo_id: grupoId, fecha: sesion.fecha, sesion_id: grupo.sesion_id },
         })
         .select('id')
         .maybeSingle()
 
       if (reservaError) {
-        if (reservaError.code === '23505') {
-          return { sent: 0, duplicate: 1, without_subscription: 0, failed: 0 }
-        }
+        if (reservaError.code === '23505') return null
         throw reservaError
       }
+      return reserva
+    }
 
+    async function enviar(aviso: Aviso): Promise<Resultado> {
+      const reserva = await reservar(aviso)
+      if (!reserva) return { sent: 0, duplicate: 1, without_subscription: 0, failed: 0 }
+      return entregar(reserva.id, aviso)
+    }
+
+    async function entregar(
+      reservaId: string,
+      { entrenadorId, tipo, dedupeKey, titulo, cuerpo }: Aviso,
+    ): Promise<Resultado> {
+      const reserva = { id: reservaId }
       const { data: suscripcionesRaw, error: suscripcionesError } = await admin
         .from('push_subscriptions_app')
         .select('id,endpoint,p256dh,auth_key')
@@ -259,7 +277,24 @@ Deno.serve(async (req) => {
     if (sinGruposError) throw sinGruposError
     const sinGrupos = Number(sinGruposCount || 0) > 0
 
-    const resultadoNuevo = await enviar({
+    // 04/12: ¿al nuevo le acaban de quitar de otro grupo de este mismo turno y
+    // su aviso de «ya no está asignado» sigue en espera? Entonces es un cambio
+    // de grupo: no se le avisa de nada (y su aviso de retirada no saldrá).
+    const desdeMovimiento = new Date(Date.now() - VENTANA_MOVIMIENTO_MS).toISOString()
+    const { count: retiradaEnEsperaCount, error: retiradaEnEsperaError } = await admin
+      .from('push_notificaciones_log_app')
+      .select('id', { count: 'exact', head: true })
+      .eq('tipo', 'GRUPO_REASIGNADO_RETIRADO')
+      .eq('estado', 'reservada')
+      .eq('entrenador_id', entrenadorNuevoId)
+      .eq('metadata->>sesion_id', String(grupo.sesion_id))
+      .gte('created_at', desdeMovimiento)
+    if (retiradaEnEsperaError) throw retiradaEnEsperaError
+    const esCambioMismoTurno = Number(retiradaEnEsperaCount || 0) > 0
+
+    const resultadoNuevo: Resultado = esCambioMismoTurno
+      ? { sent: 0, duplicate: 0, without_subscription: 0, failed: 0, skipped: 1, reason: 'cambio_mismo_turno' }
+      : await enviar({
       entrenadorId: entrenadorNuevoId,
       tipo: 'GRUPO_REASIGNADO_NUEVO',
       dedupeKey: `group-reassigned-new:${grupoId}:${entrenadorAnteriorId || 'none'}:${entrenadorNuevoId}`,
@@ -269,15 +304,44 @@ Deno.serve(async (req) => {
         : `${nombreGrupo} · ${fechaTexto}. Entra en Mítico Baby para revisar tu nueva asignación.`,
     })
 
-    let resultadoAnterior = { sent: 0, duplicate: 0, without_subscription: 0, failed: 0 }
+    let resultadoAnterior: Resultado = { sent: 0, duplicate: 0, without_subscription: 0, failed: 0 }
     if (entrenadorAnteriorId) {
-      resultadoAnterior = await enviar({
+      const avisoRetirado: Aviso = {
         entrenadorId: entrenadorAnteriorId,
         tipo: 'GRUPO_REASIGNADO_RETIRADO',
         dedupeKey: `group-reassigned-old:${grupoId}:${entrenadorAnteriorId}:${entrenadorNuevoId}`,
         titulo: 'Tu asignación ha cambiado',
         cuerpo: `${nombreGrupo} · ${fechaTexto} ya no está asignado a ti. Entra en Mítico Baby para revisar tu semana.`,
-      })
+      }
+
+      if (typeof EdgeRuntime === 'undefined' || !EdgeRuntime?.waitUntil) {
+        // Sin tareas en segundo plano: se avisa al momento, como antes.
+        resultadoAnterior = await enviar(avisoRetirado)
+      } else {
+        // 04/12: se reserva ya (así un «tienes grupo» de este turno sabe que es
+        // un cambio) y se decide dentro de 90 s.
+        const reserva = await reservar(avisoRetirado)
+        if (!reserva) {
+          resultadoAnterior = { sent: 0, duplicate: 1, without_subscription: 0, failed: 0 }
+        } else {
+          resultadoAnterior = { sent: 0, duplicate: 0, without_subscription: 0, failed: 0, reason: 'en_espera' }
+          EdgeRuntime.waitUntil(
+            (async () => {
+              await new Promise((resolver) => setTimeout(resolver, ESPERA_AVISO_RETIRADO_MS))
+              const { data: sigueEnTurno, error: turnoError } = await admin.rpc(
+                'entrenador_ocupado_sesion_operativa_app',
+                { p_sesion_id: grupo.sesion_id, p_entrenador_id: entrenadorAnteriorId },
+              )
+              if (!turnoError && sigueEnTurno === true) {
+                // Le han puesto en otro grupo del mismo turno: no se avisa.
+                await admin.from('push_notificaciones_log_app').delete().eq('id', reserva.id)
+                return
+              }
+              await entregar(reserva.id, avisoRetirado)
+            })().catch((error) => console.error('mitico-group-assignment-push aviso retirado', error)),
+          )
+        }
+      }
     }
 
     return json({
