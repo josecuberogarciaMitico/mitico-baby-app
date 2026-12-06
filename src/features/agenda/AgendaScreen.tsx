@@ -814,7 +814,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
       });
   }
 
-  // 18/11: «➕ Grupo nuevo» en «Cambiar de grupo» (no en Intensivos ni particulares; el grupo debe quedarse con alguien).
+  // 18/11: «➕ Grupo nuevo» en «Cambiar de grupo» (no en particulares; 06/12 Jose: también en Intensivos; el grupo debe quedarse con alguien).
   // 19/11: tablero de grupos en «Organizar» (Jose: «mil scroll, tosco»). Se recuerda en este navegador.
   // 20/11 (Jose): se quita «Ver como antes»: siempre la vista nueva.
   const vistaTableroAgenda = true;
@@ -1048,7 +1048,8 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
   }
 
   function puedeGrupoNuevoAgenda(grupo: AgendaGrupoSesionApp, contextoIntensivo: unknown) {
-    return !contextoIntensivo && !esNombreGrupoParticularApp(grupo.nombre_grupo) && Number(grupo.total_alumnos || 0) >= 2;
+    void contextoIntensivo; // 06/12 (Jose): ya no excluye Intensivos.
+    return !esNombreGrupoParticularApp(grupo.nombre_grupo) && Number(grupo.total_alumnos || 0) >= 2;
   }
 
   async function dividirGrupoAgenda(grupo: AgendaGrupoSesionApp, alumnosIds: string[]): Promise<boolean> {

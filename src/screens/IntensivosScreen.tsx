@@ -2730,6 +2730,12 @@ export function PantallaIntensivos(ctx: any) {
                           borrarGrupo={async (grupoId) => {
                             await ctx.ejecutarFuncion('borrar_grupo_intensivo_app', { p_grupo_id: grupoId });
                           }}
+                          grupoNuevo={ctx.esSoloConsultaUsuarioApp ? undefined : async (grupoId, alumnosIds, nombre, nivel) => {
+                            await ctx.ejecutarFuncionAuthJson('dividir_grupo_sesion_operativa_app', {
+                              p_grupo_id: grupoId, p_alumnos_ids: alumnosIds, p_nombre_grupo: nombre, p_nivel_grupo: nivel,
+                              p_trabajo_diario: 'Trabajo diario pendiente de generar.',
+                            });
+                          }}
                           recargar={async () => {
                             await cargarIntensivos();
                             await ctx.cargarAgendaOperativaDirecta();

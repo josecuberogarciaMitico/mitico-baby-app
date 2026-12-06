@@ -1,4 +1,4 @@
-import { codigoNivel, grupoDeNino, grupoEquivalente, grupoRecomendado, gruposDelDia, idsColocados, nivelesDelGrupo, type FilaDiaGrupos } from '../../../src/features/intensivos/gruposFijosLogic';
+import { codigoNivel, grupoDeNino, grupoNuevoDelDia, grupoEquivalente, grupoRecomendado, gruposDelDia, idsColocados, nivelesDelGrupo, type FilaDiaGrupos } from '../../../src/features/intensivos/gruposFijosLogic';
 
 function equal<T>(actual: T, expected: T, label: string) {
   if (actual !== expected) throw new Error(`${label}: esperado ${String(expected)}, recibido ${String(actual)}`);
@@ -45,4 +45,11 @@ test('equivalente: mismo nombre en otro día; si no existe, por nivel', () => {
   equal(grupoEquivalente('Grupo 4 · Nivel C / D', 'C', dia3)?.grupo_id, 'h9', 'por nivel');
   equal(grupoDeNino('CARLA', dia3)?.grupo_id, 'h9', 'grupo del niño');
   equal(grupoDeNino('NADIE', dia3), null, 'no está');
+});
+
+test('grupo nuevo: siguiente número libre y nivel del niño', () => {
+  equal(grupoNuevoDelDia(dia2, 'B').nombre, 'Grupo 5 · Nivel B', '4 grupos → 5');
+  const saltos = gruposDelDia([f('a', 'Grupo 1 · Nivel A', 'A', 'X', 'A'), f('b', 'Grupo 5 · Nivel C', 'C', 'Y', 'C')]);
+  equal(grupoNuevoDelDia(saltos, 'Iniciación').nombre, 'Grupo 6 · Nivel INICIACIÓN', 'después del 5, con tilde visible');
+  equal(grupoNuevoDelDia(saltos, 'Iniciación').nivel, 'INICIACION', 'nivel_grupo sin tilde');
 });

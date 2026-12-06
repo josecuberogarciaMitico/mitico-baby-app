@@ -4,6 +4,7 @@ import {
   codigoNivel,
   grupoDeNino,
   grupoEquivalente,
+  grupoNuevoDelDia,
   grupoRecomendado,
   gruposDelDia,
   idsColocados,
@@ -32,6 +33,8 @@ type Props = {
   mover: (alumnoId: string, grupoOrigenId: string, grupoDestinoId: string) => Promise<void>;
   crearGrupo: Parameters<typeof copiarComposicionADia>[2]['crearGrupo'];
   borrarGrupo: (grupoId: string) => Promise<void>;
+  /** 06/12: «➕ Grupo nuevo (con este niño)»: saca a los niños a un grupo nuevo, sin publicar ni entrenador. */
+  grupoNuevo?: (grupoOrigenId: string, alumnosIds: string[], nombre: string, nivel: string) => Promise<void>;
   recargar: () => Promise<void>;
   abrirDia: (diaId: string) => void;
   esMovil?: boolean;
@@ -201,6 +204,39 @@ export function GruposFijosIntensivo(props: Props) {
         }
       }
       return `${nino.alumno} pasa a ${destino.nombre_grupo} (${hechos.join(', ')}).`;
+    });
+  }
+
+  // 06/12 (Jose): partir un grupo ya creado (también publicado). Como en Entrenamientos:
+  // el grupo original se queda con al menos un niño.
+  const puedeGrupoNuevo = (g: GrupoDelDia) => Boolean(props.grupoNuevo) && g.alumnos.length >= 2;
+
+  function grupoNuevoCon(nino: { alumno_id: string; alumno: string; nivel: string }, origen: GrupoDelDia) {
+    const crear = props.grupoNuevo;
+    if (!crear) return;
+    const { nombre, nivel } = grupoNuevoDelDia(gruposSel, nino.nivel || nivelNino(nino.alumno_id));
+    if (
+      !window.confirm(
+        `¿Crear «${nombre}» con ${nino.alumno}?\n\nSe crea sin publicar y sin entrenador. Los demás se quedan en ${origen.nombre_grupo}. Luego pasa a los otros niños con «Mover a…».`
+      )
+    )
+      return;
+    void ejecutar(async () => {
+      await crear(origen.grupo_id, [nino.alumno_id], nombre, nivel);
+      const hechos = [`Día ${diaSel.numero_dia}`];
+      if (siguientes) {
+        for (const d of posteriores) {
+          const gs = grupos[d.intensivo_dia_id] || [];
+          const actual = grupoDeNino(nino.alumno_id, gs);
+          if (!actual || actual.nombre_grupo.trim().toLowerCase() === nombre.toLowerCase()) continue;
+          const yaEsta = gs.find((g) => g.nombre_grupo.trim().toLowerCase() === nombre.toLowerCase());
+          if (yaEsta) await props.mover(nino.alumno_id, actual.grupo_id, yaEsta.grupo_id);
+          else if (actual.alumnos.length >= 2) await crear(actual.grupo_id, [nino.alumno_id], nombre, nivel);
+          else continue;
+          hechos.push(`Día ${d.numero_dia}`);
+        }
+      }
+      return `Creado ${nombre} con ${nino.alumno} (${hechos.join(', ')}). Está sin publicar y sin entrenador: pasa a los otros niños con «Mover a…» y luego, en «Pasar a Días de entrenamiento», ponle entrenador, pista y publícalo.`;
     });
   }
 
@@ -382,12 +418,13 @@ export function GruposFijosIntensivo(props: Props) {
                       <span style={{ flex: '1 1 120px', minWidth: 0, fontSize: 13, overflowWrap: 'anywhere' }}>
                         {a.alumno} <span style={{ color: '#64748b' }}>· {a.nivel || '—'}</span>
                       </span>
-                      {gruposSel.length > 1 && (
+                      {(gruposSel.length > 1 || puedeGrupoNuevo(g)) && (
                         <select
                           disabled={ocupado}
                           value=""
                           style={{ ...selector, minHeight: 28, padding: '2px 6px', fontSize: 12 }}
                           onChange={(e) => {
+                            if (e.target.value === '__nuevo') return grupoNuevoCon(a, g);
                             const destino = gruposSel.find((x) => x.grupo_id === e.target.value);
                             if (destino) moverNino(a, g, destino);
                           }}
@@ -400,6 +437,7 @@ export function GruposFijosIntensivo(props: Props) {
                                 {x.nombre_grupo} ({x.alumnos.length})
                               </option>
                             ))}
+                          {puedeGrupoNuevo(g) && <option value="__nuevo">➕ Grupo nuevo (con este niño)</option>}
                         </select>
                       )}
                     </div>

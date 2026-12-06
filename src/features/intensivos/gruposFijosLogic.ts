@@ -117,3 +117,16 @@ export function grupoEquivalente(nombreGrupo: string, nivelNino: string | null |
 export function grupoDeNino(alumnoId: string, grupos: GrupoDelDia[]) {
   return grupos.find((g) => g.alumnos.some((a) => a.alumno_id === alumnoId)) || null;
 }
+
+/**
+ * 06/12 (Jose): «➕ Grupo nuevo (con este niño)» en Intensivos. Nombre del grupo
+ * nuevo: el siguiente número libre del día y el nivel del niño
+ * («Grupo 6 · Nivel A»). Sin tilde en `nivel` (regla de `nivel_grupo`).
+ */
+export function grupoNuevoDelDia(grupos: GrupoDelDia[], nivelNino: string | null | undefined) {
+  const numeros = grupos.map((g) => Number(/^\s*grupo\s+(\d+)/i.exec(g.nombre_grupo)?.[1] || 0));
+  const numero = Math.max(grupos.length, ...numeros) + 1;
+  const nivel = codigoNivel(nivelNino);
+  const visible = nivel === 'INICIACION' ? 'INICIACIÓN' : nivel || 'Sin nivel';
+  return { nombre: `Grupo ${numero} · Nivel ${visible}`, nivel };
+}
