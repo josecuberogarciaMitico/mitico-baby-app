@@ -12880,11 +12880,9 @@ async function abrirGestionOperativaIntensivoDia(
             alumnosData
           );
 
-          if (alumnosGrupo.length === 0) {
-            throw new Error(
-              `No se han podido resolver los alumnos de ${grupo.nombre_grupo}. No se genera un trabajo vacío.`
-            );
-          }
+          // 06/12 (Jose): un grupo vacío (p. ej. tras pasar sus niños a otro) no
+          // bloquea la jornada: se salta sin generar trabajo vacío.
+          if (alumnosGrupo.length === 0) continue;
 
           const manuales = observacionesManualesGrupoAgendaPersistentesApp(
             grupo.observaciones_importantes,
