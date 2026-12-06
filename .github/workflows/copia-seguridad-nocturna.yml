@@ -1,0 +1,128 @@
+# Copia de seguridad nocturna de Supabase (MITICO_OPERATIVA_V2).
+#
+# - Cada noche a las 02:17 UTC (03:17 en Madrid en invierno, 04:17 en verano).
+# - También se puede lanzar a mano: pestaña Actions > "Copia de seguridad nocturna" > Run workflow.
+# - Solo LEE Supabase. La copia va cifrada con contraseña y se guarda 30 días
+#   como "artifact" de esta ejecución.
+# - Si falla, abre una incidencia (Issue) en GitHub, que llega por correo.
+#
+# Necesita dos secretos (Settings > Secrets and variables > Actions):
+#   SUPABASE_DB_PASSWORD  contraseña de la base de datos de Supabase
+#   BACKUP_PASSPHRASE     contraseña para abrir las copias (inventada y guardada aparte)
+#
+# Detalles técnicos en scripts/backup/copia-nocturna.sh
+
+name: Copia de seguridad nocturna
+
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: copia-seguridad-nocturna
+  cancel-in-progress: false
+
+jobs:
+  copia:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      SUPABASE_PROJECT_REF: natxwawulodkoauqkwqz
+      SUPABASE_REGION: eu-west-1
+      SUPABASE_CLI_VERSION: 2.122.1
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Comprobar que están los secretos
+        env:
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          falta=0
+          [ -n "$SUPABASE_DB_PASSWORD" ] || { echo "::error::Falta el secreto SUPABASE_DB_PASSWORD"; falta=1; }
+          [ -n "$BACKUP_PASSPHRASE" ] || { echo "::error::Falta el secreto BACKUP_PASSPHRASE"; falta=1; }
+          [ ${#BACKUP_PASSPHRASE} -ge 12 ] || { echo "::error::BACKUP_PASSPHRASE debe tener al menos 12 caracteres"; falta=1; }
+          exit $falta
+
+      - name: Instalar Supabase CLI ${{ env.SUPABASE_CLI_VERSION }}
+        run: |
+          curl -fsSL "https://github.com/supabase/cli/releases/download/v${SUPABASE_CLI_VERSION}/supabase_linux_amd64.tar.gz" \
+            | tar -xz -C /usr/local/bin supabase
+          supabase --version
+          command -v 7z
+
+      - name: Sacar copia, cifrarla y probar que se restaura
+        id: copia
+        env:
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          OUT_DIR: copia
+        run: bash scripts/backup/copia-nocturna.sh
+
+      - name: Guardar la copia cifrada (30 días)
+        if: steps.copia.outputs.archivo != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.copia.outputs.nombre }}
+          path: ${{ steps.copia.outputs.archivo }}
+          retention-days: 30
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Avisar si ha fallado
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          GUARDADA: ${{ steps.copia.outputs.archivo != '' }}
+        run: |
+          titulo="⚠️ Copia de seguridad nocturna: ha fallado"
+          if [ "$GUARDADA" = "true" ]; then
+            detalle="La copia SÍ se ha guardado, pero la prueba automática de restauración no ha cuadrado. Hay que revisarla."
+          else
+            detalle="Esta noche NO se ha guardado copia."
+          fi
+          cuerpo="$detalle Fecha: $(TZ=Europe/Madrid date '+%d/%m/%Y %H:%M'). Detalle: $RUN_URL"
+          abierta=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" \
+            --jq ".[] | select(.title == \"$titulo\") | .number" | head -1)
+          if [ -n "$abierta" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/$abierta/comments" -f body="Vuelve a fallar. $cuerpo"
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$titulo" -f body="$cuerpo"
+          fi
+
+      - name: Cerrar el aviso si vuelve a funcionar
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          titulo="⚠️ Copia de seguridad nocturna: ha fallado"
+          for n in $(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" \
+              --jq ".[] | select(.title == \"$titulo\") | .number"); do
+            gh api "repos/$GITHUB_REPOSITORY/issues/$n/comments" -f body="Resuelto: la copia ha vuelto a salir bien. $RUN_URL"
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$n" -f state=closed
+          done
+
+      # Registro para el panel «Salud de la app». Si la tabla aún no existe, no pasa nada.
+      - name: Anotar resultado en el panel «Salud de la app»
+        if: always() && env.PGHOST != ''
+        continue-on-error: true
+        env:
+          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          PGDATABASE: postgres
+          ESTADO: ${{ job.status == 'success' && 'ok' || 'fallo' }}
+          TAMANO: ${{ steps.copia.outputs.tamano_bytes }}
+          DETALLE: run ${{ github.run_id }} · ${{ job.status == 'success' && 'copia y prueba de restauración correctas' || 'revisar la ejecución en GitHub' }}
+        run: |
+          docker run --rm -i --network host -e PGHOST -e PGPORT -e PGUSER -e PGPASSWORD -e PGDATABASE -e PGSSLMODE \
+            --entrypoint psql supabase/postgres:17.6.1.127 -X -v ON_ERROR_STOP=1 \
+            -v estado="$ESTADO" -v tamano="${TAMANO:-}" -v detalle="$DETALLE" <<'SQL'
+          insert into public.salud_copias_app (estado, tamano_bytes, detalle)
+          values (:'estado', nullif(:'tamano', '')::bigint, :'detalle');
+          SQL
