@@ -2368,7 +2368,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
   const [grupoResumenDiaDestacado, setGrupoResumenDiaDestacado] = useState('');
   const [alumnoResumenDiaDestacado, setAlumnoResumenDiaDestacado] = useState('');
   const [ajustePistaSesionId, setAjustePistaSesionId] = useState('');
-  const [ajustePistaModo, setAjustePistaModo] = useState<'mover' | 'anadir' | 'entrenadores' | ''>('');
+  const [ajustePistaModo, setAjustePistaModo] = useState<'mover' | 'anadir' | 'entrenadores' | 'partir' | ''>('');
   const [movimientoPistaAlumno, setMovimientoPistaAlumno] = useState('');
   const [movimientoPistaDestino, setMovimientoPistaDestino] = useState('');
   const [busquedaPistaAlumno, setBusquedaPistaAlumno] = useState('');
@@ -16959,7 +16959,7 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
 
   function abrirAjustePistaSesion(
     sesionId: string,
-    modo: 'mover' | 'anadir' | 'entrenadores'
+    modo: 'mover' | 'anadir' | 'entrenadores' | 'partir'
   ) {
     const mismaAccion = ajustePistaSesionId === sesionId && ajustePistaModo === modo;
     if (mismaAccion) {
@@ -20718,7 +20718,7 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
       {pantalla === 'resumenDia' && (
         <DailySummaryScreen
           ctx={{
-            ejecutarFuncion, consultarSupabase,
+            ejecutarFuncion, consultarSupabase, ejecutarFuncionAuthJson,
             setEntrenadores,
             setError,
             abrirAjustePistaSesion,

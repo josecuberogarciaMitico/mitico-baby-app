@@ -2,6 +2,7 @@ import React from 'react';
 import { groupTrainersJacket, trainersMissingJacket } from '../../core/trainers/trainerOperations';
 import { TrackTrainerAdjustPanel } from './TrackTrainerAdjustPanel';
 import { ReportSplitPanel } from './ReportSplitPanel';
+import { PartirGrupoPista } from './PartirGrupoPista';
 import { SessionPlanButton } from './SessionPlanTable';
 import { SelectorDiaPista } from './SelectorDiaPista';
 import { proximaFechaConSesiones } from '../../services/reports/coordinationReportsService';
@@ -803,6 +804,15 @@ export function DailySummaryScreen({ ctx }: DailySummaryScreenProps) {
                                   >
                                     🔀 Mover alumno
                                   </button>
+                                  {/* 07/12 (Jose): partir un grupo en dos, con entrenador, desde pista. */}
+                                  <button
+                                    type="button"
+                                    disabled={guardandoAjustePista}
+                                    onClick={() => abrirAjustePistaSesion(sesionOperativaId, 'partir')}
+                                    style={botonAjustePista(panelActivo && ajustePistaModo === 'partir')}
+                                  >
+                                    ✂️ Partir grupo
+                                  </button>
                                   <button
                                     type="button"
                                     disabled={guardandoAjustePista}
@@ -942,6 +952,29 @@ export function DailySummaryScreen({ ctx }: DailySummaryScreenProps) {
                                       : 'Confirmar cambio'}
                                   </button>
                                 </div>
+                              )}
+
+                              {panelActivo && ajustePistaModo === 'partir' && (
+                                <PartirGrupoPista
+                                  grupos={gruposPublicados}
+                                  entrenadores={entrenadores || []}
+                                  esIntensivo={sesion.origen === 'intensivo'}
+                                  nombreGrupoVisual={nombreGrupoVisualApp}
+                                  ninosDe={(grupo) =>
+                                    alumnosGrupoResumenDia(grupo)
+                                      .map((texto: string) => fichaAlumnoResumenDiaDesdeTexto(texto))
+                                      .filter((f: any) => f?.alumno_id)
+                                      .map((f: any) => ({ alumno_id: String(f.alumno_id), alumno: String(f.alumno || '') }))
+                                  }
+                                  partir={(params) => ctx.ejecutarFuncionAuthJson('partir_grupo_en_pista_app', params)}
+                                  alTerminar={async (mensaje) => {
+                                    await refrescarTrabajoPistaSesion(sesionOperativaId);
+                                    setMensajeAjustePista(mensaje);
+                                  }}
+                                  labelCampo={labelCampo}
+                                  inputCampo={inputCampo}
+                                  botonPrincipal={botonPrincipal}
+                                />
                               )}
 
                               {panelActivo && ajustePistaModo === 'entrenadores' && sesion.origen !== 'intensivo' && (
