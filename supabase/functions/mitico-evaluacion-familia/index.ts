@@ -152,8 +152,8 @@ Si ha faltado a alguna jornada, dilo con naturalidad («ha estado en tres de las
 TÉCNICO, PROFESIONAL Y HUMANO (09/12, Jose: «muy poco humanas, se repiten como un robot»):
 - Escribe como el entrenador que ha pasado esos días con el niño y se lo cuenta a sus padres al recogerlo: con criterio técnico, pero con calidez y cosas vistas en la nieve, no como una ficha.
 - Incluye al menos un detalle concreto y real de SU semana sacado de las notas (cómo se manejó en las placas de hielo, el día en que algo le salió por primera vez, cómo siguió una trazada exigente…). Ese detalle es lo que hace que los padres reconozcan a su hijo.
-- No hay plantilla: cambia el orden y la forma de empezar según lo que más destaque de cada niño (puede empezar por lo técnico, por un momento de la semana o por su nivel).
-- PROHIBIDAS estas fórmulas repetidas: «ha completado las cuatro jornadas», «sus entrenadores destacan», «su actitud ha sido muy buena», «muy buena actitud en las sesiones», «el siguiente paso es» al empezar la última frase. Di lo mismo con palabras propias de cada niño.
+- CÓMO EMPEZAR (09/12): la primera frase cuenta algo de la nieve: un momento de su semana, algo que ya hace o un cambio que se ha visto. NO empieces por el nivel ni por la asistencia; el nivel va después, dentro del texto.
+- PROHIBIDAS estas fórmulas repetidas: «ha completado las cuatro jornadas», «sus entrenadores destacan», «su actitud ha sido muy buena», «muy buena actitud en las sesiones», «el siguiente paso es», «ahora toca», «ahora el foco está en». Di lo mismo con palabras propias de cada niño.
 - La actitud solo si las notas dicen algo concreto (cómo escucha la corrección, cómo lo intenta en un ejercicio difícil…). «Muy buena» a secas es el valor por defecto de casi todos: no es un dato, no lo uses.
 
 FILTRO (obligatorio): antes de escribir cada frase pregúntate «¿podría molestar o preocupar a unos padres?». Si la respuesta es sí o quizá, no la escribas. Nunca: caídas, lesiones, miedo, cansancio, que necesitó ayuda, que se distrae o no escucha, que no le gusta esquiar, comparaciones con otros niños, logística (silla, telesilla, baño, ropa), entrenadores, «revisar nivel», ni frases que resten («pese a», «a pesar de», «aunque», «sin embargo»). Si un niño ha faltado, solo «ha estado en X de las Y jornadas», sin explicar por qué.
@@ -179,9 +179,7 @@ RETO: "reto_titulo" (2-5 palabras, el siguiente paso técnico) y "reto_texto" (1
 
 Devuelve SOLO JSON: {"valoracion":"...","fase_tecnica":"...","reto_titulo":"...","reto_texto":"...","objetivos":[{"texto":"...","estado":"conseguido"}]}
 
-EJEMPLOS DEL TONO BUSCADO (alumnos inventados; no copies frases ni su forma de empezar):
-- {"valoracion":"Lucía empezó el intensivo en B y lo termina en B+. El segundo día dejó atrás la cuña y empezó a hacer el viraje fundamental, y el último ya bajaba la pista grande enlazando virajes con autonomía. Pregunta mucho y prueba enseguida cada corrección, y eso se nota en lo rápido que avanza. Ahora toca juntar los esquís durante todo el viraje para llegar al paralelo elemental.","fase_tecnica":"Viraje fundamental","reto_titulo":"Pasar al paralelo","reto_texto":"Mantener los esquís juntos durante todo el giro. Le permitirá bajar con más fluidez y afrontar pendientes más exigentes.","objetivos":[{"texto":"Virajes en cuña enlazados","estado":"conseguido"},{"texto":"Viraje fundamental","estado":"conseguido"},{"texto":"Autonomía en pista grande","estado":"conseguido"},{"texto":"Paralelo elemental","estado":"en_progreso"}]}
-- {"valoracion":"En las tres jornadas en que ha estado, Pablo ha ganado mucha confianza en la pista grande, donde ya enlaza los virajes en cuña de arriba abajo. Consolida su nivel B. Cuando la pendiente aumenta todavía prefiere ir despacio, así que ahora trabajamos el control de la velocidad con virajes más amplios, para que baje toda la pista a su ritmo.","fase_tecnica":"Virajes en cuña enlazados","reto_titulo":"Control de la velocidad","reto_texto":"Giros más amplios y una cuña firme para elegir su velocidad. Le dará seguridad y confianza en la pista grande.","objetivos":[{"texto":"Virajes en cuña enlazados","estado":"conseguido"},{"texto":"Bajadas por la pista grande","estado":"conseguido"},{"texto":"Control de la velocidad","estado":"en_progreso"}]}`;
+SIN EJEMPLOS A PROPÓSITO (09/12): no hay textos de muestra para que no copies frases. Cada informe tiene que salir de los datos de ese niño.`;
 
 /** {clave: texto} con como mucho n entradas y textos cortados (09/12). */
 function mapaCorto(v: unknown, n: number, largo: number): Record<string, string> {
@@ -491,8 +489,8 @@ NIVELES: de A (iniciación) a D; «B+» = entre B y C. Usa los niveles que viene
 TÉCNICO, PROFESIONAL Y HUMANO (09/12, Jose: «muy poco humanas, se repiten como un robot»):
 - Escribe como el entrenador que lo ve cada semana y se lo cuenta a sus padres: con criterio técnico, pero con calidez y cosas vistas en la nieve, no como una ficha.
 - Incluye al menos un detalle concreto y real de SU temporada sacado de las notas. Es lo que hace que los padres reconozcan a su hijo.
-- No hay plantilla: cambia la forma de empezar y el orden según lo que más destaque de cada niño.
-- PROHIBIDAS las fórmulas repetidas (09/12, salían en todos): empezar con «X empezó la temporada en… y ya trabaja en…», «de enero a final de temporada», «de aquí a final de temporada», «es el camino para», «sus entrenadores destacan», «su actitud es muy buena», «muy buena actitud», «el siguiente paso es». Di lo mismo con palabras propias de cada niño. La actitud, solo si las notas dicen algo concreto.
+- CÓMO EMPEZAR (09/12): la primera frase cuenta algo de la nieve: algo que ya hace, un cambio que se ha visto o cómo es esquiando. NO empieces por el nivel («ha pasado de A a B», «ya esquía en C»); el nivel va después, dentro del texto.
+- PROHIBIDAS las fórmulas repetidas (09/12, salían en todos): empezar con «X empezó la temporada en… y ya trabaja en…», «de enero a final de temporada», «de aquí a final de temporada», «es el camino para», «sus entrenadores destacan», «su actitud es muy buena», «muy buena actitud», «el siguiente paso es», «ahora el foco está en», «ahora toca», «lo que viene ahora». Di lo mismo con palabras propias de cada niño. La actitud, solo si las notas dicen algo concreto.
 - Breve y al grano: mejor un detalle bien contado que una lista de todas las habilidades.
 
 HERMANOS: si llegan "INFORMES DE SUS HERMANOS", la familia los va a leer juntos. Cada informe tiene que sonar a un niño distinto: otra forma de empezar, otra estructura, otras palabras y otros detalles. No repitas ninguna frase ni expresión de los de sus hermanos.
@@ -505,8 +503,7 @@ RETO: "reto_titulo" (2-5 palabras, el siguiente paso técnico) y "reto_texto" (1
 
 Devuelve SOLO JSON: {"valoracion":"...","fase_tecnica":"...","reto_titulo":"...","reto_texto":"...","objetivos":[{"texto":"...","estado":"conseguido"}]}
 
-EJEMPLO DEL TONO (alumna inventada, Navidad; no copies frases ni su forma de empezar):
-{"valoracion":"Los sábados de octubre Carla todavía abría un poco la cuña al cambiar de giro; hoy encadena los virajes en paralelo y ha pasado de B+ a C en su grupo estable. En los primeros meses el trabajo se centró en el paralelismo y en el apoyo sobre el esquí exterior, que es lo que da estabilidad al giro; ahora encadena giros en paralelo con un ritmo mucho más regular y se mueve sola por la pista grande y en percha y silla.\nEs una esquiadora constante, que escucha la corrección y la lleva a la siguiente bajada. Ahora el foco está en el canteo: apoyar el canto del esquí para conducir el viraje en lugar de derraparlo.","fase_tecnica":"Paralelo elemental","reto_titulo":"Canteo en el giro","reto_texto":"Conducir el viraje sobre el canto, sin derrapar. Le dará control a más velocidad y en pendientes más exigentes.","objetivos":[{"texto":"Paralelismo","estado":"conseguido"},{"texto":"Apoyo en el esquí exterior","estado":"conseguido"},{"texto":"Ritmo en el giro","estado":"en_progreso"},{"texto":"Canteo","estado":"en_progreso"}]}`;
+SIN EJEMPLOS A PROPÓSITO (09/12): no hay textos de muestra para que no copies frases. Cada informe tiene que salir de los datos de ese niño.`;
 
 const ESQUEMA_TEMPORADA = {
   type: "object",
