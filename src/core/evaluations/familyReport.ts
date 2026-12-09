@@ -16,6 +16,10 @@
  */
 import { construirInformeIntensivo, nombreBonito } from './intensiveFamilyReport';
 import type { ReporteDetalleIntensivoApp, ResumenFinalIntensivoApp } from './evaluationTypes';
+import type { HistorialReporteAlumnoFichaApp } from '../reports/reportTypes';
+import { classifyReportModality } from '../reports/reportHistory';
+import { TECHNICAL_LEVELS } from '../levels/levelContract';
+import { habilidadesDelNivel } from '../../lib/adaptiveReport';
 import { textoArchivoSeguro } from '../text/normalizeText';
 
 export type EstadoObjetivo = 'conseguido' | 'en_progreso';
@@ -238,8 +242,13 @@ export function informeFamiliaIntensivo(args: {
 
   // Habilidades valoradas en los reportes; si no hay, los objetivos que propuso la IA
   // a partir de la técnica de cada jornada (03/12).
+  // 09/12 (Jose: «siempre repites lo del pie exterior»): con las habilidades reales, hasta 3
+  // conseguidas y hasta 2 que está trabajando, para que se vea el siguiente paso de verdad.
+  const conseguidas = base.habilidades.filter((h) => h.estado === 'Lo consigue');
+  const trabajando = base.habilidades.filter((h) => h.estado !== 'Lo consigue');
+  const elegidas = [...conseguidas.slice(0, 5 - Math.min(2, trabajando.length)), ...trabajando.slice(0, 2)];
   const objetivos = base.habilidades.length
-    ? base.habilidades.slice(0, 5).map((h) => {
+    ? elegidas.map((h) => {
         const automatico: EstadoObjetivo = h.estado === 'Lo consigue' ? 'conseguido' : 'en_progreso';
         return { texto: h.nombre, estado: edicion.objetivos[h.nombre] || automatico };
       })
@@ -304,6 +313,18 @@ export function datosParaIA(registro: ResumenFinalIntensivoApp, reportes: Report
       .filter(Boolean)
       .join(' · ')
       .slice(0, 400);
+    // 09/12: lo que de verdad valoran los entrenadores en cada jornada (antes no llegaba a la IA
+    // y por eso proponía siempre «apoyo en el esquí exterior»).
+    const habilidades = Object.fromEntries(
+      Object.entries(r.evaluacion_tecnica || {})
+        .filter(([id, v]) => NOMBRE_HABILIDAD.has(id) && limpio(v))
+        .map(([id, v]) => [NOMBRE_HABILIDAD.get(id) as string, limpio(v)])
+    );
+    const notasHabilidad = Object.fromEntries(
+      Object.entries(r.notas_habilidades || {})
+        .filter(([id, v]) => NOMBRE_HABILIDAD.has(id) && limpio(v).length > 5)
+        .map(([id, v]) => [NOMBRE_HABILIDAD.get(id) as string, limpio(v).slice(0, 300)])
+    );
     return {
       jornada: d.jornada || i + 1,
       fecha: d.etiqueta,
@@ -315,6 +336,10 @@ export function datosParaIA(registro: ResumenFinalIntensivoApp, reportes: Report
       actitud: limpio(r.actitud),
       recomendacion,
       notas_entrenadores: notas,
+      habilidades_valoradas: habilidades,
+      notas_por_habilidad: notasHabilidad,
+      lo_que_mas_mejoro: (r.mejoras_hoy || []).map(limpio).filter(Boolean).slice(0, 8),
+      prioridades_siguiente_sesion: (r.prioridades_proxima_sesion || []).map(limpio).filter(Boolean).slice(0, 4),
     };
   });
   return {
@@ -330,6 +355,44 @@ export function datosParaIA(registro: ResumenFinalIntensivoApp, reportes: Report
     proximos_objetivos: base.objetivos,
     jornadas,
   };
+}
+
+/** Nombre de cada habilidad del catálogo por su id («angulacion_inclinacion» → «Angulación / inclinación»). */
+const NOMBRE_HABILIDAD: Map<string, string> = (() => {
+  const m = new Map<string, string>();
+  TECHNICAL_LEVELS.forEach((nivel) => habilidadesDelNivel(nivel).forEach((h) => m.set(h.id, h.nombre)));
+  return m;
+})();
+
+/**
+ * 09/12 (Jose, caso Alma): la vista de reportes de intensivo no trae las habilidades valoradas,
+ * las notas por habilidad ni las prioridades. Se completan con el historial del niño (la misma
+ * función que usa su ficha), emparejando por fecha y solo con reportes de intensivo.
+ * No cambia nada de lo que ya venía.
+ */
+export function completarReportesIntensivo(
+  reportes: ReporteDetalleIntensivoApp[],
+  historial: HistorialReporteAlumnoFichaApp[]
+): ReporteDetalleIntensivoApp[] {
+  if (!historial.length) return reportes;
+  const porFecha = new Map<string, HistorialReporteAlumnoFichaApp>();
+  for (const h of historial) {
+    if (classifyReportModality(h.modalidad) !== 'INTENSIVOS') continue;
+    const f = String(h.fecha || '').slice(0, 10);
+    if (f && !porFecha.has(f)) porFecha.set(f, h);
+  }
+  return reportes.map((r) => {
+    const h = porFecha.get(String(r.fecha || '').slice(0, 10));
+    if (!h) return r;
+    return {
+      ...r,
+      evaluacion_tecnica: r.evaluacion_tecnica ?? h.evaluacion_tecnica ?? null,
+      mejoras_hoy: r.mejoras_hoy ?? h.mejoras_hoy ?? null,
+      prioridades_proxima_sesion: r.prioridades_proxima_sesion ?? h.prioridades_proxima_sesion ?? null,
+      notas_habilidades: r.notas_habilidades ?? h.notas_habilidades ?? null,
+      reporte_version: r.reporte_version ?? h.reporte_version ?? null,
+    };
+  });
 }
 
 /** «Informe Ainhoa Montero Calzadilla - Intensivo Nov Domingos.pdf» (sin tildes). */

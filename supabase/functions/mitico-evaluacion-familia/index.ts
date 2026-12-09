@@ -145,27 +145,40 @@ LO QUE QUIERE EL CLUB (Jose, coordinador): precisión, cercanía y profesionalid
 
 LA VALORACIÓN: un párrafo de 3 o 4 frases (50-80 palabras), en este orden:
 1. Asistencia y nivel: con qué nivel empezó y con cuál termina («ha completado las cuatro jornadas y termina en B+, después de empezar en B»; si no cambia: «consolida su nivel C»).
-2. Técnica: qué ha trabajado y qué ha conseguido, con nombres concretos de la lista de técnica.
+2. Técnica: qué ha trabajado y qué ha conseguido, con 2 o 3 cosas concretas sacadas de "habilidades_valoradas" y "notas_por_habilidad" de las jornadas (por ejemplo «en los virajes en J ya angula con precisión» o «controla la velocidad también en placas de hielo»). Cada niño es distinto: cuenta lo suyo, no una frase genérica de su nivel.
 3. Un rasgo positivo y real de las notas (ganas de aprender, buena actitud, una mejora clara en una sesión…), solo si es claramente positivo. Si no hay ninguno claro, sáltate esta frase.
 4. Hacia dónde va, enlazando con su próximo reto.
 
 FILTRO (obligatorio): antes de escribir cada frase pregúntate «¿podría molestar o preocupar a unos padres?». Si la respuesta es sí o quizá, no la escribas. Nunca: caídas, lesiones, miedo, cansancio, que necesitó ayuda, que se distrae o no escucha, que no le gusta esquiar, comparaciones con otros niños, logística (silla, telesilla, baño, ropa), entrenadores, «revisar nivel», ni frases que resten («pese a», «a pesar de», «aunque», «sin embargo»). Si un niño ha faltado, solo «ha estado en X de las Y jornadas», sin explicar por qué.
 
-LISTA DE TÉCNICA (no uses otros conceptos ni inventes ejercicios): posición base, cuña, giros en cuña, giros en cuña encadenados, control de la velocidad, viraje fundamental, apoyo en el esquí exterior, paralelo elemental, paralelo consolidado, flexo-extensión, conducción, cantos, autonomía en pista pequeña / pista grande.
+HABILIDADES Y NOTAS (09/12): en cada jornada vienen "habilidades_valoradas" (Consolidado = lo consigue; En desarrollo / Correcto = lo está trabajando; Necesita mejorar = foco), "notas_por_habilidad" (lo que escribió el entrenador de cada habilidad), "lo_que_mas_mejoro" y "prioridades_siguiente_sesion". Son la fuente principal: úsalas para la valoración, los objetivos y el reto. Las notas son internas y a veces son correcciones («le cuesta…»): nunca cuentes lo que no le sale; conviértelo en lo siguiente que está trabajando. No cites las notas literalmente.
+
+VOCABULARIO TÉCNICO (no inventes ejercicios): de base, posición base, cuña, giros en cuña encadenados, control de la velocidad, viraje fundamental, paralelo elemental, paralelo consolidado, autonomía en pista pequeña / pista grande; y para niveles altos, paralelismo, apoyo exterior / presión, ritmo y coordinación, radio y trayectoria, canteo, rotación de piernas, equilibrio y centralidad, flexión-extensión, transición, conducción, angulación / inclinación, uso del bastón, adaptación al terreno y la velocidad. Si usas uno muy técnico, explica en pocas palabras qué significa en la nieve.
 
 NIVELES: de A (iniciación) a D; «B+» = entre B y C. Usa siempre el nivel final que viene en los datos.
 
 ESTILO: español de España, frases cortas y claras, al niño por su nombre de pila. Sin adornos ni frases hechas de IA («ha demostrado», «sólida base», «increíble», «crack», «brillante», «futuros avances», «mayor soltura»). Sin saludo, despedida, firma ni emojis.
 
-RETO: "reto_titulo" (2-5 palabras, el siguiente paso técnico de la lista) y "reto_texto" (1 o 2 frases, máx. 35 palabras): qué es y qué podrá hacer en la nieve gracias a él. Sale de la última recomendación de los entrenadores y de su técnica actual.
-"fase_tecnica": la técnica principal en la que termina (de la lista).
-"objetivos": 3 o 4 objetivos cortos de la lista (máx. 6 palabras): lo conseguido ("conseguido") y lo que está trabajando ("en_progreso").
+RETO: "reto_titulo" (2-5 palabras, el siguiente paso técnico) y "reto_texto" (1 o 2 frases, máx. 35 palabras): qué es y qué podrá hacer en la nieve gracias a él. Sale de lo que los entrenadores señalan como siguiente paso, por este orden: lo que la última nota dice que es «el siguiente paso», las "prioridades_siguiente_sesion", las habilidades que siguen En desarrollo y la recomendación. NUNCA pongas como reto una habilidad que en la última jornada está Consolidada (por ejemplo, el apoyo en el esquí exterior si ya lo tiene consolidado). Si todo está consolidado, el reto es llevar lo que mejor hace a más exigencia (más velocidad, giro corto conducido, terreno variado), según lo que digan sus notas.
+"fase_tecnica": la técnica principal en la que termina.
+"objetivos": 3 o 4 objetivos cortos (máx. 6 palabras) sacados de sus "habilidades_valoradas": lo conseguido ("conseguido") y lo que está trabajando ("en_progreso"), según cómo está en la última jornada. Que sean de su nivel, no habilidades de base que ya superó.
 
 Devuelve SOLO JSON: {"valoracion":"...","fase_tecnica":"...","reto_titulo":"...","reto_texto":"...","objetivos":[{"texto":"...","estado":"conseguido"}]}
 
 EJEMPLOS DEL TONO BUSCADO (alumnos inventados; no copies frases):
-- {"valoracion":"Lucía ha completado las cuatro jornadas y termina el intensivo en B+, después de empezar en B. Ha pasado de los giros en cuña encadenados al viraje fundamental, que ya hace con autonomía en pista grande. Sus entrenadores destacan sus ganas de aprender en cada sesión. El siguiente paso es empezar a cerrar los esquís para llegar al paralelo.","fase_tecnica":"Viraje fundamental","reto_titulo":"Pasar al paralelo","reto_texto":"Mantener los esquís juntos durante todo el giro. Le permitirá bajar con más fluidez y afrontar pendientes más exigentes.","objetivos":[{"texto":"Giros en cuña encadenados","estado":"conseguido"},{"texto":"Viraje fundamental","estado":"conseguido"},{"texto":"Autonomía en pista grande","estado":"conseguido"},{"texto":"Apoyo en el esquí exterior","estado":"en_progreso"}]}
+- {"valoracion":"Lucía ha completado las cuatro jornadas y termina el intensivo en B+, después de empezar en B. Ha pasado de los giros en cuña encadenados al viraje fundamental, que ya hace con autonomía en pista grande. Sus entrenadores destacan sus ganas de aprender en cada sesión. El siguiente paso es empezar a cerrar los esquís para llegar al paralelo.","fase_tecnica":"Viraje fundamental","reto_titulo":"Pasar al paralelo","reto_texto":"Mantener los esquís juntos durante todo el giro. Le permitirá bajar con más fluidez y afrontar pendientes más exigentes.","objetivos":[{"texto":"Giros en cuña encadenados","estado":"conseguido"},{"texto":"Viraje fundamental","estado":"conseguido"},{"texto":"Autonomía en pista grande","estado":"conseguido"},{"texto":"Cerrar los esquís en el giro","estado":"en_progreso"}]}
 - {"valoracion":"Pablo ha estado en tres de las cuatro jornadas y consolida su nivel B. Ha trabajado los giros en cuña encadenados en pista grande, ganando control en cada bajada. Ahora el foco está en el control de la velocidad, que le dará seguridad para bajar toda la pista a su ritmo.","fase_tecnica":"Giros en cuña encadenados","reto_titulo":"Control de la velocidad","reto_texto":"Giros más amplios y una cuña firme para elegir su velocidad. Le dará seguridad y confianza en la pista grande.","objetivos":[{"texto":"Giros en cuña encadenados","estado":"conseguido"},{"texto":"Bajadas por la pista grande","estado":"conseguido"},{"texto":"Control de la velocidad","estado":"en_progreso"}]}`;
+
+/** {clave: texto} con como mucho n entradas y textos cortados (09/12). */
+function mapaCorto(v: unknown, n: number, largo: number): Record<string, string> {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+  return Object.fromEntries(
+    Object.entries(v as Record<string, unknown>)
+      .slice(0, n)
+      .map(([k, x]) => [String(k).slice(0, 60), String(x ?? "").slice(0, largo)])
+      .filter(([, x]) => x)
+  );
+}
 
 function limpiarDatosV2(x: any) {
   const t = (v: unknown, n = 200) => String(v ?? "").slice(0, n);
@@ -196,6 +209,11 @@ function limpiarDatosV2(x: any) {
           actitud: t(j?.actitud, 30),
           recomendacion: t(j?.recomendacion, 80),
           notas_entrenadores: t(j?.notas_entrenadores, 400),
+          // 09/12: habilidades valoradas y notas por habilidad (antes no llegaban).
+          habilidades_valoradas: mapaCorto(j?.habilidades_valoradas, 14, 30),
+          notas_por_habilidad: mapaCorto(j?.notas_por_habilidad, 14, 300),
+          lo_que_mas_mejoro: lista(j?.lo_que_mas_mejoro, 8),
+          prioridades_siguiente_sesion: lista(j?.prioridades_siguiente_sesion, 4),
         }))
       : [],
   };
@@ -257,8 +275,11 @@ async function redactarV2(b: any) {
       json: true,
       nivel: "escribir",
       temperatura: 0.5,
-      maxTokens: 1200,
-      totalMs: 50000,
+      // 09/12: más datos (habilidades y notas) → más margen, y mismos controles que temporada.
+      maxTokens: 2500,
+      totalMs: 55000,
+      campos: ["valoracion", "reto_titulo", "reto_texto", "objetivos"],
+      esquema: ESQUEMA_TEMPORADA,
     });
     out = JSON.parse(r.texto);
     modelo = r.modelo;

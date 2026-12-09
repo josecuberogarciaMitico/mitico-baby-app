@@ -10,6 +10,7 @@ import type { ReporteDetalleIntensivoApp, ResumenFinalIntensivoApp } from '../..
 import {
   EDICION_VACIA,
   avisosIntensivo,
+  completarReportesIntensivo,
   datosParaIA,
   guardarEdicion,
   informeFamiliaIntensivo,
@@ -28,6 +29,8 @@ import {
   redactarInformeFamiliaIA,
   subirPdfFamilia,
 } from '../../services/intensivos/evaluacionFamiliaService';
+import { cargarReportesAlumno } from '../../services/intensivos/informesTemporadaService';
+import type { HistorialReporteAlumnoFichaApp } from '../../core/reports/reportTypes';
 import { AVISO_WHATSAPP_ORDENADOR, FilaEnvioFamilia } from './FilaEnvioFamilia';
 import { agruparFamilias, mensajeFamilia, nombrePila, type NinoEnvio } from '../intensivos/envioInformesLogic';
 import { generarPdfInformeFamilia } from './informeFamiliaPdf';
@@ -97,6 +100,9 @@ export function InformesFamiliaIntensivo({ intensivoId, intensivo, registros, di
   const [telefonos, setTelefonos] = React.useState<Record<string, string> | null>(null);
   const [enlaces, setEnlaces] = React.useState<Record<string, Enlace>>(() => leerLocal(CLAVE_ENLACES(intensivoId), {}));
   const [enviados, setEnviados] = React.useState<string[]>(() => leerLocal(CLAVE_ENVIADOS(intensivoId), []));
+  // 09/12: reportes completos de cada niño (habilidades valoradas y notas por habilidad), que la
+  // vista del intensivo no trae. Sin ellos la IA solo veía «Paralelo consolidado» y la recomendación.
+  const [historiales, setHistoriales] = React.useState<Record<string, HistorialReporteAlumnoFichaApp[]> | null>(null);
 
   const ordenados = React.useMemo(
     () => [...registros].sort((a, b) => String(a.alumno).localeCompare(String(b.alumno), 'es')),
@@ -119,6 +125,32 @@ export function InformesFamiliaIntensivo({ intensivoId, intensivo, registros, di
   }, [abierto, ediciones, intensivoId]);
 
   React.useEffect(() => {
+    if (!abierto || historiales) return;
+    let vivo = true;
+    (async () => {
+      const mapa: Record<string, HistorialReporteAlumnoFichaApp[]> = {};
+      const ids = [...new Set(registros.map((r) => r.alumno_id).filter(Boolean))];
+      for (let i = 0; i < ids.length; i += 4) {
+        await Promise.all(
+          ids.slice(i, i + 4).map((id) =>
+            cargarReportesAlumno(id)
+              .then((filas) => {
+                mapa[id] = filas;
+              })
+              .catch(() => {
+                mapa[id] = [];
+              })
+          )
+        );
+      }
+      if (vivo) setHistoriales(mapa);
+    })();
+    return () => {
+      vivo = false;
+    };
+  }, [abierto, historiales, registros]);
+
+  React.useEffect(() => {
     if (vista.tipo !== 'enviar' || telefonos) return;
     cargarTelefonosAlumnos(registros.map((r) => r.alumno_id))
       .then(setTelefonos)
@@ -129,8 +161,9 @@ export function InformesFamiliaIntensivo({ intensivoId, intensivo, registros, di
   }, [vista, telefonos, registros]);
 
   const edicionDe = (id: string) => ediciones?.[id] || EDICION_VACIA;
+  const reportesCompletos = (alumnoId: string) => completarReportesIntensivo(reportesDe(alumnoId), historiales?.[alumnoId] || []);
   const informeDe = (r: ResumenFinalIntensivoApp, e: EdicionFamilia = edicionDe(r.intensivo_alumno_id)) =>
-    informeFamiliaIntensivo({ registro: r, reportes: reportesDe(r.alumno_id), dias, asistencia: asistenciaDe(r.alumno_id), edicion: e });
+    informeFamiliaIntensivo({ registro: r, reportes: reportesCompletos(r.alumno_id), dias, asistencia: asistenciaDe(r.alumno_id), edicion: e });
 
   async function guardar(id: string, e: EdicionFamilia) {
     const g = guardarEdicion(e);
@@ -139,7 +172,8 @@ export function InformesFamiliaIntensivo({ intensivoId, intensivo, registros, di
   }
 
   async function redactar(r: ResumenFinalIntensivoApp, base: EdicionFamilia) {
-    const ia = await redactarInformeFamiliaIA(datosParaIA(r, reportesDe(r.alumno_id), informeDe(r, base)), r.intensivo_alumno_id);
+    if (!historiales) throw new Error('Todavía estoy cargando las habilidades de los reportes. Espera un momento.');
+    const ia = await redactarInformeFamiliaIA(datosParaIA(r, reportesCompletos(r.alumno_id), informeDe(r, base)), r.intensivo_alumno_id);
     return {
       ...base,
       valoracion: ia.valoracion,
@@ -532,7 +566,7 @@ export function InformesFamiliaIntensivo({ intensivoId, intensivo, registros, di
           );
         })()}
         <p className="ifa-nota">
-          La IA lee los reportes de cada jornada (técnica, nivel, pista, autonomía y notas) y escribe en positivo. Nunca pone nombres de entrenadores
+          La IA lee los reportes de cada jornada (habilidades valoradas, notas de cada habilidad, técnica, nivel y autonomía) y escribe en positivo. Nunca pone nombres de entrenadores
           ni nada que pueda preocupar a los padres. Los aprobados no se vuelven a redactar.
         </p>
         <ul className="ifa-ninos">

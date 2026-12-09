@@ -2,6 +2,7 @@ import { writeFileSync } from 'node:fs';
 import {
   EDICION_VACIA,
   avisosIntensivo,
+  completarReportesIntensivo,
   datosParaIA,
   etiquetaDia,
   guardarEdicion,
@@ -12,6 +13,7 @@ import {
   textoPeriodo,
 } from '../../../src/core/evaluations/familyReport';
 import type { ReporteDetalleIntensivoApp, ResumenFinalIntensivoApp } from '../../../src/core/evaluations/evaluationTypes';
+import type { HistorialReporteAlumnoFichaApp } from '../../../src/core/reports/reportTypes';
 import { habilidadesDelNivel } from '../../../src/lib/adaptiveReport';
 import { generarPdfInformeFamilia } from '../../../src/features/informesFamilia/informeFamiliaPdf';
 
@@ -135,6 +137,29 @@ test('informe familia: sin habilidades valoradas usa los objetivos de la IA y ma
   equal(texto.includes('Revisar nivel'), false, '«Revisar nivel» no va');
   equal(texto.includes('NO DEBE SALIR'), false, 'sin nombre de entrenador');
   equal(texto.includes('Viraje fundamental'), true, '«Fundamental» se traduce');
+});
+
+test('informe familia: habilidades y notas del historial llegan a la IA (caso Alma, 09/12)', () => {
+  // La vista del intensivo no trae habilidades: solo «Paralelo consolidado» y la recomendación.
+  const vista = [
+    { intensivo_dia_id: 'd1', numero_dia: 1, fecha: '2026-11-08', alumno_id: 'a1', nivel_reportado: 'D', tecnica: 'Paralelo consolidado', recomendacion_proxima_sesion: 'Trabajar apoyo exterior' },
+    { intensivo_dia_id: 'd4', numero_dia: 4, fecha: '2026-11-29', alumno_id: 'a1', nivel_reportado: 'D', tecnica: 'Paralelo consolidado', recomendacion_proxima_sesion: 'Consolidar lo trabajado' },
+  ] as unknown as ReporteDetalleIntensivoApp[];
+  const historial = [
+    { fecha: '2026-11-29', modalidad: 'Intensivos', evaluacion_tecnica: { apoyo_exterior_presion: 'Consolidado', angulacion_inclinacion: 'En desarrollo', paralelismo: 'Consolidado' }, notas_habilidades: { angulacion_inclinacion: 'El siguiente paso es angular desde la entrada del viraje' }, mejoras_hoy: ['Angulación / inclinación'], prioridades_proxima_sesion: ['Angulación / inclinación'] },
+    { fecha: '2026-11-29', modalidad: 'Ocio', evaluacion_tecnica: { canteo: 'Necesita mejorar' } },
+    { fecha: '2026-11-08', modalidad: 'Ocio', evaluacion_tecnica: { canteo: 'Necesita mejorar' } },
+  ] as unknown as HistorialReporteAlumnoFichaApp[];
+  const completos = completarReportesIntensivo(vista, historial);
+  equal(completos[0].evaluacion_tecnica, undefined, 'un reporte de Ocio del mismo día no se mezcla');
+  equal(completos[1].evaluacion_tecnica?.angulacion_inclinacion, 'En desarrollo', 'habilidades del día 4');
+  equal(completarReportesIntensivo(vista, []), vista, 'sin historial no cambia nada');
+  const inf = informeFamiliaIntensivo({ registro, reportes: completos, dias, asistencia: {}, edicion: EDICION_VACIA });
+  equal(inf.objetivos.some((o) => o.estado === 'en_progreso' && /Angulaci/.test(o.texto)), true, 'objetivo en progreso: angulación');
+  const texto = JSON.stringify(datosParaIA(registro, completos, inf));
+  equal(texto.includes('angular desde la entrada del viraje'), true, 'nota por habilidad');
+  equal(texto.includes('"habilidades_valoradas"'), true, 'habilidades valoradas');
+  equal(texto.includes('prioridades_siguiente_sesion'), true, 'prioridades');
 });
 
 test('informe familia: alta tardía (caso Javier) no cuenta los días de antes', () => {
