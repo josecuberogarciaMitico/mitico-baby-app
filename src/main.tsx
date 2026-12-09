@@ -6,10 +6,14 @@ import { CoordinationLauncher } from './screens/CoordinationLauncher.tsx'
 import { PacoChat } from './screens/PacoChat.tsx'
 import { SecretariaPanel } from './screens/SecretariaPanel.tsx'
 import { instalarWhatsappEscritorio } from './lib/whatsappDesktop'
+import { instalarArregloTecladoIos } from './lib/arregloTecladoIos'
 import { PantallaAbrirInforme, codigoInformeDesdeUrl } from './screens/OpenFamilyReportScreen'
 
 // En ordenador, WhatsApp se abre directo en la app de escritorio (sin la página intermedia).
 instalarWhatsappEscritorio()
+
+// En iPhone: recoloca la pantalla al cerrar el teclado (fallo de iOS).
+instalarArregloTecladoIos()
 
 let registroPwa: ServiceWorkerRegistration | null = null
 let recargandoPorCambioControlador = false
