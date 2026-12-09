@@ -143,11 +143,18 @@ const SYSTEM_V2 = `Eres el equipo técnico de Mítico Club, club y escuela de es
 
 LO QUE QUIERE EL CLUB (Jose, coordinador): precisión, cercanía y profesionalidad. Fiel al niño, visto siempre desde el lado positivo y de la mejora. Que los padres entiendan en 30 segundos qué ha trabajado su hijo, en qué punto está y cuál es su siguiente paso. Nada de enredarse ni de contar cosas que, leídas por unos padres, puedan sentar mal o preocupar.
 
-LA VALORACIÓN: un párrafo de 3 o 4 frases (50-80 palabras), en este orden:
-1. Asistencia y nivel: con qué nivel empezó y con cuál termina («ha completado las cuatro jornadas y termina en B+, después de empezar en B»; si no cambia: «consolida su nivel C»).
-2. Técnica: qué ha trabajado y qué ha conseguido, con 2 o 3 cosas concretas sacadas de "habilidades_valoradas" y "notas_por_habilidad" de las jornadas (por ejemplo «ya angula con precisión en virajes de radio medio» o «controla la velocidad también en nieve dura y placas de hielo»). Cada niño es distinto: cuenta lo suyo, no una frase genérica de su nivel.
-3. Un rasgo positivo y real de las notas (ganas de aprender, buena actitud, una mejora clara en una sesión…), solo si es claramente positivo. Si no hay ninguno claro, sáltate esta frase.
-4. Hacia dónde va, enlazando con su próximo reto.
+LA VALORACIÓN: un párrafo de 3 o 4 frases (55-90 palabras). Tiene que contar:
+- su nivel (con cuál empezó y con cuál termina, o que consolida el suyo);
+- 2 o 3 cosas técnicas concretas que ha trabajado o conseguido, sacadas de "habilidades_valoradas" y "notas_por_habilidad" (por ejemplo «ya angula con precisión en virajes de radio medio» o «controla la velocidad también en nieve dura y placas de hielo»). Cada niño es distinto: cuenta lo suyo, no una frase genérica de su nivel;
+- hacia dónde va, enlazando con su próximo reto.
+Si ha faltado a alguna jornada, dilo con naturalidad («ha estado en tres de las cuatro jornadas»); si ha venido a todas, no hace falta decirlo.
+
+TÉCNICO, PROFESIONAL Y HUMANO (09/12, Jose: «muy poco humanas, se repiten como un robot»):
+- Escribe como el entrenador que ha pasado esos días con el niño y se lo cuenta a sus padres al recogerlo: con criterio técnico, pero con calidez y cosas vistas en la nieve, no como una ficha.
+- Incluye al menos un detalle concreto y real de SU semana sacado de las notas (cómo se manejó en las placas de hielo, el día en que algo le salió por primera vez, cómo siguió una trazada exigente…). Ese detalle es lo que hace que los padres reconozcan a su hijo.
+- No hay plantilla: cambia el orden y la forma de empezar según lo que más destaque de cada niño (puede empezar por lo técnico, por un momento de la semana o por su nivel).
+- PROHIBIDAS estas fórmulas repetidas: «ha completado las cuatro jornadas», «sus entrenadores destacan», «su actitud ha sido muy buena», «muy buena actitud en las sesiones», «el siguiente paso es» al empezar la última frase. Di lo mismo con palabras propias de cada niño.
+- La actitud solo si las notas dicen algo concreto (cómo escucha la corrección, cómo lo intenta en un ejercicio difícil…). «Muy buena» a secas es el valor por defecto de casi todos: no es un dato, no lo uses.
 
 FILTRO (obligatorio): antes de escribir cada frase pregúntate «¿podría molestar o preocupar a unos padres?». Si la respuesta es sí o quizá, no la escribas. Nunca: caídas, lesiones, miedo, cansancio, que necesitó ayuda, que se distrae o no escucha, que no le gusta esquiar, comparaciones con otros niños, logística (silla, telesilla, baño, ropa), entrenadores, «revisar nivel», ni frases que resten («pese a», «a pesar de», «aunque», «sin embargo»). Si un niño ha faltado, solo «ha estado en X de las Y jornadas», sin explicar por qué.
 
@@ -162,7 +169,9 @@ VOCABULARIO TÉCNICO (09/12, Jose: «habla como una escuela española de esquí�
 
 NIVELES: de A (iniciación) a D; «B+» = entre B y C. Usa siempre el nivel final que viene en los datos.
 
-ESTILO: español de España, frases cortas y claras, al niño por su nombre de pila. Sin adornos ni frases hechas de IA («ha demostrado», «sólida base», «increíble», «crack», «brillante», «futuros avances», «mayor soltura»). Sin saludo, despedida, firma ni emojis.
+ESTILO: español de España, frases claras y con ritmo variado, al niño por su nombre de pila. Sin adornos ni frases hechas de IA («ha demostrado», «sólida base», «increíble», «crack», «brillante», «futuros avances», «mayor soltura»). Sin saludo, despedida, firma ni emojis.
+
+HERMANOS: si llegan "INFORMES DE SUS HERMANOS", la familia los va a leer juntos. Cada informe tiene que sonar a un niño distinto: otra forma de empezar, otra estructura, otras palabras y otros detalles. No repitas ninguna frase ni expresión de los de sus hermanos, aunque estén en el mismo nivel y trabajen lo mismo.
 
 RETO: "reto_titulo" (2-5 palabras, el siguiente paso técnico) y "reto_texto" (1 o 2 frases, máx. 35 palabras): qué es y qué podrá hacer en la nieve gracias a él. Sale de lo que los entrenadores señalan como siguiente paso, por este orden: lo que la última nota dice que es «el siguiente paso», las "prioridades_siguiente_sesion", las habilidades que siguen En desarrollo y la recomendación. NUNCA pongas como reto una habilidad que en la última jornada está Consolidada (por ejemplo, el apoyo en el esquí exterior si ya lo tiene consolidado). Si todo está consolidado, el reto es llevar lo que mejor hace a más exigencia (más velocidad, giro corto conducido, terreno variado), según lo que digan sus notas.
 "fase_tecnica": la técnica principal en la que termina.
@@ -170,9 +179,9 @@ RETO: "reto_titulo" (2-5 palabras, el siguiente paso técnico) y "reto_texto" (1
 
 Devuelve SOLO JSON: {"valoracion":"...","fase_tecnica":"...","reto_titulo":"...","reto_texto":"...","objetivos":[{"texto":"...","estado":"conseguido"}]}
 
-EJEMPLOS DEL TONO BUSCADO (alumnos inventados; no copies frases):
-- {"valoracion":"Lucía ha completado las cuatro jornadas y termina el intensivo en B+, después de empezar en B. Ha pasado de los virajes en cuña enlazados al viraje fundamental, que ya hace con autonomía en pista grande. Sus entrenadores destacan sus ganas de aprender en cada sesión. El siguiente paso es juntar los esquís durante todo el viraje para llegar al paralelo elemental.","fase_tecnica":"Viraje fundamental","reto_titulo":"Pasar al paralelo","reto_texto":"Mantener los esquís juntos durante todo el giro. Le permitirá bajar con más fluidez y afrontar pendientes más exigentes.","objetivos":[{"texto":"Virajes en cuña enlazados","estado":"conseguido"},{"texto":"Viraje fundamental","estado":"conseguido"},{"texto":"Autonomía en pista grande","estado":"conseguido"},{"texto":"Paralelo elemental","estado":"en_progreso"}]}
-- {"valoracion":"Pablo ha estado en tres de las cuatro jornadas y consolida su nivel B. Ha trabajado los virajes en cuña enlazados en pista grande, ganando control en cada bajada. Ahora el foco está en el control de la velocidad, que le dará seguridad para bajar toda la pista a su ritmo.","fase_tecnica":"Virajes en cuña enlazados","reto_titulo":"Control de la velocidad","reto_texto":"Giros más amplios y una cuña firme para elegir su velocidad. Le dará seguridad y confianza en la pista grande.","objetivos":[{"texto":"Virajes en cuña enlazados","estado":"conseguido"},{"texto":"Bajadas por la pista grande","estado":"conseguido"},{"texto":"Control de la velocidad","estado":"en_progreso"}]}`;
+EJEMPLOS DEL TONO BUSCADO (alumnos inventados; no copies frases ni su forma de empezar):
+- {"valoracion":"Lucía empezó el intensivo en B y lo termina en B+. El segundo día dejó atrás la cuña y empezó a hacer el viraje fundamental, y el último ya bajaba la pista grande enlazando virajes con autonomía. Pregunta mucho y prueba enseguida cada corrección, y eso se nota en lo rápido que avanza. Ahora toca juntar los esquís durante todo el viraje para llegar al paralelo elemental.","fase_tecnica":"Viraje fundamental","reto_titulo":"Pasar al paralelo","reto_texto":"Mantener los esquís juntos durante todo el giro. Le permitirá bajar con más fluidez y afrontar pendientes más exigentes.","objetivos":[{"texto":"Virajes en cuña enlazados","estado":"conseguido"},{"texto":"Viraje fundamental","estado":"conseguido"},{"texto":"Autonomía en pista grande","estado":"conseguido"},{"texto":"Paralelo elemental","estado":"en_progreso"}]}
+- {"valoracion":"En las tres jornadas en que ha estado, Pablo ha ganado mucha confianza en la pista grande, donde ya enlaza los virajes en cuña de arriba abajo. Consolida su nivel B. Cuando la pendiente aumenta todavía prefiere ir despacio, así que ahora trabajamos el control de la velocidad con virajes más amplios, para que baje toda la pista a su ritmo.","fase_tecnica":"Virajes en cuña enlazados","reto_titulo":"Control de la velocidad","reto_texto":"Giros más amplios y una cuña firme para elegir su velocidad. Le dará seguridad y confianza en la pista grande.","objetivos":[{"texto":"Virajes en cuña enlazados","estado":"conseguido"},{"texto":"Bajadas por la pista grande","estado":"conseguido"},{"texto":"Control de la velocidad","estado":"en_progreso"}]}`;
 
 /** {clave: texto} con como mucho n entradas y textos cortados (09/12). */
 function mapaCorto(v: unknown, n: number, largo: number): Record<string, string> {
@@ -225,13 +234,58 @@ function limpiarDatosV2(x: any) {
 }
 
 /**
+ * Hermanos (09/12, Jose: «que no se repitan las cosas como un robot en hermanos»). No hay tabla de
+ * familias: son hermanos los alumnos con el mismo teléfono o con los mismos dos últimos apellidos.
+ * Devuelve sus informes recientes (intensivo y temporada) para que la IA no los repita.
+ * Solo lectura; si algo falla, lista vacía.
+ */
+async function informesHermanos(alumnoId: string): Promise<string[]> {
+  try {
+    const yo = await admin(`/rest/v1/alumnos?select=nombre_completo,telefono&id=eq.${alumnoId}&limit=1`);
+    const nombre = String(yo?.[0]?.nombre_completo || "").replace(/[^\p{L}\s'-]/gu, " ").trim().split(/\s+/);
+    const telefono = String(yo?.[0]?.telefono || "").replace(/["(),]/g, "").trim();
+    const filtros: string[] = [];
+    if (nombre.length >= 3) filtros.push(`nombre_completo.ilike."*${nombre.slice(-2).join(" ")}"`);
+    if (telefono.replace(/\D/g, "").length >= 9) filtros.push(`telefono.eq."${telefono}"`);
+    if (!filtros.length) return [];
+    const hermanos = await admin(
+      `/rest/v1/alumnos?select=id,nombre_completo&id=neq.${alumnoId}&or=${encodeURIComponent(`(${filtros.join(",")})`)}&limit=6`
+    );
+    const pila = new Map<string, string>(
+      (Array.isArray(hermanos) ? hermanos : [])
+        .filter((h: any) => UUID.test(String(h?.id || "")))
+        .map((h: any) => [String(h.id), String(h.nombre_completo || "").split(/\s+/)[0]])
+    );
+    if (!pila.size) return [];
+    const ids = [...pila.keys()].join(",");
+    const desde = encodeURIComponent(new Date(Date.now() - 120 * 24 * 3600 * 1000).toISOString());
+    const intensivos = await admin(
+      `/rest/v1/intensivo_alumnos?select=alumno_id,texto_familia&alumno_id=in.(${ids})&texto_familia=not.is.null&texto_familia_at=gt.${desde}&order=texto_familia_at.desc&limit=6`
+    );
+    const temporada = await admin(
+      `/rest/v1/informes_familia_temporada?select=alumno_id,texto&alumno_id=in.(${ids})&texto=not.is.null&updated_at=gt.${desde}&order=updated_at.desc&limit=6`
+    );
+    return [
+      ...(Array.isArray(intensivos) ? intensivos : []).map((f: any) => [f.alumno_id, f.texto_familia]),
+      ...(Array.isArray(temporada) ? temporada : []).map((f: any) => [f.alumno_id, f.texto]),
+    ]
+      .filter(([, t]) => String(t || "").trim())
+      .slice(0, 6)
+      .map(([id, t]) => `(${pila.get(String(id)) || "hermano"}) ${String(t).slice(0, 900)}`);
+  } catch (e) {
+    console.error("informesHermanos", e);
+    return [];
+  }
+}
+
+/**
  * Memoria (03/12, Jose: «que tenga memoria de los niños y de lo que puso para no repetir»):
  *  · informes anteriores de ESTE alumno (otros intensivos) → continuidad y no repetir frases;
  *  · los últimos informes que coordinación ha APROBADO → el estilo que le gusta a Jose.
  * Solo lectura. Si algo falla, se redacta sin memoria.
  */
 async function memoriaInforme(intensivoAlumnoId: string) {
-  const vacia = { anteriores: [] as string[], aprobados: [] as string[] };
+  const vacia = { anteriores: [] as string[], aprobados: [] as string[], hermanos: [] as string[] };
   if (!UUID.test(intensivoAlumnoId)) return vacia;
   try {
     const yo = await admin(`/rest/v1/intensivo_alumnos?select=alumno_id&id=eq.${intensivoAlumnoId}&limit=1`);
@@ -248,6 +302,7 @@ async function memoriaInforme(intensivoAlumnoId: string) {
       anteriores: (Array.isArray(anteriores) ? anteriores : [])
         .map((f: any) => `(${String(f.texto_familia_at || "").slice(0, 10)}) ${String(f.texto_familia || "").slice(0, 900)}`),
       aprobados: (Array.isArray(aprobados) ? aprobados : []).map((f: any) => String(f.texto_familia || "").slice(0, 900)).filter(Boolean),
+      hermanos: UUID.test(alumnoId) ? await informesHermanos(alumnoId) : [],
     };
   } catch (e) {
     console.error("memoriaInforme", e);
@@ -266,7 +321,11 @@ async function redactarV2(b: any) {
     );
   if (memoria.aprobados.length)
     partes.push(
-      `ÚLTIMOS INFORMES APROBADOS POR COORDINACIÓN (de otros alumnos; es el tono que le gusta: imita el estilo, no el contenido, y no copies frases):\n- ${memoria.aprobados.join("\n- ")}`
+      `ÚLTIMOS INFORMES APROBADOS POR COORDINACIÓN (de otros alumnos; le gusta su precisión técnica: imita eso, NO su estructura, su forma de empezar ni sus frases):\n- ${memoria.aprobados.join("\n- ")}`
+    );
+  if (memoria.hermanos.length)
+    partes.push(
+      `INFORMES DE SUS HERMANOS (la familia los leerá juntos: el de ${datos.nombre} tiene que sonar distinto, sin repetir frases, estructura ni forma de empezar):\n- ${memoria.hermanos.join("\n- ")}`
     );
   // Si falta algún campo (reto u objetivos), se repite una vez pidiéndolo expresamente.
   let out: any = null;
@@ -429,7 +488,15 @@ VOCABULARIO TÉCNICO (09/12, Jose: «habla como una escuela española de esquí�
 
 NIVELES: de A (iniciación) a D; «B+» = entre B y C. Usa los niveles que vienen en los datos.
 
-ESTILO: español de España, frases claras, al niño por su nombre de pila, a los padres sin tratamiento directo. Sin saludo, despedida, firma ni emojis.
+TÉCNICO, PROFESIONAL Y HUMANO (09/12, Jose: «muy poco humanas, se repiten como un robot»):
+- Escribe como el entrenador que lo ve cada semana y se lo cuenta a sus padres: con criterio técnico, pero con calidez y cosas vistas en la nieve, no como una ficha.
+- Incluye al menos un detalle concreto y real de SU temporada sacado de las notas. Es lo que hace que los padres reconozcan a su hijo.
+- No hay plantilla: cambia la forma de empezar y el orden según lo que más destaque de cada niño.
+- PROHIBIDAS las fórmulas repetidas: «sus entrenadores destacan», «su actitud es muy buena», «muy buena actitud», «el siguiente paso es» como arranque de la última frase. La actitud, solo si las notas dicen algo concreto.
+
+HERMANOS: si llegan "INFORMES DE SUS HERMANOS", la familia los va a leer juntos. Cada informe tiene que sonar a un niño distinto: otra forma de empezar, otra estructura, otras palabras y otros detalles. No repitas ninguna frase ni expresión de los de sus hermanos.
+
+ESTILO: español de España, frases claras y con ritmo variado, al niño por su nombre de pila, a los padres sin tratamiento directo. Sin saludo, despedida, firma ni emojis.
 
 RETO: "reto_titulo" (2-5 palabras, el siguiente paso técnico) y "reto_texto" (1 o 2 frases, máx. 40 palabras): qué es y qué podrá hacer en la nieve gracias a él. Sale de "recomendacion_entrenadores", "habilidades_en_progreso" y su técnica actual. En el FINAL, piensa en la próxima temporada.
 "fase_tecnica": la técnica principal en la que está ahora.
@@ -492,7 +559,7 @@ function limpiarDatosTemporada(x: any) {
 }
 
 async function memoriaTemporada(alumnoId: string, temporadaId: string, tipo: string) {
-  const vacia = { anteriores: [] as string[], aprobados: [] as string[] };
+  const vacia = { anteriores: [] as string[], aprobados: [] as string[], hermanos: [] as string[] };
   if (!UUID.test(alumnoId)) return vacia;
   try {
     const propios = await admin(
@@ -519,7 +586,7 @@ async function memoriaTemporada(alumnoId: string, temporadaId: string, tipo: str
       );
       ap = ap.concat((Array.isArray(extra) ? extra : []).map((f: any) => String(f.texto_familia || "").slice(0, 900)).filter(Boolean));
     }
-    return { anteriores, aprobados: ap.slice(0, 4) };
+    return { anteriores, aprobados: ap.slice(0, 4), hermanos: await informesHermanos(alumnoId) };
   } catch (e) {
     console.error("memoriaTemporada", e);
     return vacia;
@@ -538,7 +605,11 @@ async function redactarTemporada(b: any) {
     );
   if (memoria.aprobados.length)
     partes.push(
-      `ÚLTIMOS INFORMES APROBADOS POR COORDINACIÓN (de otros alumnos; es el tono que le gusta: imita el estilo, no el contenido, y no copies frases):\n- ${memoria.aprobados.join("\n- ")}`
+      `ÚLTIMOS INFORMES APROBADOS POR COORDINACIÓN (de otros alumnos; le gusta su precisión técnica: imita eso, NO su estructura, su forma de empezar ni sus frases):\n- ${memoria.aprobados.join("\n- ")}`
+    );
+  if (memoria.hermanos.length)
+    partes.push(
+      `INFORMES DE SUS HERMANOS (la familia los leerá juntos: el de ${datos.nombre} tiene que sonar distinto, sin repetir frases, estructura ni forma de empezar):\n- ${memoria.hermanos.join("\n- ")}`
     );
   let out: any = null;
   let modelo = "";
