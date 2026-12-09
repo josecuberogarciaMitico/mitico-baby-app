@@ -468,7 +468,7 @@ TIPO DE INFORME:
 - PUNTUAL: resumen de cómo va hasta hoy (lo ha pedido la familia).
 
 LA VALORACIÓN: dos párrafos (110-170 palabras en total) separados por un salto de línea (\n).
-Párrafo 1 · El recorrido: nivel con el que empezó la temporada y nivel actual («empezó la temporada en B+ y ya trabaja en C»; si no cambia: «consolida su nivel C»). Después, la evolución técnica usando "evolucion_por_tramos" y "lo_que_mas_ha_trabajado": qué se trabajó al principio y qué hace ahora, con conceptos concretos («en otoño el foco estuvo en el paralelismo y el apoyo en el esquí exterior; ahora ya conduce el giro con más presión»). Si los datos lo dicen, su autonomía en pista grande y en los remontes (percha y silla).
+Párrafo 1 · El recorrido: nivel con el que empezó la temporada y nivel actual, dicho cada vez de una forma distinta y no siempre al principio. Después, la evolución técnica usando "evolucion_por_tramos" y "lo_que_mas_ha_trabajado": qué se trabajó al principio y qué hace ahora, con conceptos concretos («en otoño el foco estuvo en el paralelismo y el apoyo en el esquí exterior; ahora ya conduce el giro con más presión»). Si los datos lo dicen, su autonomía en pista grande y en los remontes (percha y silla).
 Párrafo 2 · Cómo es en la nieve y hacia dónde va: un rasgo positivo y real ("actitud_habitual" o una nota claramente positiva), solo si es claramente positivo. Si "encaje_en_su_grupo" dice que va por delante de su grupo, puedes decir que está preparado para retos más exigentes. Termina con el siguiente paso, enlazado con su reto.
 
 PROHIBIDO (obligatorio):
@@ -492,7 +492,8 @@ TÉCNICO, PROFESIONAL Y HUMANO (09/12, Jose: «muy poco humanas, se repiten como
 - Escribe como el entrenador que lo ve cada semana y se lo cuenta a sus padres: con criterio técnico, pero con calidez y cosas vistas en la nieve, no como una ficha.
 - Incluye al menos un detalle concreto y real de SU temporada sacado de las notas. Es lo que hace que los padres reconozcan a su hijo.
 - No hay plantilla: cambia la forma de empezar y el orden según lo que más destaque de cada niño.
-- PROHIBIDAS las fórmulas repetidas: «sus entrenadores destacan», «su actitud es muy buena», «muy buena actitud», «el siguiente paso es» como arranque de la última frase. La actitud, solo si las notas dicen algo concreto.
+- PROHIBIDAS las fórmulas repetidas (09/12, salían en todos): empezar con «X empezó la temporada en… y ya trabaja en…», «de enero a final de temporada», «de aquí a final de temporada», «es el camino para», «sus entrenadores destacan», «su actitud es muy buena», «muy buena actitud», «el siguiente paso es». Di lo mismo con palabras propias de cada niño. La actitud, solo si las notas dicen algo concreto.
+- Breve y al grano: mejor un detalle bien contado que una lista de todas las habilidades.
 
 HERMANOS: si llegan "INFORMES DE SUS HERMANOS", la familia los va a leer juntos. Cada informe tiene que sonar a un niño distinto: otra forma de empezar, otra estructura, otras palabras y otros detalles. No repitas ninguna frase ni expresión de los de sus hermanos.
 
@@ -504,8 +505,8 @@ RETO: "reto_titulo" (2-5 palabras, el siguiente paso técnico) y "reto_texto" (1
 
 Devuelve SOLO JSON: {"valoracion":"...","fase_tecnica":"...","reto_titulo":"...","reto_texto":"...","objetivos":[{"texto":"...","estado":"conseguido"}]}
 
-EJEMPLO DEL TONO (alumna inventada, Navidad; no copies frases):
-{"valoracion":"Carla empezó la temporada en B+ y ya trabaja en C dentro de su grupo estable de los sábados. En los primeros meses el trabajo se centró en el paralelismo y en el apoyo sobre el esquí exterior, que es lo que da estabilidad al giro; ahora encadena giros en paralelo con un ritmo mucho más regular y se mueve sola por la pista grande y en percha y silla.\nEs una esquiadora constante, que escucha la corrección y la lleva a la siguiente bajada. De aquí a final de temporada el foco estará en el canteo: apoyar el canto del esquí para conducir el viraje en lugar de derraparlo.","fase_tecnica":"Paralelo elemental","reto_titulo":"Canteo en el giro","reto_texto":"Conducir el viraje sobre el canto, sin derrapar. Le dará control a más velocidad y en pendientes más exigentes.","objetivos":[{"texto":"Paralelismo","estado":"conseguido"},{"texto":"Apoyo en el esquí exterior","estado":"conseguido"},{"texto":"Ritmo en el giro","estado":"en_progreso"},{"texto":"Canteo","estado":"en_progreso"}]}`;
+EJEMPLO DEL TONO (alumna inventada, Navidad; no copies frases ni su forma de empezar):
+{"valoracion":"Los sábados de octubre Carla todavía abría un poco la cuña al cambiar de giro; hoy encadena los virajes en paralelo y ha pasado de B+ a C en su grupo estable. En los primeros meses el trabajo se centró en el paralelismo y en el apoyo sobre el esquí exterior, que es lo que da estabilidad al giro; ahora encadena giros en paralelo con un ritmo mucho más regular y se mueve sola por la pista grande y en percha y silla.\nEs una esquiadora constante, que escucha la corrección y la lleva a la siguiente bajada. Ahora el foco está en el canteo: apoyar el canto del esquí para conducir el viraje en lugar de derraparlo.","fase_tecnica":"Paralelo elemental","reto_titulo":"Canteo en el giro","reto_texto":"Conducir el viraje sobre el canto, sin derrapar. Le dará control a más velocidad y en pendientes más exigentes.","objetivos":[{"texto":"Paralelismo","estado":"conseguido"},{"texto":"Apoyo en el esquí exterior","estado":"conseguido"},{"texto":"Ritmo en el giro","estado":"en_progreso"},{"texto":"Canteo","estado":"en_progreso"}]}`;
 
 const ESQUEMA_TEMPORADA = {
   type: "object",
