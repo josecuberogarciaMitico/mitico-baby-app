@@ -52,6 +52,7 @@ import type { SesionPlan } from './sinColocarPlanner';
 import { notifyGroupChangedAndRequestReconfirmation } from './groupChangeNotification';
 import { abrirFichaAlumno } from '../students/studentFichaStore';
 import { familyWhatsappUrl } from '../../core/students/masterStudent';
+import { TRAINER_SWAP_RPC, trainerSwapOptions } from '../../core/trainers/trainerOperations';
 import {
   sessionTrainerCoverage,
   type AgendaTrainerAssignmentRow,
@@ -576,6 +577,40 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
     sesionAlumnoId: string;
   } | null>(null);
 
+  // 10/12 (Jose): intercambiar el entrenador principal con otro grupo de la
+  // sesión sin despublicar. Si ya lo ha hablado con ellos: sin avisos y los dos
+  // confirmados. Si no: se usa el aviso de siempre (push y reconfirmación).
+  async function intercambiarEntrenadorGrupoAgenda(grupo: AgendaGrupoSesionApp, otroGrupoId: string) {
+    const lista = agendaGruposSesion as AgendaGrupoSesionApp[];
+    const otro = lista.find((g) => g.grupo_id === otroGrupoId);
+    if (!grupo.grupo_id || !otro) return;
+    const numero = (g: AgendaGrupoSesionApp) => `Grupo ${lista.indexOf(g) + 1}`;
+    const n1 = nombreEntrenadorAgenda(grupo.entrenador_id, grupo.entrenador);
+    const n2 = nombreEntrenadorAgenda(otro.entrenador_id, otro.entrenador);
+    if (!window.confirm(`¿Intercambiar entrenadores?\n\n${n1}: pasa de ${numero(grupo)} a ${numero(otro)}.\n${n2}: pasa de ${numero(otro)} a ${numero(grupo)}.\n\nLos grupos siguen publicados.`)) return;
+    const avisar = (grupo.publicado || otro.publicado) && !window.confirm(
+      `¿Ya lo has hablado con ${n1} y ${n2}?\n\nAceptar: no se avisa a nadie y los dos quedan confirmados.\nCancelar: se les avisa por Push y tendrán que volver a confirmar.`
+    );
+    setError('');
+    try {
+      await ejecutarFuncionAuthJson(TRAINER_SWAP_RPC, { p_grupo_a: grupo.grupo_id, p_grupo_b: otro.grupo_id, p_confirmar: !avisar });
+      if (avisar) {
+        for (const g of [grupo, otro].filter((x) => x.publicado)) {
+          const aviso = await notifyGroupChangedAndRequestReconfirmation({
+            groupId: g.grupo_id, runFunction: ejecutarFuncionAuthJson, sendPush: ejecutarPushMiticoApp,
+            reload: async () => undefined, confirm: () => true, notify: () => undefined,
+          });
+          if (aviso.pushFailed) setError(`Intercambio hecho, pero no salió el Push de ${numero(g)}. Lo verán como pendiente en su vista.`);
+        }
+      }
+      if (agendaSesionActivaId) await cargarDetalleSesionAgenda(agendaSesionActivaId);
+      await cargarAgendaOperativaDirecta();
+      await cargarAsignacionesEntrenadoresSemana();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo intercambiar los entrenadores.');
+    }
+  }
+
   // 06/11: tercer entrenador de un grupo (pone, cambia o quita).
   async function cambiarTercerEntrenadorGrupoAgenda(grupo: AgendaGrupoSesionApp, nuevoId: string) {
     if (!grupo.grupo_id) return;
@@ -962,6 +997,13 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
       grupos: [
         { etiqueta: excepcionales.length ? 'Con disponibilidad' : undefined, opciones: disponibles.map((e) => aOpcion(e)) },
         { etiqueta: 'Otros (asignación excepcional)', opciones: excepcionales.map((e) => aOpcion(e, 'x:')) },
+        {
+          etiqueta: 'Intercambiar con otro grupo',
+          opciones: trainerSwapOptions(agendaGruposSesion, grupo.grupo_id).map((o) => ({
+            valor: `swap:${o.groupId}`,
+            texto: `${nombreEntrenadorAgenda(o.trainerId)} (Grupo ${o.position})`,
+          })),
+        },
         { opciones: principal ? [{ valor: '__quitar', texto: 'Quitar entrenador' }] : [] },
       ],
     };
@@ -1016,6 +1058,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
     if (!grupo) return;
     if (accion === 'entrenador') {
       if (valor === '__quitar') void cambiarEntrenadorGrupoAgenda(grupo, '', false);
+      else if (valor.startsWith('swap:')) void intercambiarEntrenadorGrupoAgenda(grupo, valor.slice(5));
       else if (valor.startsWith('x:')) void cambiarEntrenadorGrupoAgenda(grupo, valor.slice(2), true);
       else void cambiarEntrenadorGrupoAgenda(grupo, valor, false);
     } else if (accion === 'segundo') {

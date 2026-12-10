@@ -3,6 +3,7 @@ import {
   collectGroupTrainers,
   entrenadorFormInicial,
   primaryTrainerChangePlan,
+  trainerSwapOptions,
   responsableAutomaticoReporteApp,
   supportTrainerChangeIssue,
   trainerNamesForGroup,
@@ -86,6 +87,23 @@ test('planifica cambio normal o excepcional y solo avisa si estaba publicado', (
   }), 'mismo entrenador');
 });
 
+test('grupo publicado ya hablado con el nuevo: sin push y se confirma', () => {
+  const silencioso = primaryTrainerChangePlan({
+    groupId: 'g1', published: true, previousTrainerId: 'p', newTrainerId: 'n', exceptional: false, alreadyAgreed: true,
+  });
+  equal(silencioso.notifyPublishedChange, false, 'sin push');
+  equal(silencioso.confirmParams?.p_entrenador_id, 'n', 'confirma al nuevo');
+  const normal = primaryTrainerChangePlan({
+    groupId: 'g1', published: true, previousTrainerId: 'p', newTrainerId: 'n', exceptional: false, alreadyAgreed: false,
+  });
+  equal(normal.notifyPublishedChange, true, 'como antes');
+  equal(normal.confirmParams, null, 'sin confirmar');
+  const sinPublicar = primaryTrainerChangePlan({
+    groupId: 'g1', published: false, previousTrainerId: 'p', newTrainerId: 'n', exceptional: false, alreadyAgreed: true,
+  });
+  equal(sinPublicar.confirmParams, null, 'en preparación no confirma');
+});
+
 test('el formulario inicial no comparte especialidades mutables', () => {
   const first = entrenadorFormInicial();
   const second = entrenadorFormInicial();
@@ -121,4 +139,19 @@ test('botón de chaqueta: principal y apoyo del grupo con su estado', () => {
   const con3 = groupTrainersJacket({ entrenador_id: 'b', entrenador_apoyo_id: 'c', entrenador_tercero_id: 'd' },
     [...trainers, { entrenador_id: 'd', nombre_completo: 'SARA VIBEKE', chaqueta_entregada: false }]);
   equal(con3.map((t) => t.nombre_completo).join(','), 'ALFONSO JORDAN,MACARENA SECO,SARA VIBEKE', 'tercero también');
+});
+
+test('intercambio: solo grupos con otro principal y sin cruces de 2.º entrenador', () => {
+  const grupos = [
+    { grupo_id: 'g1', entrenador_id: 'a' },
+    { grupo_id: 'g2', entrenador_id: 'b' },
+    { grupo_id: 'g3', entrenador_id: null },
+    { grupo_id: 'g4', entrenador_id: 'c', entrenador_apoyo_id: 'a' },
+    { grupo_id: 'g5', entrenador_id: 'd', entrenador_tercero_id: null },
+  ];
+  const opciones = trainerSwapOptions(grupos, 'g1');
+  equal(opciones.map((o) => o.groupId).join(','), 'g2,g5', 'g3 sin entrenador y g4 con a de 2.º fuera');
+  equal(opciones[0].position, 2, 'número que ve coordinación');
+  equal(trainerSwapOptions([{ grupo_id: 'g1', entrenador_id: 'a', entrenador_apoyo_id: 'b' }, { grupo_id: 'g2', entrenador_id: 'b' }], 'g1').length, 0, 'b ya es 2.º de g1');
+  equal(trainerSwapOptions(grupos, 'g3').length, 0, 'grupo sin entrenador no intercambia');
 });

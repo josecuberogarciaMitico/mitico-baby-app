@@ -113,16 +113,52 @@ export function primaryTrainerChangePlan(input: {
   previousTrainerId?: string | null;
   newTrainerId: string;
   exceptional: boolean;
+  /** Grupo publicado y Jose ya lo ha hablado con el nuevo (10/12): sin push y ya confirmado. */
+  alreadyAgreed?: boolean;
 }) {
   if (!input.groupId || !input.newTrainerId) throw new Error('Falta grupo o entrenador de destino.');
   if (input.previousTrainerId === input.newTrainerId) throw new Error('El entrenador ya está asignado al grupo.');
+  const silent = Boolean(input.published && input.alreadyAgreed);
   return {
     rpc: input.exceptional ? 'cambiar_entrenador_grupo_excepcional_app' : 'cambiar_entrenador_grupo_app',
     params: { p_grupo_id: input.groupId, p_entrenador_id: input.newTrainerId },
-    notifyPublishedChange: Boolean(input.published && input.previousTrainerId),
+    notifyPublishedChange: Boolean(input.published && input.previousTrainerId && !silent),
     previousTrainerId: input.previousTrainerId || '',
+    confirmParams: silent ? { p_grupo_id: input.groupId, p_entrenador_id: input.newTrainerId } : null,
   } as const;
 }
+
+/**
+ * 10/12 (Jose): intercambiar el entrenador principal con otro grupo de la misma
+ * sesión, sin despublicar. Devuelve los grupos con los que se puede cambiar:
+ * con principal distinto y sin que ninguno de los dos sea 2.º/3.º del otro grupo.
+ * `position` es el número que ve coordinación (posición en la sesión).
+ */
+type GrupoIntercambio = {
+  grupo_id: string;
+  entrenador_id?: string | null;
+  entrenador_apoyo_id?: string | null;
+  entrenador_tercero_id?: string | null;
+};
+
+export function trainerSwapOptions(groups: GrupoIntercambio[], currentGroupId: string) {
+  const actual = groups.find((g) => g.grupo_id === currentGroupId);
+  const principal = actual?.entrenador_id || '';
+  if (!actual || !principal) return [];
+  const extras = (g: GrupoIntercambio) => [g.entrenador_apoyo_id, g.entrenador_tercero_id].filter(Boolean);
+  return groups
+    .map((g, i) => ({ groupId: g.grupo_id, trainerId: g.entrenador_id || '', position: i + 1, grupo: g }))
+    .filter(({ groupId, trainerId, grupo }) =>
+      groupId !== currentGroupId &&
+      Boolean(trainerId) &&
+      trainerId !== principal &&
+      !extras(actual).includes(trainerId) &&
+      !extras(grupo).includes(principal)
+    )
+    .map(({ groupId, trainerId, position }) => ({ groupId, trainerId, position }));
+}
+
+export const TRAINER_SWAP_RPC = 'intercambiar_entrenadores_grupos_app';
 
 /**
  * Trabajo en pista · recordatorio de chaquetas (igual que el de camisetas rosas).

@@ -15935,7 +15935,7 @@ Confirma solo si los padres han aceptado el cambio de día/horario.`
             nuevoEntrenador?.nombre_completo || 'este entrenador'
           }?
 
-El grupo YA está publicado. El entrenador anterior dejará de verlo, el nuevo lo verá como pendiente de confirmar y se intentará avisar a ambos por Push.${textoExcepcional}`
+El grupo YA está publicado y seguirá publicado. El entrenador anterior dejará de verlo. Después te preguntaré si ya lo has hablado con el nuevo.${textoExcepcional}`
         : `¿Cambiar el entrenador de ${grupo.nombre_grupo} a ${
             nuevoEntrenador?.nombre_completo || 'este entrenador'
           }?
@@ -15945,12 +15945,17 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
 
     if (!confirmar) return;
 
+    const yaHablado = Boolean(grupo.publicado) && window.confirm(
+      `¿Ya lo has hablado con ${nuevoEntrenador?.nombre_completo || 'el nuevo entrenador'} y te ha confirmado que viene?\n\nAceptar: no se envía ningún Push y queda ya confirmado.\nCancelar: se avisa por Push a los dos y el nuevo tendrá que confirmar.`
+    );
+
     const planCambio = primaryTrainerChangePlan({
       groupId: grupo.grupo_id,
       published: Boolean(grupo.publicado),
       previousTrainerId: grupo.entrenador_id,
       newTrainerId: nuevoEntrenadorId,
       exceptional: esAsignacionExcepcional,
+      alreadyAgreed: yaHablado,
     });
 
     setCargando(true);
@@ -15958,6 +15963,7 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
 
     try {
       await ejecutarFuncion(planCambio.rpc, planCambio.params);
+      if (planCambio.confirmParams) await ejecutarFuncion('confirmar_grupo_entrenador_app', planCambio.confirmParams);
 
       if (planCambio.notifyPublishedChange) {
         await notificarCambioEntrenadorGrupoPublicadoPushApp(
