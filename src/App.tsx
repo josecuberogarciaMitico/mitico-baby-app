@@ -647,6 +647,7 @@ const UserAccessScreen = pantallaDiferida(() => import('./features/admin/UserAcc
 const OcioEvaluationsScreen = pantallaDiferida(() => import('./features/ocio/OcioEvaluationsScreen').then((m) => m.OcioEvaluationsScreen));
 const WhatsAppManagementScreen = pantallaDiferida(() => import('./features/communications/WhatsAppManagementScreen').then((m) => m.WhatsAppManagementScreen));
 const BillingScreen = pantallaDiferida(() => import('./features/billing/BillingScreen').then((m) => m.BillingScreen));
+const SaludAppScreen = pantallaDiferida(() => import('./features/salud/SaludAppScreen').then((m) => m.SaludAppScreen));
 
 type ModalidadAnalisisAdminApp = 'BABY' | 'OCIO' | 'INTENSIVOS';
 
@@ -1240,6 +1241,8 @@ function IconoNavegacionApp({ tipo }: { tipo: string }) {
       return <svg {...comun}><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>;
     case 'accesos':
       return <svg {...comun}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>;
+    case 'salud':
+      return <svg {...comun}><path d="M3 12h4l2-5 4 10 2-5h6"/></svg>;
     default:
       return <svg {...comun}><circle cx="12" cy="12" r="9"/></svg>;
   }
@@ -1319,6 +1322,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
     | 'intensivos'
     | 'mensajes'
     | 'bandejaWhatsapp'
+    | 'saludApp'
   >(esEntrenadorApp ? 'entrenador' : 'inicio');
 
   const contenidoPantallaRef = useRef<HTMLDivElement | null>(null);
@@ -20205,6 +20209,12 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
                       <span>Bandeja WhatsApp<WhatsAppSinLeerBadge /></span>
                     </button>
                   )}
+                  {perfilUsuario?.rol === 'coordinador_jefe' && (
+                    <button className={`mitico-nav-item ${pantalla === 'saludApp' ? 'is-active' : ''}`} onClick={() => abrirPantallaConScroll('saludApp')}>
+                      <IconoNavegacionApp tipo="salud" />
+                      <span>Salud de la app</span>
+                    </button>
+                  )}
                 </div>
 
                 <div className="mitico-nav-group">
@@ -21747,6 +21757,7 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
       )}
       {pantalla === 'mensajes' && <PantallaMensajesInternos entrenadores={entrenadores} soloLectura={esSoloConsultaUsuarioApp} />}
       {pantalla === 'bandejaWhatsapp' && perfilUsuario?.rol === 'coordinador_jefe' && <WhatsAppBandeja />}
+      {pantalla === 'saludApp' && perfilUsuario?.rol === 'coordinador_jefe' && <SaludAppScreen />}
       {pantalla === 'reportes' && (
         <ReportsScreen
           ctx={{
