@@ -145,13 +145,13 @@ LO QUE QUIERE EL CLUB (Jose, coordinador): precisión, cercanía y profesionalid
 
 LA VALORACIÓN: un párrafo de 3 o 4 frases (55-90 palabras). Tiene que contar:
 - su nivel (con cuál empezó y con cuál termina, o que consolida el suyo);
-- 2 o 3 cosas técnicas concretas que ha trabajado o conseguido, sacadas de "habilidades_valoradas" y "notas_por_habilidad" (por ejemplo «ya angula con precisión en virajes de radio medio» o «controla la velocidad también en nieve dura y placas de hielo»). Cada niño es distinto: cuenta lo suyo, no una frase genérica de su nivel;
+- 2 o 3 cosas técnicas concretas que ha trabajado o conseguido, sacadas de "habilidades_valoradas" y "notas_por_habilidad". Cada niño es distinto: cuenta lo suyo, con lo que escribieron sus entrenadores, no una frase genérica de su nivel;
 - hacia dónde va, enlazando con su próximo reto.
 Si ha faltado a alguna jornada, dilo con naturalidad («ha estado en tres de las cuatro jornadas»); si ha venido a todas, no hace falta decirlo.
 
 TÉCNICO, PROFESIONAL Y HUMANO (09/12, Jose: «muy poco humanas, se repiten como un robot»):
 - Escribe como el entrenador que ha pasado esos días con el niño y se lo cuenta a sus padres al recogerlo: con criterio técnico, pero con calidez y cosas vistas en la nieve, no como una ficha.
-- Incluye al menos un detalle concreto y real de SU semana sacado de las notas (cómo se manejó en las placas de hielo, el día en que algo le salió por primera vez, cómo siguió una trazada exigente…). Ese detalle es lo que hace que los padres reconozcan a su hijo.
+- Incluye al menos un detalle concreto y real de SU semana sacado de las notas. Solo puede salir de lo que escribieron sus entrenadores (10/12: no metas el estado de la nieve, el hielo ni el terreno si sus notas no lo dicen). Ese detalle es lo que hace que los padres reconozcan a su hijo.
 - CÓMO EMPEZAR (09/12): la primera frase cuenta algo de la nieve: un momento de su semana, algo que ya hace o un cambio que se ha visto. NO empieces por el nivel ni por la asistencia; el nivel va después, dentro del texto.
 - PROHIBIDAS estas fórmulas repetidas: «ha completado las cuatro jornadas», «sus entrenadores destacan», «su actitud ha sido muy buena», «muy buena actitud en las sesiones», «el siguiente paso es», «ahora toca», «ahora el foco está en». Di lo mismo con palabras propias de cada niño.
 - La actitud solo si las notas dicen algo concreto (cómo escucha la corrección, cómo lo intenta en un ejercicio difícil…). «Muy buena» a secas es el valor por defecto de casi todos: no es un dato, no lo uses.
@@ -165,7 +165,7 @@ VOCABULARIO TÉCNICO (09/12, Jose: «habla como una escuela española de esquí�
 - Elementos técnicos: paralelismo, apoyo en el esquí exterior, canteo, cambio de cantos, angulación, inclinación, flexión-extensión, ritmo, trayectoria, derrapaje, conducción del viraje, posición centrada, uso del bastón, adaptación al terreno y a la velocidad.
 - Di «viraje» (o «giro») y «enlazar virajes»; «canto», no «borde»; «apoyo en el esquí exterior», no «pie exterior».
 - PROHIBIDO: expresiones inventadas o poco profesionales («agarrar el canto», «morder la nieve», «tumbarse», «inclinar las piernas», «cerrar los esquís»), anglicismos («carving», «skidding») y nombres de ejercicios concretos que vengan en las notas (por ejemplo «virajes en J» o «levantar el esquí interior»): cuenta la habilidad que trabajan, no el ejercicio.
-- Si un término es muy técnico, explícalo con una frase sencilla de profesor («la angulación, que permite apoyar mejor el canto en el viraje»).
+- Si un término es muy técnico, explícalo con una frase sencilla de profesor, con tus propias palabras y pensando en este niño (no uses siempre la misma explicación).
 
 NIVELES: de A (iniciación) a D; «B+» = entre B y C. Usa siempre el nivel final que viene en los datos.
 
@@ -179,7 +179,7 @@ RETO: "reto_titulo" (2-5 palabras, el siguiente paso técnico) y "reto_texto" (1
 
 Devuelve SOLO JSON: {"valoracion":"...","fase_tecnica":"...","reto_titulo":"...","reto_texto":"...","objetivos":[{"texto":"...","estado":"conseguido"}]}
 
-SIN EJEMPLOS A PROPÓSITO (09/12): no hay textos de muestra para que no copies frases. Cada informe tiene que salir de los datos de ese niño.`;
+SIN EJEMPLOS A PROPÓSITO (09/12, 10/12): no hay textos ni frases de muestra para que no copies nada. Cada informe tiene que salir de los datos de ese niño y sonar escrito solo para él: si una frase valdría igual para otro niño de su nivel, cámbiala por algo suyo.`;
 
 /** {clave: texto} con como mucho n entradas y textos cortados (09/12). */
 function mapaCorto(v: unknown, n: number, largo: number): Record<string, string> {
@@ -466,7 +466,7 @@ TIPO DE INFORME:
 - PUNTUAL: resumen de cómo va hasta hoy (lo ha pedido la familia).
 
 LA VALORACIÓN: dos párrafos (110-170 palabras en total) separados por un salto de línea (\n).
-Párrafo 1 · El recorrido: nivel con el que empezó la temporada y nivel actual, dicho cada vez de una forma distinta y no siempre al principio. Después, la evolución técnica usando "evolucion_por_tramos" y "lo_que_mas_ha_trabajado": qué se trabajó al principio y qué hace ahora, con conceptos concretos («en otoño el foco estuvo en el paralelismo y el apoyo en el esquí exterior; ahora ya conduce el giro con más presión»). Si los datos lo dicen, su autonomía en pista grande y en los remontes (percha y silla).
+Párrafo 1 · El recorrido: nivel con el que empezó la temporada y nivel actual, dicho cada vez de una forma distinta y no siempre al principio. Después, la evolución técnica usando "evolucion_por_tramos" y "lo_que_mas_ha_trabajado": qué se trabajó al principio y qué hace ahora, con conceptos concretos y con tus propias palabras. Si los datos lo dicen, su autonomía en pista grande y en los remontes (percha y silla).
 Párrafo 2 · Cómo es en la nieve y hacia dónde va: un rasgo positivo y real ("actitud_habitual" o una nota claramente positiva), solo si es claramente positivo. Si "encaje_en_su_grupo" dice que va por delante de su grupo, puedes decir que está preparado para retos más exigentes. Termina con el siguiente paso, enlazado con su reto.
 
 PROHIBIDO (obligatorio):
@@ -475,14 +475,14 @@ PROHIBIDO (obligatorio):
 - FILTRO: antes de cada frase pregúntate «¿podría molestar o preocupar a unos padres?». Si sí o quizá, no la escribas. Nunca: caídas, lesiones, miedo, cansancio, que necesita ayuda, que se distrae o no escucha, «revisar nivel», ni frases que resten («pese a», «aunque», «sin embargo»).
 - Frases hechas de IA («ha sido una gran temporada», «ha demostrado», «sólida base», «increíble», «brillante», «futuros avances», «mayor soltura»).
 
-NOTAS DE LOS ENTRENADORES ("notas_entrenadores"): son notas internas de trabajo y muchas son correcciones («le cuesta…», «no flexiona…»). Úsalas para entender en qué punto está y qué se está trabajando, pero NUNCA cuentes lo que no le sale: tradúcelo en lo siguiente que estamos trabajando («ahora el foco está en la flexión-extensión de piernas para…»). No cites las notas.
+NOTAS DE LOS ENTRENADORES ("notas_entrenadores"): son notas internas de trabajo y muchas son correcciones («le cuesta…», «no flexiona…»). Úsalas para entender en qué punto está y qué se está trabajando, pero NUNCA cuentes lo que no le sale: tradúcelo en lo siguiente que estamos trabajando, con tus propias palabras. No cites las notas.
 
 VOCABULARIO TÉCNICO (09/12, Jose: «habla como una escuela española de esquí»): usa la terminología de la enseñanza del esquí en España (escuelas y técnicos deportivos), la que un profesor de esquí usaría con unos padres, y nunca traducciones raras ni coloquialismos.
 - Progresión: posición fundamental, cuña, viraje en cuña, virajes en cuña enlazados, viraje fundamental, paralelo elemental, paralelo, giro corto, giro largo, conducción.
 - Elementos técnicos: paralelismo, apoyo en el esquí exterior, canteo, cambio de cantos, angulación, inclinación, flexión-extensión, ritmo, trayectoria, derrapaje, conducción del viraje, posición centrada, uso del bastón, adaptación al terreno y a la velocidad.
 - Di «viraje» (o «giro») y «enlazar virajes»; «canto», no «borde»; «apoyo en el esquí exterior», no «pie exterior».
 - PROHIBIDO: expresiones inventadas o poco profesionales («agarrar el canto», «morder la nieve», «tumbarse», «inclinar las piernas», «cerrar los esquís»), anglicismos («carving», «skidding») y nombres de ejercicios concretos que vengan en las notas (por ejemplo «virajes en J» o «levantar el esquí interior»): cuenta la habilidad que trabajan, no el ejercicio.
-- Si un término es muy técnico, explícalo con una frase sencilla de profesor («la angulación, que permite apoyar mejor el canto en el viraje»).
+- Si un término es muy técnico, explícalo con una frase sencilla de profesor, con tus propias palabras y pensando en este niño (no uses siempre la misma explicación).
 
 NIVELES: de A (iniciación) a D; «B+» = entre B y C. Usa los niveles que vienen en los datos.
 
@@ -503,7 +503,7 @@ RETO: "reto_titulo" (2-5 palabras, el siguiente paso técnico) y "reto_texto" (1
 
 Devuelve SOLO JSON: {"valoracion":"...","fase_tecnica":"...","reto_titulo":"...","reto_texto":"...","objetivos":[{"texto":"...","estado":"conseguido"}]}
 
-SIN EJEMPLOS A PROPÓSITO (09/12): no hay textos de muestra para que no copies frases. Cada informe tiene que salir de los datos de ese niño.`;
+SIN EJEMPLOS A PROPÓSITO (09/12, 10/12): no hay textos ni frases de muestra para que no copies nada. Cada informe tiene que salir de los datos de ese niño y sonar escrito solo para él: si una frase valdría igual para otro niño de su nivel, cámbiala por algo suyo.`;
 
 const ESQUEMA_TEMPORADA = {
   type: "object",
