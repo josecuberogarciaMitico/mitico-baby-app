@@ -1,0 +1,152 @@
+/* 05/12/2026 · Panel «Salud de la app» (SaludAppScreen.tsx). */
+.salud-app {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.salud-cabecera {
+  border-radius: 20px;
+  padding: 18px 18px 16px;
+  color: #fff;
+  display: grid;
+  gap: 6px;
+  background: linear-gradient(135deg, #1e1b4b 0%, #312e81 60%, #4338ca 100%);
+}
+.salud-cabecera--verde { background: linear-gradient(135deg, #064e3b 0%, #047857 60%, #059669 100%); }
+.salud-cabecera--ambar { background: linear-gradient(135deg, #78350f 0%, #b45309 60%, #d97706 100%); }
+.salud-cabecera--rojo { background: linear-gradient(135deg, #7f1d1d 0%, #b91c1c 60%, #dc2626 100%); }
+
+.salud-cabecera h2 {
+  margin: 0;
+  font-size: 26px;
+}
+.salud-cabecera__antetitulo {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  opacity: 0.8;
+}
+.salud-cabecera__titular {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+.salud-cabecera__pie {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  opacity: 0.95;
+}
+.salud-cabecera__pie button {
+  min-height: 40px;
+  padding: 6px 16px;
+  border-radius: 12px;
+  border: none;
+  background: #fff;
+  color: #0f172a;
+  font-weight: 900;
+  cursor: pointer;
+}
+.salud-cabecera__pie button:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+.salud-error {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  font-weight: 700;
+}
+
+.salud-bloques {
+  display: grid;
+  gap: 10px;
+}
+
+.salud-bloque {
+  border-radius: 16px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  overflow: hidden;
+}
+.salud-bloque--ambar { border-color: #fcd34d; }
+.salud-bloque--rojo { border-color: #fca5a5; }
+
+.salud-bloque summary {
+  cursor: pointer;
+  padding: 12px 14px;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 4px 10px;
+}
+.salud-bloque__titulo {
+  font-weight: 900;
+  color: #0f172a;
+  min-width: 0;
+}
+.salud-bloque__resumen {
+  grid-column: 2 / -1;
+  color: #475569;
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+
+.salud-etiqueta {
+  font-size: 12px;
+  font-weight: 900;
+  padding: 2px 10px;
+  border-radius: 999px;
+}
+.salud-etiqueta--verde { background: #dcfce7; color: #166534; }
+.salud-etiqueta--ambar { background: #fef3c7; color: #92400e; }
+.salud-etiqueta--rojo { background: #fee2e2; color: #991b1b; }
+.salud-etiqueta--gris { background: #f1f5f9; color: #475569; }
+
+.salud-punto {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  background: #94a3b8;
+}
+.salud-punto--verde { background: #16a34a; }
+.salud-punto--ambar { background: #f59e0b; }
+.salud-punto--rojo { background: #dc2626; }
+
+.salud-lineas {
+  list-style: none;
+  margin: 0;
+  padding: 0 14px 12px;
+  display: grid;
+  gap: 6px;
+}
+.salud-linea {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: #f8fafc;
+  font-size: 13.5px;
+  color: #1e293b;
+  overflow-wrap: anywhere;
+}
+.salud-linea--ambar { background: #fffbeb; }
+.salud-linea--rojo { background: #fef2f2; }
+.salud-linea .salud-punto { transform: translateY(1px); }
+
+.salud-nota {
+  margin: 0;
+  font-size: 12.5px;
+  color: #64748b;
+}
