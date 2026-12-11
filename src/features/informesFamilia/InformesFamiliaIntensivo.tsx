@@ -16,6 +16,7 @@ import {
   informeFamiliaIntensivo,
   leerEdicion,
   nombreArchivoFamilia,
+  nombreObjetivoFamilia,
   type AsistenciaPorDia,
   type DiaIntensivo,
   type EdicionFamilia,
@@ -179,6 +180,7 @@ export function InformesFamiliaIntensivo({ intensivoId, intensivo, registros, di
       valoracion: ia.valoracion,
       faseTecnica: ia.faseTecnica || base.faseTecnica,
       reto: ia.reto,
+      preguntale: ia.preguntale || base.preguntale,
       lista: ia.lista.length ? ia.lista : base.lista,
       objetivos: ia.lista.length ? {} : base.objetivos,
       aprobado: false,
@@ -272,22 +274,11 @@ export function InformesFamiliaIntensivo({ intensivoId, intensivo, registros, di
           </div>
           <h3 className="ifa-nombre">{inf.nombre}</h3>
           <div className="ifa-datos">
-            <span>
-              <b>
-                {inf.kpis[0].valor}
-                {inf.kpis[0].sufijo}
-              </b>{' '}
-              días
-            </span>
-            <span>
-              <b>{inf.kpis[1].valor}%</b> asistencia
-            </span>
-            <span>
-              Nivel <b>{inf.kpis[2].valor}</b>
-            </span>
-            <span>
-              Autonomía <b>{inf.kpis[3].valor}</b>
-            </span>
+            {inf.kpis.map((k) => (
+              <span key={k.etiqueta}>
+                {k.etiqueta} <b>{k.valor}{k.sufijo || ''}</b>
+              </span>
+            ))}
           </div>
           <p className="ifa-nota">Estos datos salen de la asistencia y los reportes; se cambian en el intensivo, no aquí.</p>
           {avisosIntensivo(r, inf).map((a) => (
@@ -297,7 +288,7 @@ export function InformesFamiliaIntensivo({ intensivoId, intensivo, registros, di
           ))}
 
           <label className="ifa-campo">
-            Fase técnica trabajada
+            Técnica actual · sale en un recuadro de arriba
             <input value={borrador.faseTecnica} onChange={(e) => set({ faseTecnica: e.target.value })} placeholder="p. ej. Viraje fundamental" />
           </label>
 
@@ -307,7 +298,7 @@ export function InformesFamiliaIntensivo({ intensivoId, intensivo, registros, di
               <ul className="ifa-objetivos">
                 {inf.objetivos.map((o) => (
                   <li key={o.texto}>
-                    <span>{o.texto}</span>
+                    <span>{nombreObjetivoFamilia(o.texto)}</span>
                     <button
                       type="button"
                       className={`ifa-pill ${o.estado === 'conseguido' ? 'is-ok' : 'is-prog'}`}
@@ -355,6 +346,14 @@ export function InformesFamiliaIntensivo({ intensivoId, intensivo, registros, di
               rows={3}
               value={borrador.reto?.texto || ''}
               onChange={(e) => set({ reto: { titulo: borrador.reto?.titulo || '', texto: e.target.value } })}
+            />
+          </label>
+          <label className="ifa-campo">
+            Pregúntale a {nombrePila(r.alumno)} · va dentro del recuadro del reto
+            <input
+              value={borrador.preguntale}
+              onChange={(e) => set({ preguntale: e.target.value })}
+              placeholder="p. ej. que te explique qué es cargar el esquí de fuera"
             />
           </label>
 
@@ -582,8 +581,7 @@ export function InformesFamiliaIntensivo({ intensivoId, intensivo, registros, di
                   <span className="ifa-nino-txt">
                     <b>{inf.nombre}</b>
                     <small>
-                      {inf.kpis[0].valor}
-                      {inf.kpis[0].sufijo} días · {inf.kpis[2].valor} · {estado}
+                      {inf.kpis[3].valor} · Nivel {inf.kpis[0].valor} · {estado}
                       {avisos.length ? ` · ⚠️ ${avisos[0]}` : ''}
                     </small>
                   </span>

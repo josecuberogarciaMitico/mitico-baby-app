@@ -16,6 +16,7 @@ import { progresoHabilidadesNivel, type EstadoHabilidad } from '../reports/skill
 import { nivelParaFamilia, nombreBonito } from './intensiveFamilyReport';
 import {
   autonomiaCorta,
+  objetivosLogrados,
   tecnicaParaFamilia,
   type EdicionFamilia,
   type EstadoObjetivo,
@@ -105,13 +106,11 @@ export function informeFamiliaTemporada(args: {
   const reps = reportesDeTemporada(args.reportes, args.modalidad, args.temporada);
   const ultimo = reps[reps.length - 1];
   const nivelActual = nivelParaFamilia(ultimo?.nivel_reportado);
-  const nivelInicio = nivelParaFamilia(reps[0]?.nivel_reportado);
   const masReciente = [...reps].reverse();
   const progreso = progresoHabilidadesNivel(masReciente, ultimo?.nivel_reportado);
   const valoradas = progreso
     .map((p) => ({ p, estado: estadoObjetivo(p.estado) }))
     .filter((x): x is { p: (typeof progreso)[number]; estado: EstadoObjetivo } => Boolean(x.estado));
-  const conseguidas = valoradas.filter((x) => x.estado === 'conseguido').length;
 
   const objetivos = valoradas.length
     ? [...valoradas]
@@ -123,27 +122,36 @@ export function informeFamiliaTemporada(args: {
   const ultimaAutonomia = masReciente.map((r) => r.autonomia).find((v) => String(v || '').trim());
   const ultimaTecnica = masReciente.map((r) => r.tecnica).find((v) => String(v || '').trim());
   const nombre = nombreBonito(args.alumno);
+  const faseTecnica = edicion.faseTecnica || tecnicaParaFamilia(ultimaTecnica);
+  // 11/12 (Jose): «Pista y remontes» (dónde esquía y qué remonte usa solo). Si no hay datos, su autonomía.
+  const pista = pistaCorta(masReciente.slice(0, 4).map((r) => r.pista).find((v) => String(v || '').trim()));
+  const remontes = remontesCorto(masReciente.slice(0, 4).map((r) => (r.remontes || []).join(' ')).find((v) => v.trim()));
+  const pistaRemontes = [pista, remontes.toLowerCase()].filter(Boolean).join(' · ');
+  const pistaValor = pistaRemontes ? pistaRemontes.charAt(0).toUpperCase() + pistaRemontes.slice(1) : '';
   return {
     nombre,
     nombrePila: nombre.split(' ')[0] || '',
     modalidad: tituloModalidad(args.modalidad, args.tipo),
     periodo: periodoTemporada(args.temporada?.nombre || '', reps.map((r) => r.fecha)),
     dias: [],
-    // 03/12 (Jose): nunca el nº de sesiones (el cálculo puede fallar). En Ocio lo que cuenta es
-    // dónde empezó la temporada, dónde está, su autonomía y con qué remontes se mueve solo.
+    // 03/12 (Jose): nunca el nº de sesiones (el cálculo puede fallar).
+    // 11/12 (Jose): solo el nivel que tiene (sin «Empezó en»), la técnica actual, pista y remontes
+    // y los objetivos logrados de la lista de abajo («3 de 5»).
     kpis: [
-      { valor: nivelActual || '—', etiqueta: 'Nivel actual' },
-      { valor: nivelInicio || '—', etiqueta: 'Empezó en' },
-      { valor: autonomiaCorta(ultimaAutonomia) || '—', etiqueta: 'Autonomía' },
-      conseguidas > 0
-        ? { valor: String(conseguidas), sufijo: conseguidas === 1 ? ' lograda' : ' logradas', etiqueta: 'Habilidades' }
-        : { valor: remontesCorto(masReciente.map((r) => (r.remontes || []).join(' ')).find((v) => v.trim())) || '—', etiqueta: 'Remontes' },
+      { valor: nivelActual || '—', etiqueta: 'Nivel' },
+      { valor: faseTecnica || '—', etiqueta: 'Técnica actual' },
+      pistaValor ? { valor: pistaValor, etiqueta: 'Pista y remontes' } : { valor: autonomiaCorta(ultimaAutonomia) || '—', etiqueta: 'Autonomía' },
+      objetivosLogrados(objetivos),
     ],
-    faseTecnica: edicion.faseTecnica || tecnicaParaFamilia(ultimaTecnica),
+    faseTecnica,
     objetivos,
     valoracion: edicion.valoracion,
     reto: edicion.reto,
     promo: args.modalidad === 'OCIO' ? 'ocio' : 'baby',
+    nivel: nivelActual || '',
+    // La escala de niveles (A a D+) es la de Ocio; Baby no la lleva.
+    escala: args.modalidad === 'OCIO',
+    preguntale: edicion.preguntale,
   };
 }
 

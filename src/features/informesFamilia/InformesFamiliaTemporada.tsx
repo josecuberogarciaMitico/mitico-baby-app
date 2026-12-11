@@ -9,6 +9,7 @@ import {
   EDICION_VACIA,
   guardarEdicion,
   nombreArchivoFamilia,
+  nombreObjetivoFamilia,
   type EdicionFamilia,
   type EstadoObjetivo,
   type InformeFamilia,
@@ -219,6 +220,7 @@ export function InformesFamiliaTemporada({ modalidad, tipo, alumnos, onClose, su
       valoracion: ia.valoracion,
       faseTecnica: ia.faseTecnica || base.faseTecnica,
       reto: ia.reto,
+      preguntale: ia.preguntale || base.preguntale,
       lista: ia.lista.length ? ia.lista : base.lista,
       aprobado: false,
     };
@@ -328,7 +330,7 @@ export function InformesFamiliaTemporada({ modalidad, tipo, alumnos, onClose, su
             ))}
 
           <label className="ifa-campo">
-            Fase técnica trabajada
+            Técnica actual · sale en un recuadro de arriba
             <input value={borrador.faseTecnica} onChange={(e) => set({ faseTecnica: e.target.value })} placeholder="p. ej. Viraje fundamental" />
           </label>
 
@@ -338,7 +340,7 @@ export function InformesFamiliaTemporada({ modalidad, tipo, alumnos, onClose, su
               <ul className="ifa-objetivos">
                 {inf.objetivos.map((o) => (
                   <li key={o.texto}>
-                    <span>{o.texto}</span>
+                    <span>{nombreObjetivoFamilia(o.texto)}</span>
                     <button
                       type="button"
                       className={`ifa-pill ${o.estado === 'conseguido' ? 'is-ok' : 'is-prog'}`}
@@ -375,6 +377,14 @@ export function InformesFamiliaTemporada({ modalidad, tipo, alumnos, onClose, su
               rows={3}
               value={borrador.reto?.texto || ''}
               onChange={(e) => set({ reto: { titulo: borrador.reto?.titulo || '', texto: e.target.value } })}
+            />
+          </label>
+          <label className="ifa-campo">
+            Pregúntale a {nombrePila(a.alumno)} · va dentro del recuadro del reto
+            <input
+              value={borrador.preguntale}
+              onChange={(e) => set({ preguntale: e.target.value })}
+              placeholder="p. ej. que te explique qué es cargar el esquí de fuera"
             />
           </label>
 

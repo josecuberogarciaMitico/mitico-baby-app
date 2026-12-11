@@ -99,6 +99,7 @@ export async function redactarInformeFamiliaIA(datos: object, intensivoAlumnoId?
     fase_tecnica?: string;
     reto_titulo?: string;
     reto_texto?: string;
+    preguntale?: string;
     objetivos?: { texto?: string; estado?: string }[];
   };
   return {
@@ -108,5 +109,7 @@ export async function redactarInformeFamiliaIA(datos: object, intensivoAlumnoId?
     valoracion: String(r.valoracion || ''),
     faseTecnica: String(r.fase_tecnica || ''),
     reto: r.reto_titulo || r.reto_texto ? { titulo: String(r.reto_titulo || ''), texto: String(r.reto_texto || '') } : null,
+    // 11/12: «Pregúntale a …» (vacío si la función todavía no lo devuelve).
+    preguntale: String(r.preguntale || '').trim(),
   };
 }

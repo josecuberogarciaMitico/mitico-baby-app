@@ -174,10 +174,11 @@ ESTILO: español de España, frases claras y con ritmo variado, al niño por su 
 HERMANOS: si llegan "INFORMES DE SUS HERMANOS", la familia los va a leer juntos. Cada informe tiene que sonar a un niño distinto: otra forma de empezar, otra estructura, otras palabras y otros detalles. No repitas ninguna frase ni expresión de los de sus hermanos, aunque estén en el mismo nivel y trabajen lo mismo.
 
 RETO: "reto_titulo" (2-5 palabras, el siguiente paso técnico) y "reto_texto" (1 o 2 frases, máx. 35 palabras): qué es y qué podrá hacer en la nieve gracias a él. Sale de lo que los entrenadores señalan como siguiente paso, por este orden: lo que la última nota dice que es «el siguiente paso», las "prioridades_siguiente_sesion", las habilidades que siguen En desarrollo y la recomendación. NUNCA pongas como reto una habilidad que en la última jornada está Consolidada (por ejemplo, el apoyo en el esquí exterior si ya lo tiene consolidado). Si todo está consolidado, el reto es llevar lo que mejor hace a más exigencia (más velocidad, giro corto conducido, terreno variado), según lo que digan sus notas.
-"fase_tecnica": la técnica principal en la que termina.
+"fase_tecnica": la técnica principal en la que termina, en 2-4 palabras (va en un recuadro pequeño del PDF).
+"preguntale" (11/12, Jose): una frase corta (máx. 22 palabras) que completa «Pregúntale a {nombre}: …». Es algo que los padres pueden preguntarle a su hijo en casa sobre lo que ha aprendido, para que lo explique o lo enseñe con sus palabras: sale de lo que ya consigue o de su reto, con lenguaje sencillo y sin tecnicismos raros. Empieza en minúscula con «que te…» (por ejemplo «que te explique…» o «que te enseñe…») y no repitas el título del reto.
 "objetivos": 3 o 4 objetivos cortos (máx. 6 palabras) sacados de sus "habilidades_valoradas": lo conseguido ("conseguido") y lo que está trabajando ("en_progreso"), según cómo está en la última jornada. Que sean de su nivel, no habilidades de base que ya superó.
 
-Devuelve SOLO JSON: {"valoracion":"...","fase_tecnica":"...","reto_titulo":"...","reto_texto":"...","objetivos":[{"texto":"...","estado":"conseguido"}]}
+Devuelve SOLO JSON: {"valoracion":"...","fase_tecnica":"...","reto_titulo":"...","reto_texto":"...","preguntale":"...","objetivos":[{"texto":"...","estado":"conseguido"}]}
 
 SIN EJEMPLOS A PROPÓSITO (09/12, 10/12): no hay textos ni frases de muestra para que no copies nada. Cada informe tiene que salir de los datos de ese niño y sonar escrito solo para él: si una frase valdría igual para otro niño de su nivel, cámbiala por algo suyo.`;
 
@@ -365,6 +366,7 @@ async function redactarV2(b: any) {
     fase_tecnica: String(out?.fase_tecnica || "").trim().slice(0, 60),
     reto_titulo: String(out?.reto_titulo || "").trim().slice(0, 80),
     reto_texto: String(out?.reto_texto || "").trim().slice(0, 400),
+    preguntale: String(out?.preguntale || "").trim().slice(0, 200),
     objetivos,
     modelo,
   });
@@ -498,10 +500,11 @@ HERMANOS: si llegan "INFORMES DE SUS HERMANOS", la familia los va a leer juntos.
 ESTILO: español de España, frases claras y con ritmo variado, al niño por su nombre de pila, a los padres sin tratamiento directo. Sin saludo, despedida, firma ni emojis.
 
 RETO: "reto_titulo" (2-5 palabras, el siguiente paso técnico) y "reto_texto" (1 o 2 frases, máx. 40 palabras): qué es y qué podrá hacer en la nieve gracias a él. Sale de "recomendacion_entrenadores", "habilidades_en_progreso" y su técnica actual. En el FINAL, piensa en la próxima temporada.
-"fase_tecnica": la técnica principal en la que está ahora.
+"fase_tecnica": la técnica principal en la que está ahora, en 2-4 palabras (va en un recuadro pequeño del PDF).
+"preguntale" (11/12, Jose): una frase corta (máx. 22 palabras) que completa «Pregúntale a {nombre}: …». Es algo que los padres pueden preguntarle a su hijo en casa sobre lo que ha aprendido, para que lo explique o lo enseñe con sus palabras: sale de lo que ya consigue o de su reto, con lenguaje sencillo y sin tecnicismos raros. Empieza en minúscula con «que te…» (por ejemplo «que te explique…» o «que te enseñe…») y no repitas el título del reto.
 "objetivos": 3 o 4 objetivos cortos (máx. 6 palabras) de sus habilidades y de lo que más ha trabajado: lo conseguido ("conseguido") y lo que está en marcha ("en_progreso").
 
-Devuelve SOLO JSON: {"valoracion":"...","fase_tecnica":"...","reto_titulo":"...","reto_texto":"...","objetivos":[{"texto":"...","estado":"conseguido"}]}
+Devuelve SOLO JSON: {"valoracion":"...","fase_tecnica":"...","reto_titulo":"...","reto_texto":"...","preguntale":"...","objetivos":[{"texto":"...","estado":"conseguido"}]}
 
 SIN EJEMPLOS A PROPÓSITO (09/12, 10/12): no hay textos ni frases de muestra para que no copies nada. Cada informe tiene que salir de los datos de ese niño y sonar escrito solo para él: si una frase valdría igual para otro niño de su nivel, cámbiala por algo suyo.`;
 
@@ -512,6 +515,7 @@ const ESQUEMA_TEMPORADA = {
     fase_tecnica: { type: "string" },
     reto_titulo: { type: "string" },
     reto_texto: { type: "string" },
+    preguntale: { type: "string" },
     objetivos: {
       type: "array",
       items: {
@@ -648,6 +652,7 @@ async function redactarTemporada(b: any) {
     fase_tecnica: String(out?.fase_tecnica || "").trim().slice(0, 60),
     reto_titulo: String(out?.reto_titulo || "").trim().slice(0, 80),
     reto_texto: String(out?.reto_texto || "").trim().slice(0, 400),
+    preguntale: String(out?.preguntale || "").trim().slice(0, 200),
     objetivos,
     modelo,
   });

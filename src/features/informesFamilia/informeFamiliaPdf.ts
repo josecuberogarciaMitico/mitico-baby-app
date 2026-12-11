@@ -1,5 +1,7 @@
 /**
- * PDF del informe para familias con el diseño aprobado por Jose (24/11 – 02/12/2026):
+ * PDF del informe para familias con el diseño aprobado por Jose (24/11 – 02/12/2026,
+ * retocado el 11/12: recuadros con el título arriba, sin línea de jornadas, «Pregúntale a…»
+ * dentro del reto, sin «Un saludo» y hoja 2 con la escala de niveles a un clic):
  * cabecera oscura con brillo verde, logo en recuadro blanco, línea rosa, KPIs,
  * asistencia por jornada, objetivos técnicos, valoración, próximo reto, firma
  * «Equipo Mítico Club» y recuadro «Por si os interesa» con WhatsApp de Raquel.
@@ -10,7 +12,7 @@
  * Tipografía Helvetica (la estándar de los PDF); los símbolos ✓ y ✕ se dibujan.
  */
 import { anchoTexto, codificarWinAnsi, partirEnLineas } from '../billing/simplePdf';
-import type { InformeFamilia } from '../../core/evaluations/familyReport';
+import { nombreObjetivoFamilia, type InformeFamilia } from '../../core/evaluations/familyReport';
 
 export type LogoJpeg = { bytes: Uint8Array; ancho: number; alto: number };
 
@@ -37,6 +39,32 @@ const C = {
 
 export const WHATSAPP_RAQUEL = '34680826481';
 
+/**
+ * 11/12 (Jose): escala de niveles de la escuela para la hoja 2 («Ver escala de niveles»).
+ * Frases sacadas de los objetivos de cada nivel del reporte (FOCOS_POR_NIVEL), en lenguaje de escuela.
+ */
+export const ESCALA_NIVELES: { nivel: string; texto: string }[] = [
+  { nivel: 'A', texto: 'Frena en cuña cuando quiere y gira hacia los dos lados en la pista pequeña.' },
+  { nivel: 'A+', texto: 'Encadena virajes en cuña sin pararse y controla la velocidad con los giros, sin bajar recto.' },
+  { nivel: 'B', texto: 'Enlaza virajes en cuña por toda la pista grande y empieza a cargar el esquí exterior.' },
+  { nivel: 'B+', texto: 'La cuña se cierra al cargar el esquí exterior y junta los esquís en las diagonales y al final del viraje.' },
+  { nivel: 'C', texto: 'El paralelo aparece en parte del viraje. Gira con las piernas, con el tronco estable, y flexiona y extiende para cambiar de giro.' },
+  { nivel: 'C+', texto: 'Paralelo habitual, fluido y sin cuña. Usa los cantos para dirigir el viraje y el bastón para marcar el cambio.' },
+  { nivel: 'D', texto: 'Absorbe el terreno, angula para sujetar el viraje y mantiene la técnica con otra nieve, pendiente o velocidad.' },
+  { nivel: 'D+', texto: 'Conduce el esquí sobre los cantos sin derrapar, con un cambio de cantos limpio y variando el radio a demanda.' },
+];
+const NOTA_ESCALA =
+  'Cada nivel tiene su «+»: es el paso intermedio en el que ya domina lo principal de su nivel y empieza a trabajar lo del siguiente. El equipo técnico revisa el nivel de cada niño a lo largo de la temporada.';
+
+function conEscala(inf: InformeFamilia) {
+  return Boolean(inf.escala && inf.nivel && ESCALA_NIVELES.some((x) => x.nivel === inf.nivel));
+}
+
+/** «Mítico Ocio · Navidad» → «Mítico Ocio» (11/12, Jose: sin «Navidad» en cabecera ni pie). */
+function cursoCorto(modalidad: string) {
+  return String(modalidad || '').split(' · ')[0];
+}
+
 function n(v: number) {
   return (Math.round(v * 100) / 100).toString();
 }
@@ -60,6 +88,8 @@ function mezcla(a: RGB, b: RGB, t: number): RGB {
 class Lienzo {
   ops: string[] = [];
   enlaces: { x: number; y: number; w: number; h: number; url: string }[] = [];
+  /** Enlaces a otra hoja del mismo PDF (1 = informe, 2 = escala de niveles). */
+  internos: { x: number; y: number; w: number; h: number; pagina: number }[] = [];
   /** Borde superior del recuadro de Ocio (para colocar su brillo rosa). */
   ocioY = 0;
   Y(y: number) {
@@ -162,9 +192,12 @@ function cabeceraSeccion(c: Lienzo, y: number, titulo: string) {
   return y + 12 + 3 * MM;
 }
 
-function urlWhatsappRaquel(nombrePila: string) {
-  const texto = `Hola Raquel, me gustaría información sobre los intensivos y Mítico Ocio para ${nombrePila || 'mi hijo/a'}.`;
-  // (el mismo texto vale para Ocio y Baby: Raquel informa de todo)
+function urlWhatsappRaquel(nombrePila: string, promo?: InformeFamilia['promo']) {
+  // 11/12: en Ocio el recuadro invita al equipo de competición; en intensivos y Baby, como antes.
+  const texto =
+    promo === 'ocio'
+      ? `Hola Raquel, me gustaría información sobre el equipo de competición para ${nombrePila || 'mi hijo/a'}.`
+      : `Hola Raquel, me gustaría información sobre los intensivos y Mítico Ocio para ${nombrePila || 'mi hijo/a'}.`;
   return `https://wa.me/${WHATSAPP_RAQUEL}?text=${encodeURIComponent(texto)}`;
 }
 
@@ -179,60 +212,36 @@ function cuerpo(c: Lienzo, inf: InformeFamilia, e: number) {
   inf.kpis.slice(0, 4).forEach((k, i) => {
     const x = X0 + i * (kw + gap);
     c.redondo(x, y, kw, kh, 4 * MM, C.soft);
-    const largo = !k.sufijo && k.valor.length > 7;
-    const tam = largo ? tamQueCabe(k.valor, 13, kw - 8 * MM, true, 8) : 19;
-    const base = y + 4 * MM + (largo ? 15 : 17);
+    // 11/12 (Jose): el título arriba y el dato debajo, todos con la misma letra.
+    c.texto(x + 4 * MM, y + 4 * MM + 6, k.etiqueta.toUpperCase(), 7.5, C.muted, true, 0.6);
+    const tam = tamQueCabe(`${k.valor}${k.sufijo || ''}`, 14, kw - 8 * MM, true, 8);
+    const base = y + kh - 4.6 * MM;
     c.texto(x + 4 * MM, base, k.valor, tam, C.ink, true);
-    if (k.sufijo) c.texto(x + 4 * MM + ancho(k.valor, tam, true) + 1, base, k.sufijo, 11, C.muted, true);
-    c.texto(x + 4 * MM, y + kh - 4.6 * MM, k.etiqueta.toUpperCase(), 7.5, C.muted, true, 0.6);
+    if (k.sufijo) c.texto(x + 4 * MM + ancho(k.valor, tam, true) + 1, base, k.sufijo, tam, C.muted, true);
   });
   y += kh + 5 * MM;
 
-  // Asistencia por jornada
-  if (inf.dias.length) {
-    y = cabeceraSeccion(c, y, 'Asistencia por jornada');
-    const nd = inf.dias.length;
-    const cwCol = CW / nd;
-    const r = 3.2 * MM;
-    const cy = y + r;
-    const chico = cwCol < 62 ? 0.85 : 1;
-    if (nd > 1) c.linea(X0 + cwCol / 2, cy, X0 + CW - cwCol / 2, cy, C.verdeClaro, 1.4);
-    inf.dias.forEach((d, i) => {
-      const cx = X0 + cwCol * (i + 0.5);
-      if (d.asistio === true) {
-        c.circulo(cx, cy, r, C.verde, C.verde, 1.4);
-        c.trazo([[cx - 3.6, cy + 0.2], [cx - 1, cy + 2.7], [cx + 3.8, cy - 2.6]], C.blanco, 1.6);
-      } else if (d.asistio === false) {
-        c.circulo(cx, cy, r, C.blanco, hex('#E8A0A0'), 1.4);
-        c.trazo([[cx - 2.6, cy - 2.6], [cx + 2.6, cy + 2.6]], hex('#C0504D'), 1.5);
-        c.trazo([[cx - 2.6, cy + 2.6], [cx + 2.6, cy - 2.6]], hex('#C0504D'), 1.5);
-      } else {
-        c.circulo(cx, cy, r, C.blanco, hex('#D1D5DB'), 1.2, true);
-      }
-      const centrado = (t: string, base: number, tam: number, color: RGB, negrita: boolean, esp = 0) =>
-        c.texto(cx - ancho(t, tam, negrita, esp) / 2, base, t, tam, color, negrita, esp);
-      const yt = y + 2 * r + 1.6 * MM;
-      const gris = hex('#9CA3AF');
-      centrado(`JORNADA ${d.jornada}`, yt + 7, 7 * chico, C.muted, true, 0.7 * chico);
-      centrado(d.etiqueta, yt + 19.5, 9.5 * chico, d.asistio === null ? gris : C.ink, true);
-      const estado = d.asistio === true ? 'Asistió' : d.asistio === false ? 'No asistió' : 'Pendiente';
-      centrado(estado, yt + 31, 8 * chico, d.asistio === true ? C.verdeD : d.asistio === false ? C.muted : gris, d.asistio === true);
-    });
-    y += 2 * r + 1.6 * MM + 36 + 4 * MM;
-  }
+  // 11/12 (Jose): sin la línea de asistencia por jornada; la asistencia va en un recuadro.
 
   // Objetivos técnicos
   if (inf.objetivos.length || inf.faseTecnica) {
-    y = cabeceraSeccion(c, y, 'Objetivos técnicos');
-    if (inf.faseTecnica) {
-      const pre = 'Fase técnica trabajada: ';
-      c.texto(X0, y + 6, pre, 9, C.muted);
-      c.texto(X0 + ancho(pre, 9), y + 6, inf.faseTecnica, 9, C.ink, true);
-      y += 13.5 + 0.5 * MM;
+    // 11/12: «de su nivel actual · B+» y, si hay escala, el botón que lleva a la hoja 2.
+    // La técnica actual ya va en un recuadro de arriba.
+    const yCab = y;
+    y = cabeceraSeccion(c, y, inf.nivel ? `Objetivos técnicos de su nivel actual · ${inf.nivel}` : 'Objetivos técnicos');
+    if (conEscala(inf)) {
+      const t = 'Ver escala de niveles ›';
+      const bw = ancho(t, 7.5, true) + 6 * MM;
+      const bh = 14;
+      const bx = X0 + CW - bw;
+      const by = yCab + 4.6 - bh / 2;
+      c.redondo(bx, by, bw, bh, bh / 2, hex('#F1F8EB'), C.verdeClaro, 0.75);
+      c.texto(bx + 3 * MM, by + 9.8, t, 7.5, C.verdeD, true);
+      c.internos.push({ x: bx, y: by, w: bw, h: bh, pagina: 2 });
     }
     const tam = 10 * e;
     inf.objetivos.forEach((o, i) => {
-      const lineas = lineasDe(o.texto, tam, CW - 36 * MM);
+      const lineas = lineasDe(nombreObjetivoFamilia(o.texto), tam, CW - 36 * MM);
       const alto = 2 * 1.7 * MM + lineas.length * tam * 1.45;
       lineas.forEach((l, j) => c.texto(X0, y + 1.7 * MM + tam * 1.05 + j * tam * 1.45, l, tam, C.ink));
       const etiqueta = o.estado === 'conseguido' ? 'Conseguido' : 'En progreso';
@@ -264,7 +273,19 @@ function cuerpo(c: Lienzo, inf: InformeFamilia, e: number) {
     const titulo = `Su próximo reto${inf.reto.titulo ? ` · ${inf.reto.titulo}` : ''}`;
     const lt = lineasDe(titulo, tr, CW - 12 * MM, true);
     const lr = lineasDe(inf.reto.texto, tr, CW - 12 * MM);
-    const hr = 7 * MM + (lt.length + lr.length) * tr * 1.5 + 0.8 * MM;
+    // 11/12: «Pregúntale a …» va dentro del mismo recuadro, tras una línea de puntos.
+    const lq = inf.preguntale?.trim()
+      ? partirEnLineas(
+          [
+            { text: `Pregúntale a ${inf.nombrePila}: `, bold: true },
+            { text: inf.preguntale.trim(), bold: false },
+          ],
+          tr,
+          CW - 12 * MM
+        )
+      : [];
+    const extra = lq.length ? 5 * MM + lq.length * tr * 1.5 : 0;
+    const hr = 7 * MM + (lt.length + lr.length) * tr * 1.5 + 0.8 * MM + extra;
     c.redondo(X0, y, CW, hr, 4 * MM, hex('#F7FBF3'), C.verdeClaro, 0.75);
     let yy = y + 3.5 * MM + tr * 1.08;
     lt.forEach((l) => {
@@ -276,11 +297,27 @@ function cuerpo(c: Lienzo, inf: InformeFamilia, e: number) {
       c.texto(X0 + 6 * MM, yy, l, tr, hex('#374151'));
       yy += tr * 1.5;
     });
+    if (lq.length) {
+      const yl = yy - tr * 1.08 + 2.4 * MM;
+      c.ops.push('q [2 2] 0 d');
+      c.linea(X0 + 6 * MM, yl, X0 + CW - 6 * MM, yl, C.verdeClaro, 0.75);
+      c.ops.push('Q');
+      yy += 5 * MM;
+      lq.forEach((linea) => {
+        let x = X0 + 6 * MM;
+        for (const sg of linea) {
+          c.texto(x, yy, sg.text, tr, sg.bold ? C.verdeD : hex('#374151'), sg.bold);
+          x += anchoTexto(sg.text, tr, sg.bold);
+        }
+        yy += tr * 1.5;
+      });
+    }
     y += hr;
   }
 
   y += 3 * MM;
-  const cierre = 'Gracias por confiar en nosotros. Cualquier cosa que necesitéis, aquí estamos. Un saludo,';
+  // 11/12 (Jose): sin «Un saludo».
+  const cierre = 'Gracias por confiar en nosotros. Cualquier cosa que necesitéis, aquí estamos.';
   const lc = lineasDe(cierre, 10, CW);
   lc.forEach((l, j) => c.texto(X0, y + 10.5 + j * 15, l, 10, C.ink));
   y += lc.length * 15 + 2 * MM;
@@ -295,12 +332,14 @@ function cuerpo(c: Lienzo, inf: InformeFamilia, e: number) {
   const txtW = CW - 5 * MM - 4 * MM - bw - 5 * MM;
   const tamO = 8.8;
   // 03/12: en Ocio no se le ofrece Ocio (ya está); en Baby, Ocio e intensivos.
+  // 11/12 (Jose): en Ocio, invitación suave al equipo de competición (y sin intensivos:
+  // quien viene todo el año no los quiere). La decisión es del niño.
   const runs =
     inf.promo === 'ocio'
       ? [
-          { text: 'Durante la temporada también tenemos ', bold: false },
-          { text: 'intensivos', bold: true },
-          { text: ' de cuatro jornadas para dar un empujón a su técnica.', bold: false },
+          { text: `Si a ${inf.nombrePila || 'vuestro hijo'} le apetece dar el salto a nuestro `, bold: false },
+          { text: 'equipo de competición', bold: true },
+          { text: ', os contamos cómo funciona, sin ningún compromiso.', bold: false },
         ]
       : inf.promo === 'baby'
         ? [
@@ -343,9 +382,51 @@ function cuerpo(c: Lienzo, inf: InformeFamilia, e: number) {
   c.texto(tx, by + 6 + 8, 'Más información', 9, hex('#062A13'), true);
   c.texto(tx, by + 6 + 8 + 11.5, 'Raquel Rodríguez', 7.3, hex('#0B3D1C'));
   c.texto(tx, by + 6 + 8 + 22, 'WhatsApp · +34 680 82 64 81', 7.3, hex('#0B3D1C'));
-  c.enlaces.push({ x: bx, y: by, w: bw, h: bh, url: urlWhatsappRaquel(inf.nombrePila) });
+  c.enlaces.push({ x: bx, y: by, w: bw, h: bh, url: urlWhatsappRaquel(inf.nombrePila, inf.promo) });
   y += ho;
   return y;
+}
+
+/** Hoja 2 (11/12): «Los niveles de la escuela», con el nivel del niño resaltado y «Volver al informe». */
+function hojaEscala(c: Lienzo, inf: InformeFamilia, conLogo: boolean) {
+  const donde = inf.promo === 'ocio' ? 'Mítico Ocio' : 'Mítico Club';
+  cabecera(c, { ...inf, nombre: 'Los niveles de la escuela', periodo: `Cómo progresa un esquiador en ${donde}, de la A a la D+` }, conLogo);
+  let y = 50 * MM + 9 * MM;
+  const pw = 13 * MM;
+  const ph = 7.5 * MM;
+  const txtX = X0 + pw + 6 * MM;
+  const txtW = CW - pw - 6 * MM;
+  ESCALA_NIVELES.forEach((nv, i) => {
+    const es = nv.nivel === inf.nivel;
+    const lineas = lineasDe(nv.texto, 10, txtW - (es ? 30 * MM : 0));
+    const alto = Math.max(ph, lineas.length * 14.5) + 4.4 * MM;
+    if (es) c.redondo(X0 - 3 * MM, y + 0.6 * MM, CW + 6 * MM, alto - 1.2 * MM, 3 * MM, hex('#F1F8EB'));
+    const py = y + (alto - ph) / 2;
+    c.redondo(X0, py, pw, ph, ph / 2, es ? C.verde : C.soft);
+    c.texto(X0 + pw / 2 - ancho(nv.nivel, 11, true) / 2, py + ph / 2 + 4, nv.nivel, 11, es ? C.blanco : C.ink, true);
+    const ty = y + (alto - lineas.length * 14.5) / 2 + 10.5;
+    lineas.forEach((l, j) => c.texto(txtX, ty + j * 14.5, l, 10, C.ink));
+    if (es) {
+      const t = `Nivel de ${inf.nombrePila}`;
+      c.texto(X0 + CW - ancho(t, 8, true), y + alto / 2 + 3, t, 8, C.verdeD, true);
+    }
+    y += alto;
+    const siguiente = ESCALA_NIVELES[i + 1];
+    if (siguiente && !es && siguiente.nivel !== inf.nivel) c.linea(txtX, y, X0 + CW, y, C.line, 0.75);
+  });
+  y += 5 * MM;
+  for (const l of lineasDe(NOTA_ESCALA, 9, CW)) {
+    c.texto(X0, y + 9, l, 9, C.muted);
+    y += 13.5;
+  }
+  y += 6 * MM;
+  const t = '‹ Volver al informe';
+  const bw = ancho(t, 9, true) + 10 * MM;
+  const bh = 9 * MM;
+  c.redondo(X0, y, bw, bh, bh / 2, C.oscuro);
+  c.texto(X0 + 5 * MM, y + bh / 2 + 3.2, t, 9, C.blanco, true);
+  c.internos.push({ x: X0, y, w: bw, h: bh, pagina: 1 });
+  pie(c, inf);
 }
 
 function cabecera(c: Lienzo, inf: InformeFamilia, conLogo: boolean) {
@@ -359,7 +440,7 @@ function cabecera(c: Lienzo, inf: InformeFamilia, conLogo: boolean) {
   if (conLogo) c.imagen('LOGO', X0, ly, lado, lado, 6 * MM);
   const tx = X0 + lado + 7 * MM;
   const maxW = W - tx - 12 * MM;
-  const eyebrow = `MÍTICO CLUB · ${inf.modalidad}`.toUpperCase();
+  const eyebrow = `MÍTICO CLUB · ${cursoCorto(inf.modalidad)}`.toUpperCase();
   const tamE = tamQueCabe(eyebrow, 7.5, maxW - 1.35 * eyebrow.length, true, 6);
   c.texto(tx, ly + 13, eyebrow, tamE, C.verde, true, 1.35);
   const tamN = tamQueCabe(inf.nombre, 25, maxW, true, 15);
@@ -372,7 +453,8 @@ function pie(c: Lienzo, inf: InformeFamilia) {
   c.linea(X0, y, X0 + CW, y, C.line, 0.75);
   const gris = hex('#9CA3AF');
   c.texto(X0, y + 3 * MM + 7, 'Mítico Club · Informe de seguimiento', 7.5, gris);
-  c.texto(X0 + CW - ancho(inf.modalidad, 7.5), y + 3 * MM + 7, inf.modalidad, 7.5, gris);
+  const curso = cursoCorto(inf.modalidad);
+  c.texto(X0 + CW - ancho(curso, 7.5), y + 3 * MM + 7, curso, 7.5, gris);
   return y;
 }
 
@@ -382,7 +464,7 @@ function radial(cx: number, cy: number, r: number, centro: RGB, fondo: RGB) {
 }
 
 /**
- * Genera el PDF (A4, una página). Si el texto es largo, reduce un poco la letra de
+ * Genera el PDF (A4: el informe en una página y, si lleva escala de niveles, una segunda hoja). Si el texto es largo, reduce un poco la letra de
  * los textos largos para que todo quepa en una sola hoja.
  */
 export function generarPdfInformeFamilia(inf: InformeFamilia, logo?: LogoJpeg | null): Uint8Array {
@@ -403,6 +485,10 @@ export function generarPdfInformeFamilia(inf: InformeFamilia, logo?: LogoJpeg | 
   const shLinea = `<< /ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 ${n(yl)} ${n(0.75 * W)} ${n(yl)}] /Function << /FunctionType 2 /Domain [0 1] /C0 [${col(C.rosa)}] /C1 [${col(hex('#161A18'))}] /N 1 >> /Extend [true true] >>`;
   // Recuadro de Ocio: brillo rosa en su esquina superior derecha (fondo_ocio del 24/11).
   const shOcio = radial(X0 + CW * (1760 / 1780), c.ocioY + 12, 0.65 * 520 * (CW / 1780), mezcla(C.oscuro, C.rosa, 0.42), C.oscuro);
+
+  // Hoja 2: escala de niveles (solo si el informe la lleva).
+  const c2 = conEscala(inf) ? new Lienzo() : null;
+  if (c2) hojaEscala(c2, inf, Boolean(logo));
 
   const contenido = c.ops.join('\n');
   const contenidoBytes = new Uint8Array(codificarWinAnsi(contenido));
@@ -426,19 +512,34 @@ export function generarPdfInformeFamilia(inf: InformeFamilia, logo?: LogoJpeg | 
         datos: logo.bytes,
       })
     : 0;
-  const anots = c.enlaces.map((a) =>
+  const anots: number[] = c.enlaces.map((a) =>
     add(
       `<< /Type /Annot /Subtype /Link /Rect [${n(a.x)} ${n(H - a.y - a.h)} ${n(a.x + a.w)} ${n(H - a.y)}] /Border [0 0 0] /A << /S /URI /URI ${literal(a.url)} >> >>`
     )
   );
   const flujo = add({ dict: `<< /Length ${contenidoBytes.length} >>`, datos: contenidoBytes });
-  objetos[catalogo - 1] = `<< /Type /Catalog /Pages ${paginas} 0 R >>`;
-  objetos[paginas - 1] = `<< /Type /Pages /Kids [${pagina} 0 R] /Count 1 >>`;
-  objetos[pagina - 1] =
-    `<< /Type /Page /Parent ${paginas} 0 R /MediaBox [0 0 ${n(W)} ${n(H)}] /Contents ${flujo} 0 R ` +
+  const pagina2 = c2 ? add('') : 0;
+  const bytes2 = c2 ? new Uint8Array(codificarWinAnsi(c2.ops.join('\n'))) : new Uint8Array();
+  const flujo2 = c2 ? add({ dict: `<< /Length ${bytes2.length} >>`, datos: bytes2 }) : 0;
+  const salto = (a: Lienzo['internos'][number]) =>
+    add(
+      `<< /Type /Annot /Subtype /Link /Rect [${n(a.x)} ${n(H - a.y - a.h)} ${n(a.x + a.w)} ${n(H - a.y)}] /Border [0 0 0] /Dest [${a.pagina === 2 ? pagina2 : pagina} 0 R /Fit] >>`
+    );
+  if (pagina2) anots.push(...c.internos.map(salto));
+  const anots2 = c2 ? c2.internos.map(salto) : [];
+  const recursos =
     `/Resources << /Font << /F1 ${fuente} 0 R /F2 ${fuenteN} 0 R >> /Shading << /SHCAB ${sh1} 0 R /SHLINEA ${sh2} 0 R /SHOCIO ${sh3} 0 R >>` +
-    `${imagen ? ` /XObject << /LOGO ${imagen} 0 R >>` : ''} >>` +
-    `${anots.length ? ` /Annots [${anots.map((a) => `${a} 0 R`).join(' ')}]` : ''} >>`;
+    `${imagen ? ` /XObject << /LOGO ${imagen} 0 R >>` : ''} >>`;
+  const listaAnots = (l: number[]) => (l.length ? ` /Annots [${l.map((a) => `${a} 0 R`).join(' ')}]` : '');
+  objetos[catalogo - 1] = `<< /Type /Catalog /Pages ${paginas} 0 R >>`;
+  objetos[paginas - 1] = pagina2
+    ? `<< /Type /Pages /Kids [${pagina} 0 R ${pagina2} 0 R] /Count 2 >>`
+    : `<< /Type /Pages /Kids [${pagina} 0 R] /Count 1 >>`;
+  objetos[pagina - 1] =
+    `<< /Type /Page /Parent ${paginas} 0 R /MediaBox [0 0 ${n(W)} ${n(H)}] /Contents ${flujo} 0 R ${recursos}${listaAnots(anots)} >>`;
+  if (pagina2)
+    objetos[pagina2 - 1] =
+      `<< /Type /Page /Parent ${paginas} 0 R /MediaBox [0 0 ${n(W)} ${n(H)}] /Contents ${flujo2} 0 R ${recursos}${listaAnots(anots2)} >>`;
 
   const partes: Uint8Array[] = [];
   let largo = 0;

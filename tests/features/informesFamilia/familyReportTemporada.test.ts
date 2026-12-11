@@ -67,12 +67,19 @@ test('temporada: KPIs, objetivos reales y sin tira de asistencia', () => {
   equal(inf.modalidad, 'Mítico Ocio · Navidad', 'modalidad');
   equal(inf.dias.length, 0, 'sin asistencia por jornada');
   equal(inf.kpis.some((k) => /sesi/i.test(k.etiqueta)), false, 'nunca el nº de sesiones');
+  // 11/12 (Jose): Nivel, Técnica actual, Pista y remontes y Objetivos logrados.
+  equal(inf.kpis.map((k) => k.etiqueta).join('|'), 'Nivel|Técnica actual|Pista y remontes|Objetivos logrados', 'recuadros');
   equal(inf.kpis[0].valor, 'C', 'nivel actual');
-  equal(inf.kpis[1].etiqueta, 'Empezó en', 'nivel de inicio');
-  equal(inf.kpis[2].valor, 'Pista grande', 'autonomía');
+  equal(inf.kpis.some((k) => /empez/i.test(k.etiqueta)), false, 'sin «Empezó en»');
+  equal(inf.kpis[1].valor, 'Paralelo consolidado', 'técnica actual');
+  equal(inf.kpis[2].valor, 'Grande', 'pista (sin remontes en los reportes)');
+  const logrados = inf.objetivos.filter((o) => o.estado === 'conseguido').length;
+  equal(inf.kpis[3].valor, `${logrados} de ${inf.objetivos.length}`, 'objetivos logrados de la lista');
   equal(inf.objetivos.length > 0, true, 'objetivos de habilidades');
   equal(inf.faseTecnica, 'Paralelo consolidado', 'última técnica');
   equal(inf.promo, 'ocio', 'promo de Ocio');
+  equal(inf.nivel, 'C', 'nivel para el título y la escala');
+  equal(inf.escala, true, 'Ocio lleva escala de niveles');
   equal(avisosTemporada(inf, 3).length, 0, 'sin avisos');
 });
 
@@ -104,6 +111,7 @@ test('temporada: Baby promo, mensaje y tipo sugerido', () => {
   equal(inf.modalidad, 'Mítico Baby', 'título Baby');
   equal(inf.kpis[0].valor, 'B', 'nivel Baby');
   equal(inf.promo, 'baby', 'promo Baby');
+  equal(inf.escala, false, 'Baby sin escala de niveles');
   equal(
     mensajeFamiliaCurso('de Navidad', 'Mítico Ocio', [{ nombre: 'VALERIA SADORNIL', url: 'https://x/?informe=abc' }]).split('\n')[0],
     'Hola 👋 Os enviamos el informe de Navidad de Valeria en Mítico Ocio.',
@@ -130,9 +138,14 @@ test('temporada: PDF de una página', () => {
   });
   const pdf = generarPdfInformeFamilia(inf, null);
   const texto = Buffer.from(pdf).toString('latin1');
-  equal((texto.match(/\/Type \/Page\b/g) || []).length, 1, 'una sola página');
+  // 11/12: el informe en una hoja y la escala de niveles en la segunda.
+  equal((texto.match(/\/Type \/Page\b/g) || []).length, 2, 'informe + escala de niveles');
   equal(texto.includes('ASISTENCIA POR JORNADA'), false, 'sin tira de asistencia');
-  equal(texto.includes('(intensivos)'), true, 'promo de intensivos');
+  // 11/12 (Jose): en Ocio, invitación al equipo de competición y sin intensivos.
+  equal(texto.includes('(competici\\363n)'), true, 'invitación al equipo de competición');
+  equal(texto.includes('equipo%20de%20competici'), true, 'WhatsApp a Raquel sobre competición');
+  equal(texto.includes('(intensivos)'), false, 'sin intensivos en Ocio');
+  equal(/Navidad|NAVIDAD/.test(texto), false, 'sin «Navidad» en cabecera ni pie');
   equal(texto.includes('ASISTENCIA'), false, 'sin asistencia');
   if (process.env.INFORME_PDF_SALIDA) writeFileSync(process.env.INFORME_PDF_SALIDA.replace(/\.pdf$/, '-ocio.pdf'), pdf);
 });

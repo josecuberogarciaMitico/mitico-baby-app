@@ -10,11 +10,13 @@ import {
   leerEdicion,
   modalidadIntensivo,
   nombreArchivoFamilia,
+  nombreObjetivoFamilia,
   textoPeriodo,
 } from '../../../src/core/evaluations/familyReport';
 import type { ReporteDetalleIntensivoApp, ResumenFinalIntensivoApp } from '../../../src/core/evaluations/evaluationTypes';
 import type { HistorialReporteAlumnoFichaApp } from '../../../src/core/reports/reportTypes';
 import { habilidadesDelNivel } from '../../../src/lib/adaptiveReport';
+import { TECHNICAL_LEVELS } from '../../../src/core/levels/levelContract';
 import { generarPdfInformeFamilia } from '../../../src/features/informesFamilia/informeFamiliaPdf';
 
 function equal<T>(actual: T, expected: T, label: string) {
@@ -42,6 +44,7 @@ test('informe familia: la revisión se guarda y se lee igual', () => {
     reto: { titulo: 'Pasar al paralelo', texto: 'Unir los giros en paralelo.' },
     objetivos: { 'Giro en cuña': 'conseguido' as const },
     lista: [{ texto: 'Viraje fundamental', estado: 'conseguido' as const }, { texto: 'Apoyo exterior', estado: 'en_progreso' as const }],
+    preguntale: 'que te explique qué es cargar el esquí de fuera',
     aprobado: true,
   };
   const g = guardarEdicion(e);
@@ -51,6 +54,8 @@ test('informe familia: la revisión se guarda y se lee igual', () => {
   equal(l.reto?.titulo, 'Pasar al paralelo', 'reto');
   equal(l.objetivos['Giro en cuña'], 'conseguido', 'objetivo');
   equal(l.aprobado, true, 'aprobado');
+  equal(l.preguntale, 'que te explique qué es cargar el esquí de fuera', 'pregúntale');
+  equal(leerEdicion('x', JSON.stringify({ v: 2 })).preguntale, '', 'pregúntale vacío en informes anteriores');
   equal(l.lista.map((o) => `${o.texto}:${o.estado}`).join('|'), 'Viraje fundamental:conseguido|Apoyo exterior:en_progreso', 'objetivos de la IA');
   // Mensaje antiguo (WhatsApp de la IA del 10/11): no es JSON, se ignora.
   const viejo = leerEdicion('Algo', 'Hola familia, os envío…');
@@ -110,15 +115,20 @@ test('informe familia: intensivo con asistencia por jornada y objetivos de los r
   equal(inf.nombre, 'Ainhoa Montero Calzadilla', 'nombre');
   equal(inf.modalidad, 'Intensivo Nov Domingos', 'modalidad');
   equal(inf.dias.map((d) => String(d.asistio)).join(','), 'true,true,false,true', 'asistencia: d2 y d4 por reporte, d3 falta');
-  equal(`${inf.kpis[0].valor}${inf.kpis[0].sufijo}`, '3/4', 'días');
-  equal(inf.kpis[1].valor, '75', 'porcentaje');
-  equal(inf.kpis[2].valor, 'B+', 'nivel');
+  // 11/12 (Jose): el nivel primero y la asistencia en un solo recuadro.
+  equal(inf.kpis.map((k) => k.etiqueta).join('|'), 'Nivel|Técnica actual|Objetivos logrados|Asistencia', 'recuadros');
+  equal(inf.kpis[0].valor, 'B+', 'nivel');
+  equal(inf.kpis[3].valor, '3 de 4 días', 'asistencia');
+  equal(datosParaIA(registro, reportes, inf).asistencia, '3/4 jornadas', 'a la IA le sigue llegando la asistencia (no el nivel)');
+  equal(inf.nivel, 'B+', 'nivel para el título y la escala');
+  equal(inf.escala, true, 'intensivo con escala de niveles');
   equal(inf.objetivos.find((o) => o.texto === habs[0].nombre)?.estado, 'conseguido', 'consolidado = conseguido');
   equal(inf.objetivos.find((o) => o.texto === habs[2].nombre)?.estado, 'conseguido', 'cambio manual manda');
   equal(avisosIntensivo(registro, inf).length, 0, 'sin avisos');
   const sinLista = informeFamiliaIntensivo({ registro, reportes: [], dias, asistencia: {}, edicion: EDICION_VACIA });
   equal(sinLista.dias.every((d) => d.asistio === null), true, 'sin lista ni reporte: pendiente');
-  equal(inf.kpis[3].valor, 'Pista grande', 'autonomía corta');
+  const logrados = inf.objetivos.filter((o) => o.estado === 'conseguido').length;
+  equal(inf.kpis[2].valor, `${logrados} de ${inf.objetivos.length}`, 'objetivos logrados de la lista');
 });
 
 test('informe familia: sin habilidades valoradas usa los objetivos de la IA y manda la técnica real a la IA', () => {
@@ -165,7 +175,7 @@ test('informe familia: habilidades y notas del historial llegan a la IA (caso Al
 test('informe familia: alta tardía (caso Javier) no cuenta los días de antes', () => {
   const inf = informeFamiliaIntensivo({ registro, reportes: [], dias, asistencia: { d2: 'PRESENTE', d3: 'NO_PRESENTADO', d4: 'PRESENTE' }, edicion: EDICION_VACIA });
   equal(inf.dias.map((d) => d.jornada).join(','), '2,3,4', 'solo sus días');
-  equal(`${inf.kpis[0].valor}${inf.kpis[0].sufijo}`, '2/3', 'días');
+  equal(inf.kpis[3].valor, '2 de 3 días', 'días');
   equal(avisosIntensivo(registro, inf).some((a) => a.startsWith('Asistencia sin marcar')), false, 'sin aviso de asistencia');
   const hueco = informeFamiliaIntensivo({ registro, reportes: [], dias, asistencia: { d1: 'PRESENTE', d3: 'PRESENTE' }, edicion: EDICION_VACIA });
   equal(hueco.dias.length, 4, 'un hueco en medio sí cuenta');
@@ -184,17 +194,40 @@ test('informe familia: PDF de una página con el enlace a Raquel', () => {
       reto: { titulo: 'Pasar al paralelo', texto: 'El siguiente paso es unir los giros en paralelo, apoyándose en el esquí exterior. Es lo que le falta para dar el salto a C.' },
       objetivos: {},
       lista: [],
+      preguntale: 'que te enseñe cómo frena cerrando el viraje',
       aprobado: true,
     },
   });
   const pdf = generarPdfInformeFamilia(inf, null);
   const texto = Buffer.from(pdf).toString('latin1');
+  const paginas = (t: string) => (t.match(/\/Type \/Page\b/g) || []).length;
   equal(texto.startsWith('%PDF-1.4'), true, 'cabecera PDF');
-  equal((texto.match(/\/Type \/Page\b/g) || []).length, 1, 'una sola página');
+  // 11/12: informe en una hoja + hoja 2 con la escala de niveles, enlazadas entre sí.
+  equal(paginas(texto), 2, 'informe + escala de niveles');
+  equal((texto.match(/\/Dest \[\d+ 0 R \/Fit\]/g) || []).length, 2, 'ir a la escala y volver');
+  equal(texto.includes('Ver escala de niveles'), true, 'botón de la escala');
+  equal(texto.includes('(Preg\\372ntale)'), true, 'pregúntale dentro del reto');
+  equal(texto.includes('Un saludo'), false, 'sin «Un saludo»');
+  equal(texto.includes('JORNADA 1'), false, 'sin la línea de jornadas');
   equal(texto.includes('https://wa.me/34680826481?text='), true, 'enlace a Raquel');
   equal(texto.includes('Equipo M\\355tico Club'), true, 'firma del equipo');
-  // Texto muy largo: sigue en una página.
+  // Texto muy largo: el informe sigue en una hoja (más la escala).
   const largo = generarPdfInformeFamilia({ ...inf, valoracion: inf.valoracion.repeat(4) }, null);
-  equal((Buffer.from(largo).toString('latin1').match(/\/Type \/Page\b/g) || []).length, 1, 'texto largo: una página');
+  equal(paginas(Buffer.from(largo).toString('latin1')), 2, 'texto largo: una hoja + escala');
+  // Sin escala (p. ej. nivel fuera de la A-D+): una sola hoja.
+  equal(paginas(Buffer.from(generarPdfInformeFamilia({ ...inf, escala: false }, null)).toString('latin1')), 1, 'sin escala: una hoja');
   if (process.env.INFORME_PDF_SALIDA) writeFileSync(process.env.INFORME_PDF_SALIDA, pdf);
+});
+
+test('informe familia: cada habilidad del catálogo tiene nombre para las familias (11/12)', () => {
+  const sinNombre = new Set<string>();
+  TECHNICAL_LEVELS.forEach((nivel) =>
+    habilidadesDelNivel(nivel).forEach((h) => {
+      const f = nombreObjetivoFamilia(h.nombre);
+      if (f === h.nombre || f.includes('/')) sinNombre.add(h.nombre);
+    })
+  );
+  equal([...sinNombre].join(', '), '', 'todas traducidas y sin barras');
+  equal(nombreObjetivoFamilia('Apoyo exterior / presión'), 'Apoyo en el esquí exterior', 'ejemplo');
+  equal(nombreObjetivoFamilia('Viraje fundamental'), 'Viraje fundamental', 'lo que no es del catálogo no cambia');
 });

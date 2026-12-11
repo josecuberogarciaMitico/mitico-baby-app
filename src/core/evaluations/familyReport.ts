@@ -43,6 +43,12 @@ export type InformeFamilia = {
   reto: RetoInforme | null;
   /** 03/12: qué se ofrece en «Por si os interesa» (por defecto, el del intensivo). */
   promo?: 'intensivo' | 'ocio' | 'baby';
+  /** 11/12: nivel actual («B+»): va en el título de los objetivos y se resalta en la escala. */
+  nivel?: string;
+  /** 11/12: añade la hoja «Los niveles de la escuela» con el botón «Ver escala de niveles». */
+  escala?: boolean;
+  /** 11/12: «Pregúntale a Lucía: …», dentro del recuadro del reto. */
+  preguntale?: string;
 };
 
 /** Lo que coordinación revisa y se guarda por niño. */
@@ -57,10 +63,12 @@ export type EdicionFamilia = {
    * jornada y recomendaciones). Se usan cuando los reportes no traen habilidades valoradas.
    */
   lista: { texto: string; estado: EstadoObjetivo }[];
+  /** 11/12: frase de «Pregúntale a …» (la propone la IA y se puede editar). */
+  preguntale: string;
   aprobado: boolean;
 };
 
-export const EDICION_VACIA: EdicionFamilia = { valoracion: '', faseTecnica: '', reto: null, objetivos: {}, lista: [], aprobado: false };
+export const EDICION_VACIA: EdicionFamilia = { valoracion: '', faseTecnica: '', reto: null, objetivos: {}, lista: [], preguntale: '', aprobado: false };
 
 // ---------------------------------------------------------------------------
 // Guardado en las columnas existentes:
@@ -97,6 +105,7 @@ export function leerEdicion(textoFamilia: string | null | undefined, mensajeFami
     reto,
     objetivos,
     lista,
+    preguntale: String(extra.preguntale || '').trim(),
     aprobado: Boolean(extra.aprobado) && Boolean(valoracion),
   };
 }
@@ -110,6 +119,7 @@ export function guardarEdicion(e: EdicionFamilia): { texto: string; mensaje: str
       reto: e.reto && (e.reto.titulo.trim() || e.reto.texto.trim()) ? { titulo: e.reto.titulo.trim(), texto: e.reto.texto.trim() } : null,
       objetivos: e.objetivos,
       objetivos_lista: e.lista.filter((o) => o.texto.trim()).slice(0, 6),
+      preguntale: (e.preguntale || '').trim(),
       aprobado: e.aprobado && Boolean(e.valoracion.trim()),
     }),
   };
@@ -238,7 +248,6 @@ export function informeFamiliaIntensivo(args: {
 
   const hechos = dias.filter((d) => d.asistio !== null);
   const asistidos = hechos.filter((d) => d.asistio).length;
-  const pct = hechos.length ? Math.round((100 * asistidos) / hechos.length) : 0;
 
   // Habilidades valoradas en los reportes; si no hay, los objetivos que propuso la IA
   // a partir de la técnica de cada jornada (03/12).
@@ -254,8 +263,8 @@ export function informeFamiliaIntensivo(args: {
       })
     : edicion.lista.slice(0, 6).map((o) => ({ texto: o.texto, estado: edicion.objetivos[o.texto] || o.estado }));
   const ordenRep = [...reportes].sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
-  const ultimaAutonomia = [...ordenRep].reverse().map((r) => r.autonomia).find((v) => String(v || '').trim()) || registro.autonomia_ultimo_reporte;
   const ultimaTecnica = [...ordenRep].reverse().map((r) => r.tecnica).find((v) => String(v || '').trim());
+  const faseTecnica = edicion.faseTecnica || tecnicaParaFamilia(ultimaTecnica);
 
   return {
     nombre: nombreBonito(registro.alumno),
@@ -263,17 +272,61 @@ export function informeFamiliaIntensivo(args: {
     modalidad: modalidadIntensivo(registro.intensivo),
     periodo: textoPeriodo(fechasNino),
     dias,
+    // 11/12 (Jose): nivel primero; la asistencia, solo un recuadro (sin la línea de jornadas en el PDF).
     kpis: [
-      { valor: String(asistidos), sufijo: `/${hechos.length || dias.length}`, etiqueta: 'Días entrenados' },
-      { valor: String(pct), sufijo: '%', etiqueta: 'Asistencia' },
       { valor: base.nivelFinal || '—', etiqueta: 'Nivel' },
-      { valor: autonomiaCorta(ultimaAutonomia) || '—', etiqueta: 'Autonomía' },
+      { valor: faseTecnica || '—', etiqueta: 'Técnica actual' },
+      objetivosLogrados(objetivos),
+      { valor: `${asistidos} de ${hechos.length || dias.length} días`, etiqueta: 'Asistencia' },
     ],
-    faseTecnica: edicion.faseTecnica || tecnicaParaFamilia(ultimaTecnica),
+    faseTecnica,
     objetivos,
     valoracion: edicion.valoracion,
     reto: edicion.reto,
+    nivel: base.nivelFinal || '',
+    escala: true,
+    preguntale: edicion.preguntale,
   };
+}
+
+/** 11/12: recuadro «Objetivos logrados · 3 de 5», con los mismos objetivos que salen en la lista. */
+export function objetivosLogrados(objetivos: { estado: EstadoObjetivo }[]): KpiInforme {
+  const hechos = objetivos.filter((o) => o.estado === 'conseguido').length;
+  return { valor: objetivos.length ? `${hechos} de ${objetivos.length}` : '—', etiqueta: 'Objetivos logrados' };
+}
+
+/**
+ * 11/12 (Jose: «hazlo profesional»): nombre de cada habilidad del catálogo como lo diría una
+ * escuela de esquí a los padres. Solo cambia cómo se ve (PDF y editor): los objetivos se
+ * siguen guardando con el nombre del catálogo, así no se pierde nada de lo ya revisado.
+ */
+const NOMBRE_FAMILIA: Record<string, string> = {
+  'Confianza y adaptación': 'Confianza en la nieve',
+  'Equilibrio y deslizamiento': 'Equilibrio al deslizarse',
+  'Posición y flexión básica': 'Posición fundamental',
+  'Cuña y frenada': 'Frenada en cuña',
+  'Dirección y giro': 'Giro hacia los dos lados',
+  'Control de velocidad': 'Control de la velocidad con el viraje',
+  'Giros en cuña encadenados': 'Virajes en cuña enlazados',
+  'Flexión-extensión básica': 'Flexión de piernas en cada viraje',
+  Paralelismo: 'Paralelismo de los esquís',
+  'Equilibrio / centralidad': 'Posición centrada sobre los esquís',
+  'Apoyo exterior / presión': 'Apoyo en el esquí exterior',
+  'Rotación de piernas': 'Giro con las piernas y el tronco estable',
+  Canteo: 'Uso de los cantos',
+  'Flexión-extensión': 'Flexión-extensión en el cambio de viraje',
+  'Flexión-extensión / gestión de presión': 'Absorción del terreno',
+  'Radio / trayectoria': 'Tamaño y trayectoria del viraje',
+  Transición: 'Enlace entre virajes',
+  'Ritmo / coordinación': 'Ritmo y coordinación',
+  'Angulación / inclinación': 'Angulación',
+  'Uso de bastón': 'Uso del bastón',
+  'Conducción y presión': 'Conducción del viraje',
+  'Adaptación a terreno y velocidad': 'Adaptación al terreno y la velocidad',
+};
+
+export function nombreObjetivoFamilia(texto: string): string {
+  return NOMBRE_FAMILIA[String(texto || '').trim()] || texto;
 }
 
 /** Avisos que conviene mirar antes de aprobar (no bloquean). */
@@ -346,7 +399,8 @@ export function datosParaIA(registro: ResumenFinalIntensivoApp, reportes: Report
     nombre: informe.nombrePila,
     modalidad: informe.modalidad,
     periodo: informe.periodo,
-    asistencia: `${informe.kpis[0].valor}${informe.kpis[0].sufijo || ''} jornadas`,
+    // 11/12: se cuenta de los días (los recuadros ya no empiezan por la asistencia). Mismo formato: «3/4 jornadas».
+    asistencia: `${informe.dias.filter((d) => d.asistio).length}/${informe.dias.filter((d) => d.asistio !== null).length || informe.dias.length} jornadas`,
     nivel_inicio: base.nivelInicio,
     nivel_final: base.nivelFinal,
     habilidades: base.habilidades.map((h) => ({ habilidad: h.nombre, como_va: h.estado, que_es: h.ayuda })),
