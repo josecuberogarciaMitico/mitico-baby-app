@@ -24,6 +24,7 @@
     "src/features/dashboard/notificacionesLogic.ts",
     "src/features/dashboard/forfaitsDiaLogic.ts",
     "src/features/salud/saludLogic.ts",
+    "src/features/salud/copiasLogic.ts",
     "src/features/dashboard/partirGrupoLogic.ts",
     "src/features/trainers/bloqueoDisponibilidad.ts",
     "src/features/trainers/mensajesEntrenadorLogic.ts",

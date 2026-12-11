@@ -24,8 +24,3 @@ export type FilaCopiaMaestraImportApp = {
   ultimo_nivel_real: string; pista: string; ultimo_entreno: string; ultima_modalidad: string;
   entrenamientos_temporada: number; ultima_recomendacion: string; valido: boolean; error: string;
 };
-
-export type MiticoWeeklyBackup = {
-  formato: 'MITICO_BACKUP_SEMANAL_V1'; version: 1; semana_inicio: string; semana_fin: string;
-  datos: Record<string, unknown>; [key: string]: unknown;
-};

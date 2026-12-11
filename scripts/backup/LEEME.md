@@ -15,11 +15,17 @@ Un archivo `mitico-copia-AAAA-MM-DD_HHMM.7z` cifrado (AES-256, también los nomb
 | `recuento_filas.txt` | filas de cada tabla al hacer la copia |
 | `prueba_auth_storage.sql` | solo para la prueba automática de restauración |
 
-No guarda: el historial de ejecuciones de pg_cron (`cron.job_run_details`) ni las respuestas HTTP temporales de pg_net (`net._http_response`), los archivos PDF de Storage (solo su lista), el código de las Edge Functions (ya está en `supabase/functions`) ni sus secretos.
+No guarda: el historial de ejecuciones de pg_cron (`cron.job_run_details`), las respuestas HTTP temporales de pg_net (`net._http_response`) ni los secretos de las Edge Functions. Los PDF de Storage van aparte a Drive (`3 · PDFs informes`) y el código en `4 · Código`.
 
 ## Dónde está
 
-GitHub > Actions > "Copia de seguridad nocturna" > la ejecución de ese día > Artifacts. Se guarda 30 días.
+- **Google Drive** de jose.cubero@miticoclub.com, carpeta «Mítico · Copias de seguridad» (lo hace `subir-drive.py`):
+  `1 · Diarias` (30 últimas), `2 · Mensuales` (la primera de cada mes, no se borran),
+  `3 · PDFs informes` (los PDF de Supabase Storage), `4 · Código` (un ZIP al mes) y `LÉEME.txt`.
+  El permiso de Google es «drive.file»: solo ve lo que crea él mismo.
+- **En la app**: Salud de la app > Copias de seguridad (lista con enlaces, botón «Hacer copia ahora»
+  vía la Edge Function `mitico-copia-ahora`).
+- **GitHub** > Actions > "Copia de seguridad nocturna" > Artifacts: respaldo de 7 días por si Drive falla.
 Se abre con 7-Zip (Windows), Keka (Mac) o `7z x archivo.7z` con la contraseña `BACKUP_PASSPHRASE`.
 
 ## Cómo se comprueba

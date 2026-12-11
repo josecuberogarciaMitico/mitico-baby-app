@@ -3,6 +3,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../../config/supabase';
 import { obtenerAccessTokenSupabaseApp } from '../../services/auth/authService';
 import { createSupabaseRestClient } from '../../services/supabase/restClient';
 import { evaluarSalud, type SaludBloque, type SaludColor, type SaludResumen } from './saludLogic';
+import { CopiasSeguridad } from './CopiasSeguridad';
 import './SaludApp.css';
 
 // 05/12/2026 · Panel «Salud de la app» (solo coordinador jefe).
@@ -114,6 +115,8 @@ export function SaludAppScreen() {
           ))}
         </div>
       )}
+
+      <CopiasSeguridad />
 
       <p className="salud-nota">
         Solo lectura: este panel no cambia nada. Las tareas automáticas guardan 7 días de historial; las llamadas al servidor, unas horas.

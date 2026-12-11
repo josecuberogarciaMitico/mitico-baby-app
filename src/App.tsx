@@ -479,15 +479,10 @@ import { PantallaTestNivelPublicoApp } from './screens/PublicLevelTestScreen';
 import { PantallaCambioTurnoPublicoApp } from './screens/PublicTurnChangeScreen';
 import { cortoAUuid } from './features/agenda/sinColocarMensajes';
 import {
-  addBackupDays as sumarDiasBackup,
   normalizeSeasonClosureStudents,
   normalizeSeasonClosureSummary,
   normalizeSeasonCsvHeader as normalizarCabeceraCsvTemporada,
-  parseAndValidateWeeklyBackup,
   seasonClosureIssue,
-  weeklyBackupFilename as nombreArchivoBackupSemanal,
-  weeklyBackupRowCount as totalFilasBackupRestauracion,
-  weeklyBackupStorageKey as claveStorageBackupSemana,
 } from './features/seasons/seasonOperations';
 import type {
   CierreTemporadaAlumnoApp,
@@ -2380,18 +2375,6 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
   const [anadirPistaDestino, setAnadirPistaDestino] = useState('');
   const [guardandoAjustePista, setGuardandoAjustePista] = useState(false);
   const [mensajeAjustePista, setMensajeAjustePista] = useState('');
-  const [ultimaDescargaBackupSemana, setUltimaDescargaBackupSemana] =
-    useState('');
-  const [semanaBackupSeleccionada, setSemanaBackupSeleccionada] =
-    useState('');
-  const [backupRestauracion, setBackupRestauracion] = useState<any | null>(null);
-  const [archivoBackupRestauracion, setArchivoBackupRestauracion] = useState('');
-  const [errorBackupRestauracion, setErrorBackupRestauracion] = useState('');
-  const [confirmacionBackupRestauracion, setConfirmacionBackupRestauracion] =
-    useState('');
-  const [restaurandoBackupSemanal, setRestaurandoBackupSemanal] = useState(false);
-  const [resultadoRestauracionBackup, setResultadoRestauracionBackup] =
-    useState('');
   const [destinoAlumnoAgendaGrupo, setDestinoAlumnoAgendaGrupo] = useState<
     Record<string, string>
   >({});
@@ -17180,19 +17163,6 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
     );
   }, [fechaResumenDiaActiva, sesionesResumenDia.length]);
 
-  const claveSemanaBackupActiva =
-    semanaAgendaActiva || semanaActualAgenda || '';
-  const semanaBackupObjetivo =
-    semanaBackupSeleccionada || claveSemanaBackupActiva;
-
-  const backupSemanaStorageKey = claveStorageBackupSemana(
-    semanaBackupObjetivo
-  );
-  const backupSemanaRealizado =
-    backupSemanaStorageKey && typeof window !== 'undefined'
-      ? window.localStorage.getItem(backupSemanaStorageKey) || ''
-      : '';
-
   const ocioRevisionBase = ocioAlumnos.map((alumno) => {
     const recomendacion = ocioRecomendacionesCambio.find(
       (item) => item.alumno_id === alumno.alumno_id
@@ -19804,132 +19774,6 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
     URL.revokeObjectURL(url);
   }
 
-  async function descargarBackupSemanalJson() {
-    const semana = semanaBackupObjetivo;
-    if (!semana) {
-      setError(
-        'Selecciona una semana antes de descargar la copia de seguridad.'
-      );
-      return;
-    }
-
-    setError('');
-
-    try {
-      const backup = await ejecutarFuncionAuthJson<any>(
-        'obtener_backup_semanal_app',
-        { p_semana_inicio: semana }
-      );
-
-      const fin = String(
-        backup?.semana_fin || sumarDiasBackup(semana, 6)
-      );
-
-      descargarTextoComoArchivo(
-        nombreArchivoBackupSemanal(
-          String(backup?.temporada || temporadaActivaCierre || ''),
-          semana,
-          fin
-        ),
-        JSON.stringify(backup, null, 2),
-        'application/json;charset=utf-8'
-      );
-
-      const marca = new Date().toLocaleString('es-ES');
-      const storageKey = claveStorageBackupSemana(semana);
-
-      if (storageKey && typeof window !== 'undefined') {
-        window.localStorage.setItem(storageKey, marca);
-      }
-
-      setUltimaDescargaBackupSemana(marca);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'No se pudo generar el backup semanal.'
-      );
-    }
-  }
-
-  async function cargarBackupSemanalParaRestaurar(archivo: File | null) {
-    setBackupRestauracion(null);
-    setArchivoBackupRestauracion('');
-    setErrorBackupRestauracion('');
-    setConfirmacionBackupRestauracion('');
-    setResultadoRestauracionBackup('');
-
-    if (!archivo) return;
-
-    if (!archivo.name.toLowerCase().endsWith('.json')) {
-      setErrorBackupRestauracion(
-        'Selecciona un backup semanal .json generado por la app.'
-      );
-      return;
-    }
-
-    try {
-      const contenido = await archivo.text();
-      const backup = parseAndValidateWeeklyBackup(contenido);
-
-      setArchivoBackupRestauracion(archivo.name);
-      setBackupRestauracion(backup);
-    } catch (err) {
-      setErrorBackupRestauracion(
-        err instanceof Error
-          ? err.message
-          : 'No se pudo leer el backup.'
-      );
-    }
-  }
-
-  async function restaurarBackupSemanal() {
-    if (!backupRestauracion || !esCoordinadorJefeApp) return;
-
-    const textoEsperado = `RESTAURAR ${backupRestauracion.semana_inicio}`;
-
-    if (confirmacionBackupRestauracion.trim() !== textoEsperado) {
-      setErrorBackupRestauracion(
-        `Escribe exactamente: ${textoEsperado}`
-      );
-      return;
-    }
-
-    setRestaurandoBackupSemanal(true);
-    setErrorBackupRestauracion('');
-    setResultadoRestauracionBackup('');
-
-    try {
-      const data = await ejecutarFuncionConRespuesta<{
-        semana_restaurada: string;
-        tablas_restauradas: number;
-        filas_restauradas: number;
-      }>('restaurar_backup_semanal_app', {
-        p_backup: backupRestauracion,
-        p_confirmacion: textoEsperado,
-      });
-
-      const r = data[0];
-
-      setResultadoRestauracionBackup(
-        `Backup restaurado · Semana ${r?.semana_restaurada || backupRestauracion.semana_inicio} · ` +
-          `${Number(r?.filas_restauradas || 0)} filas recuperadas.`
-      );
-
-      window.setTimeout(() => {
-        window.location.reload();
-      }, 1200);
-    } catch (err) {
-      setErrorBackupRestauracion(
-        err instanceof Error
-          ? err.message
-          : 'No se pudo restaurar el backup.'
-      );
-    } finally {
-      setRestaurandoBackupSemanal(false);
-    }
-  }
-
   function descargarResumenDiaExcel() {
     const filas = sesionesResumenDia.map((sesion) => [
       sesion.fecha,
@@ -20862,18 +20706,14 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
             actualizarTodo,
             analizarCierreTemporada,
             anioInicioTemporadaAgenda,
-            archivoBackupRestauracion,
             archivoCopiaMaestraNombre,
             avisoCompleto,
             avisoPendiente,
-            backupRestauracion,
-            backupSemanaRealizado,
             botonMenu,
             botonPrincipal,
             botonSecundario,
             busquedaCierreTemporada,
             cargandoTemporadaActivaCierre,
-            cargarBackupSemanalParaRestaurar,
             cargarCopiaMaestraParaRevisar,
             cargarTemporadaActivaCierre,
             cerrandoTemporada,
@@ -20882,13 +20722,10 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
             cierreTemporadaCargando,
             cierreTemporadaError,
             confirmacionBackupCierre,
-            confirmacionBackupRestauracion,
             confirmacionCierreTexto,
             confirmacionListadoCierre,
-            descargarBackupSemanalJson,
             descargarCopiaMaestraTemporada,
             ejecutarCierreDefinitivoTemporada,
-            errorBackupRestauracion,
             errorCaja,
             errorCopiaMaestraImport,
             errorTemporadaActivaCierre,
@@ -20909,29 +20746,19 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
             pantalla,
             rangoSemanaAgenda,
             renderAyudaRapidaPantallaApp,
-            restaurandoBackupSemanal,
-            restaurarBackupSemanal,
             resultadoCierreTemporada,
             resultadoImportacionCopiaMaestra,
             resultadoNuevaTemporada,
-            resultadoRestauracionBackup,
             resumenCierreTemporada,
             selectCampoAgenda,
-            semanaBackupObjetivo,
             semanasAgenda,
             setBusquedaCierreTemporada,
             setConfirmacionBackupCierre,
-            setConfirmacionBackupRestauracion,
             setConfirmacionCierreTexto,
             setConfirmacionListadoCierre,
             setFiltroCierreTemporada,
-            setSemanaBackupSeleccionada,
-            setUltimaDescargaBackupSemana,
-            sumarDiasBackup,
             tarjeta,
             temporadaActivaCierre,
-            totalFilasBackupRestauracion,
-            ultimaDescargaBackupSemana,
           }}
         />
       )}

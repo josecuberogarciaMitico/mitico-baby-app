@@ -12,6 +12,7 @@
 #        data.sql    -> datos (sin el historial de tareas automáticas)
 #   3. Recuenta otra vez (después).
 #   4. Empaqueta y cifra con contraseña (7-Zip, AES-256, nombres ocultos).
+#      Deja también la lista de archivos de Storage para subir-drive.py.
 #   5. Prueba de restauración: carga la copia en una base vacía temporal
 #      (en la máquina de GitHub, nunca en Supabase) y comprueba que cada tabla
 #      tiene las filas esperadas.
@@ -115,6 +116,10 @@ pgtool psql -XAt -v ON_ERROR_STOP=1 -c "select case when jobname is null
 # hace falta para la prueba de restauración en una base vacía.
 pgtool pg_dump --schema-only -n auth -n storage > "$WORK/$NAME/prueba_auth_storage.sql"
 
+# Lista de archivos de Supabase Storage (PDF de informes) para subirlos a Drive.
+pgtool psql -XAt -F'|' -v ON_ERROR_STOP=1 -c "select bucket_id, name, coalesce(metadata->>'size', '')
+  from storage.objects where name not like '%/.emptyFolderPlaceholder' order by 1, 2" > "$WORK/archivos_storage.txt"
+
 # --- 3. Recuento después -------------------------------------------------------
 pgtool psql -XAt -v ON_ERROR_STOP=1 -c "$COUNT_SQL" > "$WORK/recuento_despues.txt"
 cp "$WORK/recuento_antes.txt" "$WORK/$NAME/recuento_filas.txt"
@@ -138,6 +143,7 @@ EOF
 
 # --- 4. Empaquetar y cifrar ----------------------------------------------------
 mkdir -p "$OUT_DIR"
+cp "$WORK/archivos_storage.txt" "$OUT_DIR/archivos_storage.txt"
 ARCHIVE="$OUT_DIR/$NAME.7z"
 ( cd "$WORK" && 7z a -t7z -mx=9 -mhe=on -p"$BACKUP_PASSPHRASE" "$OLDPWD/$ARCHIVE" "$NAME" >/dev/null )
 7z t -p"$BACKUP_PASSPHRASE" "$ARCHIVE" >/dev/null

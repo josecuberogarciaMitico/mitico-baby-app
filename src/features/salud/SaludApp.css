@@ -150,3 +150,98 @@
   font-size: 12.5px;
   color: #64748b;
 }
+
+/* 11/12/2026 · Copias de seguridad (CopiasSeguridad.tsx). */
+.salud-copias {
+  display: grid;
+  gap: 10px;
+  padding-bottom: 12px;
+}
+.salud-copias__cabecera {
+  padding: 12px 14px 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 4px 10px;
+}
+.salud-copias__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 14px;
+}
+.salud-copias__acciones button,
+.salud-copias__acciones a {
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: 12px;
+  font-weight: 900;
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  cursor: pointer;
+  box-sizing: border-box;
+  line-height: 1.2;
+  font-family: inherit;
+}
+.salud-copias__acciones button {
+  border: none;
+  background: #312e81;
+  color: #fff;
+}
+.salud-copias__acciones button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.salud-copias__acciones a {
+  border: 1px solid #c7d2fe;
+  background: #eef2ff;
+  color: #312e81;
+}
+.salud-copias__aviso {
+  margin: 0 14px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: #eef2ff;
+  color: #312e81;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.salud-copias .salud-error {
+  margin: 0 14px;
+}
+.salud-copias__fila {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: 10px;
+}
+.salud-copias__fecha {
+  text-transform: capitalize;
+  min-width: 0;
+}
+.salud-copias__detalle {
+  color: #475569;
+  font-variant-numeric: tabular-nums;
+}
+.salud-copias__fila a {
+  font-weight: 900;
+  color: #312e81;
+  text-decoration: none;
+}
+.salud-copias__mas {
+  justify-self: start;
+  margin: 0 14px;
+  border: none;
+  background: none;
+  color: #312e81;
+  font-weight: 900;
+  cursor: pointer;
+  padding: 4px 0;
+  font: inherit;
+  font-weight: 900;
+}
+.salud-copias__nota {
+  padding: 0 14px;
+}

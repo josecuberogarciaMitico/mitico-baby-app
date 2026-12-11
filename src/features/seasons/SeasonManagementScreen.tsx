@@ -10,18 +10,14 @@ export function SeasonManagementScreen({ ctx }: SeasonManagementScreenProps) {
     actualizarTodo,
     analizarCierreTemporada,
     anioInicioTemporadaAgenda,
-    archivoBackupRestauracion,
     archivoCopiaMaestraNombre,
     avisoCompleto,
     avisoPendiente,
-    backupRestauracion,
-    backupSemanaRealizado,
     botonMenu,
     botonPrincipal,
     botonSecundario,
     busquedaCierreTemporada,
     cargandoTemporadaActivaCierre,
-    cargarBackupSemanalParaRestaurar,
     cargarCopiaMaestraParaRevisar,
     cargarTemporadaActivaCierre,
     cerrandoTemporada,
@@ -30,13 +26,10 @@ export function SeasonManagementScreen({ ctx }: SeasonManagementScreenProps) {
     cierreTemporadaCargando,
     cierreTemporadaError,
     confirmacionBackupCierre,
-    confirmacionBackupRestauracion,
     confirmacionCierreTexto,
     confirmacionListadoCierre,
-    descargarBackupSemanalJson,
     descargarCopiaMaestraTemporada,
     ejecutarCierreDefinitivoTemporada,
-    errorBackupRestauracion,
     errorCaja,
     errorCopiaMaestraImport,
     errorTemporadaActivaCierre,
@@ -57,29 +50,19 @@ export function SeasonManagementScreen({ ctx }: SeasonManagementScreenProps) {
     pantalla,
     rangoSemanaAgenda,
     renderAyudaRapidaPantallaApp,
-    restaurandoBackupSemanal,
-    restaurarBackupSemanal,
     resultadoCierreTemporada,
     resultadoImportacionCopiaMaestra,
     resultadoNuevaTemporada,
-    resultadoRestauracionBackup,
     resumenCierreTemporada,
     selectCampoAgenda,
-    semanaBackupObjetivo,
     semanasAgenda,
     setBusquedaCierreTemporada,
     setConfirmacionBackupCierre,
-    setConfirmacionBackupRestauracion,
     setConfirmacionCierreTexto,
     setConfirmacionListadoCierre,
     setFiltroCierreTemporada,
-    setSemanaBackupSeleccionada,
-    setUltimaDescargaBackupSemana,
-    sumarDiasBackup,
     tarjeta,
     temporadaActivaCierre,
-    totalFilasBackupRestauracion,
-    ultimaDescargaBackupSemana,
   } = ctx;
 
   return (
@@ -1399,296 +1382,6 @@ export function SeasonManagementScreen({ ctx }: SeasonManagementScreenProps) {
               })()}
             </div>
           </details>
-
-
-
-
-<article style={{ ...tarjeta, marginTop: 16 }}>
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                gap: 12,
-                alignItems: 'flex-start',
-                flexWrap: 'wrap',
-              }}
-            >
-              <div>
-                <h3 style={{ margin: 0 }}>Copia de seguridad semanal</h3>
-                <p style={{ margin: '5px 0 0', color: '#64748b', fontSize: 13 }}>
-                  Backup JSON restaurable de la operativa.
-                </p>
-              </div>
-            </div>
-
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns:
-                  'repeat(auto-fit, minmax(min(100%, 230px), 1fr))',
-                gap: 10,
-                marginTop: 14,
-                alignItems: 'end',
-              }}
-            >
-              <label style={{ ...labelCampo, minWidth: 0 }}>
-                Semana a guardar
-                <select
-                  value={semanaBackupObjetivo}
-                  onChange={(e) => {
-                    setSemanaBackupSeleccionada(e.target.value);
-                    setUltimaDescargaBackupSemana('');
-                  }}
-                  style={{ ...selectCampoAgenda, width: '100%' }}
-                >
-                  {semanasAgenda.map((semana) => (
-                    <option key={`backup-${semana}`} value={semana}>
-                      {rangoSemanaAgenda(semana)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <button
-                type="button"
-                onClick={descargarBackupSemanalJson}
-                style={{ ...botonSecundario, minHeight: 44 }}
-              >
-                Descargar backup de esta semana
-              </button>
-            </div>
-
-            <div
-              style={{
-                ...(backupSemanaRealizado || ultimaDescargaBackupSemana
-                  ? avisoCompleto
-                  : avisoPendiente),
-                marginTop: 12,
-              }}
-            >
-              Semana {rangoSemanaAgenda(semanaBackupObjetivo)} ·{' '}
-              {backupSemanaRealizado || ultimaDescargaBackupSemana
-                ? `Copia guardada: ${
-                    backupSemanaRealizado || ultimaDescargaBackupSemana
-                  }`
-                : '⚠️ Falta guardar la copia de esta semana'}
-            </div>
-
-            <p
-              style={{
-                margin: '8px 0 0',
-                color: '#64748b',
-                fontSize: 12,
-                overflowWrap: 'anywhere',
-              }}
-            >
-              Nombre: MITICO_BACKUP_{(temporadaActivaCierre || 'TEMPORADA').replace(
-                /\//g,
-                '-'
-              )}_SEMANA_{semanaBackupObjetivo}_A_
-              {semanaBackupObjetivo
-                ? sumarDiasBackup(semanaBackupObjetivo, 6)
-                : '---- -- --'}
-              _GENERADO_{fechaIsoEditor(new Date())}.json
-            </p>
-
-            <details
-              style={{
-                marginTop: 14,
-                border: '1px solid #e2e8f0',
-                borderRadius: 14,
-                overflow: 'hidden',
-                background: '#fff',
-              }}
-            >
-              <summary
-                style={{
-                  cursor: 'pointer',
-                  listStyle: 'none',
-                  padding: '13px 14px',
-                  fontWeight: 900,
-                  color: '#334155',
-                }}
-              >
-                Restaurar una copia semanal
-              </summary>
-
-              <div
-                style={{
-                  padding: '14px',
-                  borderTop: '1px solid #e2e8f0',
-                }}
-              >
-                <label style={{ ...labelCampo, display: 'block', width: '100%' }}>
-                  Seleccionar backup JSON
-                  <input
-                    type="file"
-                    accept=".json,application/json"
-                    onChange={(e) =>
-                      cargarBackupSemanalParaRestaurar(
-                        e.target.files?.[0] || null
-                      )
-                    }
-                    style={{
-                      ...inputCampo,
-                      width: '100%',
-                      minWidth: 0,
-                      boxSizing: 'border-box',
-                      marginTop: 6,
-                    }}
-                  />
-                </label>
-
-                {errorBackupRestauracion && (
-                  <div style={{ ...errorCaja, marginTop: 12 }}>
-                    {errorBackupRestauracion}
-                  </div>
-                )}
-
-                {backupRestauracion && (
-                  <div
-                    style={{
-                      marginTop: 12,
-                      display: 'grid',
-                      gap: 12,
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: 'grid',
-                        gridTemplateColumns:
-                          'repeat(auto-fit, minmax(min(100%, 150px), 1fr))',
-                        gap: 10,
-                      }}
-                    >
-                      <div style={miniTarjetaBlanca}>
-                        <strong>Archivo</strong>
-                        <p
-                          style={{
-                            margin: '5px 0 0',
-                            overflowWrap: 'anywhere',
-                            color: '#475569',
-                          }}
-                        >
-                          {archivoBackupRestauracion}
-                        </p>
-                      </div>
-                      <div style={miniTarjetaBlanca}>
-                        <strong>Temporada</strong>
-                        <div style={{ marginTop: 5, fontWeight: 900 }}>
-                          {backupRestauracion.temporada || '-'}
-                        </div>
-                      </div>
-                      <div style={miniTarjetaBlanca}>
-                        <strong>Semana</strong>
-                        <div style={{ marginTop: 5, fontWeight: 900 }}>
-                          {backupRestauracion.semana_inicio} →{' '}
-                          {backupRestauracion.semana_fin}
-                        </div>
-                      </div>
-                      <div style={miniTarjetaBlanca}>
-                        <strong>Filas</strong>
-                        <div
-                          style={{
-                            marginTop: 5,
-                            fontSize: 24,
-                            fontWeight: 900,
-                          }}
-                        >
-                          {totalFilasBackupRestauracion(backupRestauracion)}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div
-                      style={{
-                        padding: 14,
-                        borderRadius: 14,
-                        border: '1px solid #fecaca',
-                        background: '#fff7f7',
-                      }}
-                    >
-                      <label
-                        style={{
-                          ...labelCampo,
-                          display: 'block',
-                          width: '100%',
-                        }}
-                      >
-                        Para restaurar escribe exactamente
-                        <strong
-                          style={{
-                            display: 'block',
-                            marginTop: 4,
-                            color: '#991b1b',
-                          }}
-                        >
-                          RESTAURAR {backupRestauracion.semana_inicio}
-                        </strong>
-                        <input
-                          value={confirmacionBackupRestauracion}
-                          onChange={(e) =>
-                            setConfirmacionBackupRestauracion(e.target.value)
-                          }
-                          style={{
-                            ...inputCampo,
-                            width: '100%',
-                            minWidth: 0,
-                            boxSizing: 'border-box',
-                            marginTop: 7,
-                          }}
-                        />
-                      </label>
-
-                      <button
-                        type="button"
-                        onClick={restaurarBackupSemanal}
-                        disabled={
-                          restaurandoBackupSemanal ||
-                          confirmacionBackupRestauracion.trim() !==
-                            `RESTAURAR ${backupRestauracion.semana_inicio}`
-                        }
-                        style={{
-                          ...botonPrincipal,
-                          width: '100%',
-                          minHeight: 48,
-                          marginTop: 12,
-                          background: '#b91c1c',
-                          borderColor: '#b91c1c',
-                          opacity:
-                            restaurandoBackupSemanal ||
-                            confirmacionBackupRestauracion.trim() !==
-                              `RESTAURAR ${backupRestauracion.semana_inicio}`
-                              ? 0.5
-                              : 1,
-                        }}
-                      >
-                        {restaurandoBackupSemanal
-                          ? 'Restaurando...'
-                          : 'Restaurar esta copia'}
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {resultadoRestauracionBackup && (
-                  <div
-                    style={{
-                      marginTop: 12,
-                      padding: 12,
-                      borderRadius: 12,
-                      border: '1px solid #bbf7d0',
-                      background: '#f0fdf4',
-                      color: '#166534',
-                      fontWeight: 900,
-                    }}
-                  >
-                    {resultadoRestauracionBackup}
-                  </div>
-                )}
-              </div>
-            </details>
-          </article>
         </section>
       )}
 

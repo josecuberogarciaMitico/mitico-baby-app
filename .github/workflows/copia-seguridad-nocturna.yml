@@ -2,13 +2,18 @@
 #
 # - Cada noche a las 02:17 UTC (03:17 en Madrid en invierno, 04:17 en verano).
 # - También se puede lanzar a mano: pestaña Actions > "Copia de seguridad nocturna" > Run workflow.
-# - Solo LEE Supabase. La copia va cifrada con contraseña y se guarda 30 días
-#   como "artifact" de esta ejecución.
+# - También desde la app: Salud de la app > Copias de seguridad > «Hacer copia ahora».
+# - Solo LEE Supabase. La copia va cifrada con contraseña y se guarda en el
+#   Google Drive de Jose, ordenada en carpetas (ver scripts/backup/subir-drive.py),
+#   y 7 días como "artifact" de esta ejecución por si Drive fallara.
 # - Si falla, abre una incidencia (Issue) en GitHub, que llega por correo.
 #
-# Necesita dos secretos (Settings > Secrets and variables > Actions):
+# Secretos (Settings > Secrets and variables > Actions):
 #   SUPABASE_DB_PASSWORD  contraseña de la base de datos de Supabase
 #   BACKUP_PASSPHRASE     contraseña para abrir las copias (inventada y guardada aparte)
+#   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN  permiso de Drive
+#   SUPABASE_SECRET_KEY   clave secreta de Supabase, solo para descargar los PDF
+# Sin los de Google, la copia se hace igual y se queda solo en GitHub.
 #
 # Detalles técnicos en scripts/backup/copia-nocturna.sh
 
@@ -64,15 +69,40 @@ jobs:
           OUT_DIR: copia
         run: bash scripts/backup/copia-nocturna.sh
 
-      - name: Guardar la copia cifrada (30 días)
-        if: steps.copia.outputs.archivo != ''
+      - name: Guardar la copia cifrada en GitHub (7 días, respaldo)
+        if: always() && steps.copia.outputs.archivo != ''
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.copia.outputs.nombre }}
           path: ${{ steps.copia.outputs.archivo }}
-          retention-days: 30
+          retention-days: 7
           compression-level: 0
           if-no-files-found: error
+
+      - name: Guardar en Google Drive (copia, mensual, PDFs y código)
+        id: drive
+        if: always() && steps.copia.outputs.archivo != ''
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SUPABASE_URL: https://${{ env.SUPABASE_PROJECT_REF }}.supabase.co
+          COPIA: ${{ steps.copia.outputs.archivo }}
+        run: |
+          if [ -z "$GOOGLE_CLIENT_ID" ] || [ -z "$GOOGLE_CLIENT_SECRET" ] || [ -z "$GOOGLE_REFRESH_TOKEN" ]; then
+            echo "::notice::Drive aún no está configurado: la copia se queda solo en GitHub."
+            exit 0
+          fi
+          git archive --format=zip -o "$RUNNER_TEMP/codigo.zip" HEAD
+          pdfs=()
+          if [ -n "$SUPABASE_SECRET_KEY" ]; then
+            pdfs=(--pdfs copia/archivos_storage.txt)
+          else
+            echo "::notice::Falta SUPABASE_SECRET_KEY: los PDF no se copian a Drive."
+          fi
+          python3 -I scripts/backup/subir-drive.py --copia "$COPIA" "${pdfs[@]}" \
+            --codigo "$RUNNER_TEMP/codigo.zip" --salida "$GITHUB_OUTPUT"
 
       - name: Avisar si ha fallado
         if: failure()
@@ -80,9 +110,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           GUARDADA: ${{ steps.copia.outputs.archivo != '' }}
+          FALLO_DRIVE: ${{ steps.drive.outcome == 'failure' }}
         run: |
           titulo="⚠️ Copia de seguridad nocturna: ha fallado"
-          if [ "$GUARDADA" = "true" ]; then
+          if [ "$FALLO_DRIVE" = "true" ]; then
+            detalle="La copia SÍ se ha hecho y está en GitHub 7 días, pero no se ha podido subir a Google Drive."
+          elif [ "$GUARDADA" = "true" ]; then
             detalle="La copia SÍ se ha guardado, pero la prueba automática de restauración no ha cuadrado. Hay que revisarla."
           else
             detalle="Esta noche NO se ha guardado copia."
@@ -119,10 +152,13 @@ jobs:
           ESTADO: ${{ job.status == 'success' && 'ok' || 'fallo' }}
           TAMANO: ${{ steps.copia.outputs.tamano_bytes }}
           DETALLE: run ${{ github.run_id }} · ${{ job.status == 'success' && 'copia y prueba de restauración correctas' || 'revisar la ejecución en GitHub' }}
+          ENLACE: ${{ steps.drive.outputs.enlace_drive }}
+          CARPETA: ${{ steps.drive.outputs.enlace_carpeta }}
         run: |
           docker run --rm -i --network host -e PGHOST -e PGPORT -e PGUSER -e PGPASSWORD -e PGDATABASE -e PGSSLMODE \
             --entrypoint psql supabase/postgres:17.6.1.127 -X -v ON_ERROR_STOP=1 \
-            -v estado="$ESTADO" -v tamano="${TAMANO:-}" -v detalle="$DETALLE" <<'SQL'
-          insert into public.salud_copias_app (estado, tamano_bytes, detalle)
-          values (:'estado', nullif(:'tamano', '')::bigint, :'detalle');
+            -v estado="$ESTADO" -v tamano="${TAMANO:-}" -v detalle="$DETALLE" \
+            -v enlace="${ENLACE:-}" -v carpeta="${CARPETA:-}" <<'SQL'
+          insert into public.salud_copias_app (estado, tamano_bytes, detalle, enlace, enlace_carpeta)
+          values (:'estado', nullif(:'tamano', '')::bigint, :'detalle', nullif(:'enlace', ''), nullif(:'carpeta', ''));
           SQL
