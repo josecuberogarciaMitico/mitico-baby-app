@@ -286,7 +286,18 @@ function friendlyError(e: unknown) {
 
 async function loadAltas(authz: string): Promise<any[]> {
   const d = await rpc(authz, "obtener_altas_nivel_inicial_app");
-  return Array.isArray(d) ? d : [];
+  const altas = Array.isArray(d) ? d : [];
+  // 16/12/2026: intensivo de cuyo listado salió el alta (para añadirla ahí sola).
+  try {
+    const envio = await rpc(authz, "obtener_altas_envio_app");
+    const porId = new Map((Array.isArray(envio?.altas) ? envio.altas : []).map((x: any) => [String(x.id), x]));
+    return altas.map((a: any) => {
+      const e: any = porId.get(String(a.id));
+      return e ? { ...a, intensivo_id: e.intensivo_id ?? null, tiene_ficha_activa: e.tiene_ficha_activa === true } : a;
+    });
+  } catch {
+    return altas;
+  }
 }
 
 async function loadLevels(authz: string): Promise<string[]> {
@@ -327,12 +338,13 @@ function proposal(a: any, levels: string[]): { answer: string; choices: Choice[]
     };
   }
 
-  const accion = a.modalidad === "INTENSIVOS" ? `validar el nivel ${nivel}` : `validar el nivel ${nivel} y añadirla a los listados`;
+  const sinIntensivo = a.modalidad === "INTENSIVOS" && !a.intensivo_id;
+  const accion = sinIntensivo ? `validar el nivel ${nivel}` : `validar el nivel ${nivel} y añadirla a los listados`;
   return {
-    answer: `Señor Cubero, ${head} ha respondido el test. Mi propuesta de nivel: ${nivel}${conf}.${motivo}${extra}${aviso}\n\n¿Quiere que la deje en ${nivel}? Si dice que sí, voy a ${accion}.${a.modalidad === "INTENSIVOS" ? " El intensivo lo elige usted en Altas / Test." : ""}`,
+    answer: `Señor Cubero, ${head} ha respondido el test. Mi propuesta de nivel: ${nivel}${conf}.${motivo}${extra}${aviso}\n\n¿Quiere que la deje en ${nivel}? Si dice que sí, voy a ${accion}.${sinIntensivo ? " El intensivo lo elige usted en Altas / Test." : ""}`,
     choices: [
       {
-        label: a.modalidad === "INTENSIVOS" ? `Sí, validar ${nivel}` : `Sí, validar ${nivel} y añadir`,
+        label: sinIntensivo ? `Sí, validar ${nivel}` : `Sí, validar ${nivel} y añadir`,
         continuation: { kind: "alta_validate_add", id, nivel },
       },
       { label: "Elegir otro nivel", continuation: { kind: "alta_pick_level", id } },
@@ -622,9 +634,10 @@ async function validateAdd(authz: string, id: string, nivel: string | null): Pro
     return { answer: `${a.nombre_completo} todavía no ha respondido el test.`, choices: [], draft: null };
   }
 
-  if (a.modalidad === "INTENSIVOS") {
+  // 16/12/2026 (Jose): si sé de qué intensivo viene, la añado a ese yo solo (como Baby).
+  if (a.modalidad === "INTENSIVOS" && !a.intensivo_id) {
     return {
-      answer: `✅ Nivel ${nivelFinal} validado para ${a.nombre_completo}. Es de Intensivos: el intensivo al que va lo elige usted en Altas / Test, que yo ahí todavía no me meto.`,
+      answer: `✅ Nivel ${nivelFinal} validado para ${a.nombre_completo}. Es de Intensivos y no sé de qué intensivo viene: elíjalo en Altas / Test.`,
       choices: [],
       draft: null,
       changed,
@@ -673,7 +686,7 @@ async function addFlow(
   try {
     await rpc(authz, "anadir_alta_nivel_inicial_resuelta_app", {
       p_id: id,
-      p_intensivo_id: null,
+      p_intensivo_id: a.modalidad === "INTENSIVOS" && UUID.test(String(a.intensivo_id || "")) ? String(a.intensivo_id) : null,
       p_alumno_existente_id: existente && UUID.test(existente) ? existente : null,
       p_confirmar_nuevo: nuevo,
     });
@@ -786,7 +799,9 @@ Deno.serve(async (req) => {
       const items: { id: string; nombre: string; answer: string; choices: Choice[] }[] = [];
 
       // a) Respondidas fáciles: Paco las valida y añade él solo, y lo cuenta.
-      for (const a of altas.filter(esAltaFacil).slice(0, 3)) {
+      // 16/12/2026: también las de Intensivos ya validadas de las que se sabe el intensivo.
+      const intensivoListo = (x: any) => x.estado === "VALIDADO" && x.modalidad === "INTENSIVOS" && Boolean(x.intensivo_id);
+      for (const a of altas.filter((x) => esAltaFacil(x) || intensivoListo(x)).slice(0, 3)) {
         const r = await validateAdd(c.authz, String(a.id), null);
         items.push({
           id: `auto:${a.id}`,

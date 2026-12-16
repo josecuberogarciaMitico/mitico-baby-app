@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { lineasAvisoAltas, type PrepararAltasResultado } from '../../core/enrolment/altasEnvio';
+import { totalPorHacerAltas, type PrepararAltasResultado } from '../../core/enrolment/altasEnvio';
 import './AltasTestAviso.css';
 
 // 16/12/2026 (Jose): un único aviso de Altas / Test en Entrenamientos.
@@ -49,17 +49,44 @@ export function AltasTestAviso({ ejecutarFuncionAuthJson, refrescoClave, onIr }:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const lineas = lineasAvisoAltas(resultado);
-  if (lineas.length === 0) return null;
+  // 16/12 (bandeja): solo un número; los nombres están en Altas / Test.
+  // La ✕ lo esconde hasta mañana o hasta que haya más cosas por hacer.
+  const total = totalPorHacerAltas(resultado);
+  const [cerrado, setCerrado] = useState(leerCerrado);
+  if (total === 0 || (cerrado && cerrado.dia === hoy() && total <= cerrado.total)) return null;
+  function cerrar() {
+    const valor = { dia: hoy(), total };
+    try {
+      window.localStorage.setItem(CLAVE_CERRADO, JSON.stringify(valor));
+    } catch {
+      // Sin almacenamiento: se cierra solo hasta recargar.
+    }
+    setCerrado(valor);
+  }
   return (
-    <button type="button" className="altas-test-aviso" onClick={onIr}>
-      <span className="altas-test-aviso__titulo">Altas / Test</span>
-      {lineas.map((l) => (
-        <span key={l} className="altas-test-aviso__linea">
-          {l}
-        </span>
-      ))}
-      <span className="altas-test-aviso__ir">Ir a Altas / Test →</span>
-    </button>
+    <span className="altas-test-aviso">
+      <button type="button" className="altas-test-aviso__abrir" onClick={onIr}>
+        <span className="altas-test-aviso__titulo">Altas test</span>
+        <span className="altas-test-aviso__linea">{total} por hacer</span>
+        <span className="altas-test-aviso__ir">Abrir →</span>
+      </button>
+      <button type="button" className="altas-test-aviso__cerrar" onClick={cerrar} aria-label="Cerrar aviso de Altas test">
+        ✕
+      </button>
+    </span>
   );
+}
+
+const CLAVE_CERRADO = 'mitico.altasTestAviso.cerrado';
+type Cerrado = { dia: string; total: number };
+function hoy(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+function leerCerrado(): Cerrado | null {
+  try {
+    const v = JSON.parse(window.localStorage.getItem(CLAVE_CERRADO) || 'null');
+    return v && typeof v.dia === 'string' && typeof v.total === 'number' ? v : null;
+  } catch {
+    return null;
+  }
 }

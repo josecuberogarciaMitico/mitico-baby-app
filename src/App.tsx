@@ -3251,6 +3251,32 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
     }
   }
 
+  // 16/12 (bandeja): «Borrar» de la lista (p. ej. familias que nunca contestaron).
+  // Queda como descartada para que no se vuelva a crear sola desde el listado.
+  // Si el servidor aún no tiene quitar_alta_test_app, se borra como antes.
+  async function quitarAltaTestApp(alta: AltaNivelInicialApp) {
+    if (
+      !window.confirm(
+        `¿Borrar a ${alta.nombre_completo} de Altas / Test?\n\n` +
+          `Desaparece de la lista y no se volverá a crear sola aunque siga en un listado.`
+      )
+    )
+      return;
+    setError('');
+    try {
+      await ejecutarFuncion('quitar_alta_test_app', { p_id: alta.id });
+      if (altaNivelAbiertaId === alta.id) setAltaNivelAbiertaId('');
+      await cargarAltasNivelInicial();
+    } catch (err: any) {
+      const mensaje = String(err?.message || '');
+      if (/quitar_alta_test_app|PGRST202|could not find|does not exist/i.test(mensaje)) {
+        await eliminarAltaNivelInicial(alta);
+        return;
+      }
+      setError(mensaje || 'No se pudo borrar el alta.');
+    }
+  }
+
   async function borrarRegistroTemporalAnadido(
     alta: AltaNivelInicialApp
   ) {
@@ -3291,7 +3317,8 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
       // 16/12 (Jose): antes de listar, el servidor crea sola el alta de los
       // niños nuevos de los listados y dice a quién le falta un dato.
       const preparado = await ejecutarFuncionAuthJson<PrepararAltasResultado>('preparar_altas_test_app', {}).catch(() => null);
-      if (preparado) setAltasFaltaDato([...(preparado.falta_dato || []), ...(preparado.revisar || [])]);
+      // 16/12 (bandeja): los que ya tienen ficha activa («revisar») no son un alta por hacer.
+      if (preparado) setAltasFaltaDato(preparado.falta_dato || []);
       const datos = await ejecutarFuncionConRespuesta<AltaNivelInicialApp>(
         'obtener_altas_nivel_inicial_app',
         {}
@@ -21769,6 +21796,7 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
             detallePreguntaTestNivelApp,
             detalleRespuestaAlta,
             eliminarAltaNivelInicial,
+            quitarAltaTestApp,
             enviarAltaNivelWhatsapp,
             esCoordinadorJefeApp,
             filtroAltasNivel,

@@ -47,6 +47,8 @@ export type AltaNivelInicialApp = {
   recordatorio_whatsapp_at?: string | null;
   // Intensivo de cuyo listado salió el alta (para añadirlo ahí sin preguntar).
   intensivo_id?: string | null;
+  // 16/12 (bandeja): el niño ya tiene una ficha activa con ese nombre.
+  tiene_ficha_activa?: boolean;
 };
 
 export type EnvioAltasApp = {
@@ -55,6 +57,7 @@ export type EnvioAltasApp = {
     whatsapp_confirmado_at: string | null;
     recordatorio_whatsapp_at?: string | null;
     intensivo_id?: string | null;
+    tiene_ficha_activa?: boolean;
   }>;
 };
 

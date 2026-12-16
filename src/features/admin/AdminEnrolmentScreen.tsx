@@ -1,11 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import type { DetalleImportacionAltasApp } from '../../core/enrolment/enrolmentTypes';
-import {
-  altasParaRecordar,
-  DIAS_PARA_RECORDAR,
-  textoRecordatorioAltaTest,
-  vistaEnvioAlta,
-} from '../../core/enrolment/altasEnvio';
+import { textoRecordatorioAltaTest, vistaEnvioAlta } from '../../core/enrolment/altasEnvio';
+import type { FilaBandeja } from '../../core/enrolment/altasBandeja';
+import { AltasBandeja } from './AltasBandeja';
 import { whatsappDirectUrl } from '../../core/communications/whatsappContract';
 import { buscarContactoAimHarderPorNombre } from '../../services/aimharder/aimHarderContactService';
 
@@ -74,6 +71,7 @@ export function AdminEnrolmentScreen({ ctx }: AdminEnrolmentScreenProps) {
     pegarListadoAltasDesdePortapapelesApp,
     perfilUsuario,
     puedeVerAdministracionAltasApp,
+    quitarAltaTestApp,
     renderAyudaRapidaPantallaApp,
     resolucionCoincidenciaAlta,
     resumenImportacionAltas,
@@ -117,22 +115,8 @@ export function AdminEnrolmentScreen({ ctx }: AdminEnrolmentScreenProps) {
     return it ? `${it.intensivo}${it.fecha_inicio ? ` · ${formatearFecha(it.fecha_inicio)}` : ''}` : 'su intensivo';
   };
 
-  // 16/12 (Jose): bloques «Para enviar» y «Falta un dato».
-  const paraEnviar = (Array.isArray(altasNivelInicial) ? altasNivelInicial : []).filter(
-    (alta: any) => alta.estado === 'PENDIENTE_ENVIO'
-  );
+  // 16/12 (Jose): niños a los que les falta un dato para crear su alta.
   const faltaDato: any[] = Array.isArray(altasFaltaDato) ? altasFaltaDato : [];
-  const filaBloque = (borde: string) => ({
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 8,
-    flexWrap: 'wrap' as const,
-    padding: '8px 10px',
-    borderRadius: 10,
-    background: '#ffffff',
-    border: `1px solid ${borde}`,
-  });
   function completarAltaFaltaDato(n: any) {
     const modalidad = ['BABY', 'OCIO', 'INTENSIVOS'].includes(String(n.modalidad)) ? n.modalidad : 'BABY';
     const fecha = String(n.fecha || '');
@@ -153,9 +137,6 @@ export function AdminEnrolmentScreen({ ctx }: AdminEnrolmentScreenProps) {
   // 16/12 (Jose): recordatorio a las familias que no contestan el test en 2 días.
   // Se esconde al pulsar; al recargar vuelve solo si WhatsApp no lo vio salir.
   const [recordadosAhora, setRecordadosAhora] = useState<string[]>([]);
-  const paraRecordar = altasParaRecordar(Array.isArray(altasNivelInicial) ? altasNivelInicial : []).filter(
-    (x) => !recordadosAhora.includes(x.alta.id)
-  );
   function recordarAltaWhatsapp(alta: any) {
     const enlace = `${window.location.origin}${window.location.pathname}?test_nivel=${alta.token_publico}`;
     const url = whatsappDirectUrl(alta.telefono, textoRecordatorioAltaTest(alta.nombre_completo, enlace));
@@ -211,6 +192,761 @@ export function AdminEnrolmentScreen({ ctx }: AdminEnrolmentScreenProps) {
       window.clearTimeout(temporizador);
     };
   }, [mostrarFormularioAltaNivel, nombreAltaForm, faltaContactoAlta]);
+
+  // 16/12 (bandeja): el detalle de siempre de un alta (respuestas, validar,
+  // añadir, borrar); se abre al tocar su fila.
+  function renderDetalleAlta(alta: any) {
+    const respondido = alta.estado === 'RESPONDIDO';
+    const validado = alta.estado === 'VALIDADO';
+    const anadido = alta.estado === 'ANADIDO';
+    const descartado = alta.estado === 'DESCARTADO';
+    // 16/12: ¿salió de verdad por WhatsApp?
+    const envioAlta = vistaEnvioAlta(alta);
+    const puedeEliminarAlta =
+      alta.estado === 'PENDIENTE_ENVIO' ||
+      alta.estado === 'ENVIADO' ||
+      alta.estado === 'RESPONDIDO' ||
+      (esCoordinadorJefeApp &&
+        (alta.estado === 'VALIDADO' ||
+          alta.estado === 'DESCARTADO'));
+
+    return (
+                        <div
+                          style={{
+                            padding: '12px 16px 16px',
+                            borderTop: '1px solid #e2e8f0',
+                            display: 'grid',
+                            gap: 10,
+                          }}
+                        >
+                          <div
+                            style={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              gap: 10,
+                              flexWrap: 'wrap',
+                              alignItems: 'center',
+                            }}
+                          >
+                            <div style={{ color: '#64748b', fontSize: 13 }}>
+                              Teléfono:{' '}
+                              <strong style={{ color: '#334155' }}>{alta.telefono}</strong>
+                              {envioAlta.vista !== 'sin_dato' && (
+                                <span
+                                  style={{
+                                    marginLeft: 8,
+                                    fontWeight: 800,
+                                    color: envioAlta.vista === 'confirmado' ? '#15803d' : '#b45309',
+                                  }}
+                                >
+                                  {envioAlta.vista === 'confirmado' ? envioAlta.texto : `⚠ ${envioAlta.texto}`}
+                                </span>
+                              )}
+                            </div>
+
+                            {!validado && !descartado && (
+                              <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
+                                <button
+                                  type="button"
+                                  onClick={() => enviarAltaNivelWhatsapp(alta)}
+                                  style={botonPrincipal}
+                                >
+                                  {alta.estado === 'PENDIENTE_ENVIO'
+                                    ? 'Enviar test por WhatsApp'
+                                    : 'Reenviar WhatsApp'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => copiarEnlaceAltaNivel(alta)}
+                                  style={botonSecundario}
+                                >
+                                  Copiar enlace
+                                </button>
+                              </div>
+                            )}
+                          </div>
+
+                          {(respondido ||
+                            ((validado || anadido || descartado) &&
+                              Boolean(
+                                alta.respuesta_experiencia ||
+                                  alta.respuesta_tecnica ||
+                                  alta.respuesta_pista
+                              ))) && (
+                            <>
+                              {!respondido && (
+                                <strong style={{ color: '#334155', fontSize: 15 }}>
+                                  Lo que contestó la familia
+                                </strong>
+                              )}
+                              <div
+                                style={{
+                                  display: 'grid',
+                                  gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))',
+                                  gap: 8,
+                                }}
+                              >
+                                {[
+                                  ['Experiencia', alta.respuesta_experiencia],
+                                  ['Desplazamiento', alta.respuesta_desplazamiento],
+                                  ['Frenado', alta.respuesta_frenado],
+                                  ['Giros', alta.respuesta_giros],
+                                  ['Remonte', alta.respuesta_remonte],
+                                  ['Pista', alta.respuesta_pista],
+                                  ['Control', alta.respuesta_control_velocidad],
+                                  ['Técnica', alta.respuesta_tecnica],
+                                ].map(([titulo, respuesta]) => {
+                                  const claveDetalle = `${alta.id}-${String(titulo)}`;
+                                  const detalleAbierto = detalleRespuestaAlta === claveDetalle;
+                                  const detalle = detallePreguntaTestNivelApp(
+                                    String(titulo),
+                                    respuesta
+                                  );
+
+                                  return (
+                                    <button
+                                      key={String(titulo)}
+                                      type="button"
+                                      onClick={() =>
+                                        setDetalleRespuestaAlta((actual) =>
+                                          actual === claveDetalle ? '' : claveDetalle
+                                        )
+                                      }
+                                      style={{
+                                        ...miniTarjetaBlanca,
+                                        padding: 10,
+                                        border: detalleAbierto
+                                          ? '1px solid #93c5fd'
+                                          : '1px solid #e2e8f0',
+                                        background: detalleAbierto
+                                          ? '#eff6ff'
+                                          : '#ffffff',
+                                        textAlign: 'left',
+                                        cursor: 'pointer',
+                                      }}
+                                    >
+                                      <div
+                                        style={{
+                                          display: 'flex',
+                                          gap: 8,
+                                          alignItems: 'center',
+                                        }}
+                                      >
+                                        <small
+                                          style={{
+                                            color: '#64748b',
+                                            fontWeight: 800,
+                                          }}
+                                        >
+                                          {String(titulo)}
+                                        </small>
+                                      </div>
+
+                                      <div
+                                        style={{
+                                          marginTop: 3,
+                                          fontSize: 18,
+                                          fontWeight: 950,
+                                          color: '#172033',
+                                        }}
+                                      >
+                                        {detalle.respuestaTexto}
+                                      </div>
+
+                                      {detalleAbierto && (
+                                        <div
+                                          style={{
+                                            marginTop: 9,
+                                            paddingTop: 9,
+                                            borderTop: '1px solid #bfdbfe',
+                                            display: 'grid',
+                                            gap: 5,
+                                          }}
+                                        >
+                                          <div
+                                            style={{
+                                              fontSize: 13,
+                                              fontWeight: 900,
+                                              color: '#1e3a8a',
+                                              lineHeight: 1.35,
+                                            }}
+                                          >
+                                            {detalle.pregunta}
+                                          </div>
+                                          <div
+                                            style={{
+                                              fontSize: 13,
+                                              color: '#475569',
+                                              lineHeight: 1.4,
+                                            }}
+                                          >
+                                            <strong>Respuesta de la familia:</strong>{' '}
+                                            {detalle.respuestaTexto}
+                                          </div>
+                                        </div>
+                                      )}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+
+                              {(
+                                (alta.observaciones_entrenador_familia || [])
+                                  .length > 0 ||
+                                alta.observacion_entrenador_otra
+                              ) && (
+                                <div
+                                  style={{
+                                    ...avisoNeutral,
+                                    borderColor: '#bfdbfe',
+                                    background: '#eff6ff',
+                                  }}
+                                >
+                                  <strong>
+                                    Información de familia para el profesor:
+                                  </strong>
+                                  <div
+                                    style={{
+                                      display: 'flex',
+                                      gap: 6,
+                                      flexWrap: 'wrap',
+                                      marginTop: 8,
+                                    }}
+                                  >
+                                    {(alta.observaciones_entrenador_familia || [])
+                                      .filter((codigo) => codigo !== 'NINGUNA')
+                                      .map((codigo) => {
+                                        const etiquetas: Record<string, string> = {
+                                          MIEDO_INSEGURIDAD:
+                                            'Miedo o inseguridad',
+                                          BLOQUEO_LLANTO:
+                                            'Se bloquea o llora',
+                                          DIFICULTAD_REMONTES:
+                                            'Dificultad con remontes',
+                                          AYUDA_MATERIAL:
+                                            'Necesita ayuda con material',
+                                          SEPARACION_FAMILIA:
+                                            'Le cuesta separarse de la familia',
+                                          LIMITACION_FISICA:
+                                            'Lesión / limitación física',
+                                          NECESIDAD_ESPECIAL:
+                                            'Necesidad especial comunicada',
+                                          OTRA: 'Otra observación',
+                                        };
+                                        return (
+                                          <span
+                                            key={codigo}
+                                            style={{
+                                              ...miniBadge,
+                                              whiteSpace: 'normal',
+                                            }}
+                                          >
+                                            {etiquetas[codigo] || codigo}
+                                          </span>
+                                        );
+                                      })}
+                                  </div>
+                                  {alta.observacion_entrenador_otra && (
+                                    <p
+                                      style={{
+                                        margin: '8px 0 0',
+                                        lineHeight: 1.45,
+                                      }}
+                                    >
+                                      <strong>Otra:</strong>{' '}
+                                      {alta.observacion_entrenador_otra}
+                                    </p>
+                                  )}
+                                </div>
+                              )}
+
+                              {alta.observaciones_familia && (
+                                <div
+                                  style={{
+                                    ...avisoNeutral,
+                                    borderColor: '#e2e8f0',
+                                    background: '#f8fafc',
+                                  }}
+                                >
+                                  <strong>Comentario para coordinación:</strong>{' '}
+                                  {alta.observaciones_familia}
+                                  <div
+                                    style={{
+                                      marginTop: 5,
+                                      color: '#64748b',
+                                      fontSize: 12,
+                                      fontWeight: 700,
+                                    }}
+                                  >
+                                    No se añade automáticamente a la ficha del
+                                    alumno ni al profesor.
+                                  </div>
+                                </div>
+                              )}
+
+                              <div
+                                style={{
+                                  padding: 14,
+                                  borderRadius: 16,
+                                  border: alta.requiere_revision_jefe
+                                    ? '1px solid #fdba74'
+                                    : '1px solid #bfdbfe',
+                                  background: alta.requiere_revision_jefe
+                                    ? '#fff7ed'
+                                    : '#eff6ff',
+                                }}
+                              >
+                                <strong style={{ fontSize: 18 }}>
+                                  Nivel propuesto: {alta.nivel_propuesto || 'Pendiente'}
+                                </strong>
+                                <p style={{ margin: '6px 0 0', color: '#475569' }}>
+                                  Fiabilidad del nivel propuesto: {alta.nivel_propuesto_confianza || '-'}
+                                </p>
+                                <p style={{ margin: '6px 0 0', color: '#475569' }}>
+                                  {alta.nivel_propuesto_motivo || 'Pendiente de valoración.'}
+                                </p>
+                              </div>
+
+                              {!respondido ? null : esCoordinadorJefeApp ? (
+                                <div
+                                  style={{
+                                    display: 'grid',
+                                    gridTemplateColumns:
+                                      'repeat(auto-fit, minmax(180px, 1fr))',
+                                    gap: 8,
+                                    alignItems: 'end',
+                                  }}
+                                >
+                                  <label style={labelCampo}>
+                                    Nivel que validas
+                                    <select
+                                      value={
+                                        nivelesValidacionAlta[alta.id] ||
+                                        (parseTechnicalLevel(alta.nivel_propuesto)
+                                          .status === 'VALID'
+                                          ? alta.nivel_propuesto || ''
+                                          : '')
+                                      }
+                                      onChange={(e) =>
+                                        setNivelesValidacionAlta({
+                                          ...nivelesValidacionAlta,
+                                          [alta.id]: e.target.value,
+                                        })
+                                      }
+                                      style={selectCampo}
+                                    >
+                                      <option value="">Selecciona nivel</option>
+                                      {opcionesNivel.map((nivel) => (
+                                        <option key={nivel} value={nivel}>
+                                          {nivel}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </label>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => validarAltaNivelInicial(alta)}
+                                    style={botonPrincipal}
+                                  >
+                                    Validar nivel
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => descartarAltaNivelInicial(alta)}
+                                    style={botonPeligro}
+                                  >
+                                    Descartar
+                                  </button>
+                                </div>
+                              ) : (
+                                <div style={avisoNeutral}>
+                                  Test recibido. Pendiente de revisión del Coordinador jefe.
+                                </div>
+                              )}
+                            </>
+                          )}
+
+                          {validado && (
+                            <div
+                              style={{
+                                marginTop: 2,
+                                padding: 14,
+                                borderRadius: 16,
+                                border: '1px solid #bbf7d0',
+                                background: '#f0fdf4',
+                                display: 'grid',
+                                gap: 10,
+                              }}
+                            >
+                              <div>
+                                <strong style={{ color: '#166534' }}>
+                                  Nivel validado: {alta.nivel_validado}
+                                </strong>
+                                <div
+                                  style={{
+                                    marginTop: 4,
+                                    color: '#475569',
+                                    fontSize: 13,
+                                  }}
+                                >
+                                  Revisión completada. Añádelo ahora a {alta.modalidad} desde este mismo bloque.
+                                </div>
+                              </div>
+
+                              {alta.modalidad === 'INTENSIVOS' &&
+                                origenIntensivoAlta(alta) &&
+                                !cambiandoIntensivo.includes(alta.id) && (
+                                  <div style={{ color: '#334155', fontSize: 14 }}>
+                                    Va a su intensivo:{' '}
+                                    <strong>{nombreIntensivoAlta(origenIntensivoAlta(alta))}</strong>{' '}
+                                    <small style={{ color: '#64748b' }}>(de cuyo listado salió)</small>{' '}
+                                    <button
+                                      type="button"
+                                      onClick={() => setCambiandoIntensivo((actual) => [...actual, alta.id])}
+                                      style={{ ...botonSecundario, padding: '4px 10px', fontSize: 12 }}
+                                    >
+                                      Cambiar
+                                    </button>
+                                  </div>
+                                )}
+
+                              {alta.modalidad === 'INTENSIVOS' &&
+                                (!origenIntensivoAlta(alta) || cambiandoIntensivo.includes(alta.id)) && (
+                                <label style={labelCampo}>
+                                  Intensivo de destino
+                                  <select
+                                    value={intensivoDestinoAlta(alta)}
+                                    onChange={(e) =>
+                                      setIntensivoAltaSeleccionado({
+                                        ...intensivoAltaSeleccionado,
+                                        [alta.id]: e.target.value,
+                                      })
+                                    }
+                                    style={selectCampo}
+                                  >
+                                    <option value="">Selecciona Intensivo...</option>
+                                    {intensivosAltaNivel.map((intensivo) => (
+                                      <option
+                                        key={intensivo.intensivo_id}
+                                        value={intensivo.intensivo_id}
+                                      >
+                                        {intensivo.intensivo}
+                                        {intensivo.fecha_inicio
+                                          ? ` · ${formatearFecha(intensivo.fecha_inicio)}`
+                                          : ''}
+                                        {intensivo.lugar
+                                          ? ` · ${intensivo.lugar}`
+                                          : ''}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </label>
+                              )}
+
+                              {esCoordinadorJefeApp &&
+                                (coincidenciasAltaNivel[alta.id] || []).some(
+                                  (item) =>
+                                    item.tipo_coincidencia === 'MISMA_FECHA'
+                                ) &&
+                                !(coincidenciasAltaNivel[alta.id] || []).some(
+                                  (item) => item.tipo_coincidencia === 'EXACTA'
+                                ) && (
+                                  <div
+                                    style={{
+                                      padding: 13,
+                                      borderRadius: 15,
+                                      border: '1px solid #fdba74',
+                                      background: '#fff7ed',
+                                      display: 'grid',
+                                      gap: 9,
+                                    }}
+                                  >
+                                    <div>
+                                      <strong style={{ color: '#9a3412' }}>
+                                        Posible alumno ya existente
+                                      </strong>
+                                      <p
+                                        style={{
+                                          margin: '4px 0 0',
+                                          color: '#7c2d12',
+                                          fontSize: 13,
+                                          lineHeight: 1.4,
+                                        }}
+                                      >
+                                        Hay una o más fichas que podrían
+                                        corresponder al mismo alumno por nombre y
+                                        fecha de nacimiento. No se fusionará nada
+                                        automáticamente: elige la opción correcta.
+                                      </p>
+                                    </div>
+
+                                    {(coincidenciasAltaNivel[alta.id] || [])
+                                      .filter(
+                                        (item) =>
+                                          item.tipo_coincidencia ===
+                                          'MISMA_FECHA'
+                                      )
+                                      .map((item) => (
+                                        <label
+                                          key={item.alumno_id}
+                                          style={{
+                                            display: 'flex',
+                                            gap: 9,
+                                            alignItems: 'flex-start',
+                                            padding: 10,
+                                            borderRadius: 12,
+                                            background: '#fff',
+                                            border: '1px solid #fed7aa',
+                                            cursor: 'pointer',
+                                          }}
+                                        >
+                                          <input
+                                            type="radio"
+                                            name={`coincidencia-${alta.id}`}
+                                            value={item.alumno_id}
+                                            checked={
+                                              resolucionCoincidenciaAlta[
+                                                alta.id
+                                              ] === item.alumno_id
+                                            }
+                                            onChange={() =>
+                                              setResolucionCoincidenciaAlta(
+                                                (actual) => ({
+                                                  ...actual,
+                                                  [alta.id]: item.alumno_id,
+                                                })
+                                              )
+                                            }
+                                          />
+                                          <span>
+                                            <strong>{item.alumno}</strong>
+                                            <span
+                                              style={{
+                                                display: 'block',
+                                                marginTop: 2,
+                                                color: '#64748b',
+                                                fontSize: 12,
+                                              }}
+                                            >
+                                              {item.fecha_nacimiento
+                                                ? formatearFecha(
+                                                    item.fecha_nacimiento
+                                                  )
+                                                : 'Sin fecha registrada'}
+                                              {' · '}
+                                              Nivel actual:{' '}
+                                              <strong>
+                                                {item.nivel_actual || '-'}
+                                              </strong>
+                                            </span>
+                                          </span>
+                                        </label>
+                                      ))}
+
+                                    <label
+                                      style={{
+                                        display: 'flex',
+                                        gap: 9,
+                                        alignItems: 'flex-start',
+                                        padding: 10,
+                                        borderRadius: 12,
+                                        background: '#fff',
+                                        border: '1px solid #fed7aa',
+                                        cursor: 'pointer',
+                                      }}
+                                    >
+                                      <input
+                                        type="radio"
+                                        name={`coincidencia-${alta.id}`}
+                                        value="__NUEVO__"
+                                        checked={
+                                          resolucionCoincidenciaAlta[alta.id] ===
+                                          '__NUEVO__'
+                                        }
+                                        onChange={() =>
+                                          setResolucionCoincidenciaAlta(
+                                            (actual) => ({
+                                              ...actual,
+                                              [alta.id]: '__NUEVO__',
+                                            })
+                                          )
+                                        }
+                                      />
+                                      <span>
+                                        <strong>
+                                          Es otro alumno · crear ficha nueva
+                                        </strong>
+                                        <span
+                                          style={{
+                                            display: 'block',
+                                            marginTop: 2,
+                                            color: '#64748b',
+                                            fontSize: 12,
+                                          }}
+                                        >
+                                          Usa esta opción solo si has comprobado
+                                          que no corresponde a ninguna ficha
+                                          anterior.
+                                        </span>
+                                      </span>
+                                    </label>
+                                  </div>
+                                )}
+
+                              {esCoordinadorJefeApp && (
+                                <button
+                                  type="button"
+                                  disabled={
+                                    anadiendoAltaNivelId === alta.id ||
+                                    comprobandoCoincidenciasAltaId === alta.id ||
+                                    (alta.modalidad === 'INTENSIVOS' &&
+                                      !intensivoDestinoAlta(alta))
+                                  }
+                                  onClick={() => anadirAltaNivelAListados(alta)}
+                                  style={{
+                                    ...botonPrincipal,
+                                    opacity:
+                                      anadiendoAltaNivelId === alta.id ||
+                                      comprobandoCoincidenciasAltaId === alta.id ||
+                                      (alta.modalidad === 'INTENSIVOS' &&
+                                        !intensivoDestinoAlta(alta))
+                                        ? 0.55
+                                        : 1,
+                                  }}
+                                >
+                                  {comprobandoCoincidenciasAltaId === alta.id
+                                    ? 'Comprobando ficha...'
+                                    : anadiendoAltaNivelId === alta.id
+                                    ? 'Añadiendo...'
+                                    : coincidenciasAltaNivel[alta.id]
+                                    ? `Añadir a ${alta.modalidad}`
+                                    : `Comprobar y añadir a ${alta.modalidad}`}
+                                </button>
+                              )}
+                            </div>
+                          )}
+
+                          {anadido && (
+                            <div
+                              style={{
+                                ...avisoCompleto,
+                                marginTop: 2,
+                                background: '#f0fdfa',
+                                border: '1px solid #99f6e4',
+                                color: '#115e59',
+                                display: 'grid',
+                                gap: 10,
+                                minWidth: 0,
+                              }}
+                            >
+                              <div style={{ minWidth: 0 }}>
+                                <strong>
+                                  Añadido correctamente a {alta.modalidad}.
+                                </strong>
+                                <div
+                                  style={{
+                                    marginTop: 4,
+                                    lineHeight: 1.45,
+                                    overflowWrap: 'anywhere',
+                                  }}
+                                >
+                                  {alta.eliminar_despues_de
+                                    ? `Este registro temporal se limpiará automáticamente el ${formatearFecha(
+                                        String(
+                                          alta.eliminar_despues_de
+                                        ).slice(0, 10)
+                                      )}.`
+                                    : 'Este registro temporal se limpiará automáticamente cuando corresponda.'}
+                                </div>
+                              </div>
+
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  justifyContent: 'flex-end',
+                                  flexWrap: 'wrap',
+                                  gap: 8,
+                                }}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    borrarRegistroTemporalAnadido(alta)
+                                  }
+                                  style={{
+                                    ...botonSecundario,
+                                    width: 'auto',
+                                    maxWidth: '100%',
+                                    whiteSpace: 'normal',
+                                  }}
+                                >
+                                  Borrar registro temporal
+                                </button>
+                              </div>
+                            </div>
+                          )}
+
+                          {descartado && (
+                            <div style={{ ...avisoNeutral, marginTop: 2 }}>
+                              Solicitud descartada. La limpieza automática de 7 días se
+                              activará cuando cerremos el flujo de incorporación.
+                            </div>
+                          )}
+
+                          {!respondido && !validado && !anadido && !descartado && (
+                            <div style={{ ...avisoNeutral, marginTop: 2 }}>
+                              {alta.estado === 'ENVIADO'
+                                ? 'Esperando respuesta de la familia.'
+                                : 'Test preparado. Falta enviarlo a la familia.'}
+                            </div>
+                          )}
+
+                          {puedeEliminarAlta && (
+                            <div
+                              style={{
+                                marginTop: 4,
+                                paddingTop: 10,
+                                borderTop: '1px solid #e2e8f0',
+                                display: 'flex',
+                                justifyContent: 'flex-end',
+                              }}
+                            >
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  descartado || typeof quitarAltaTestApp !== 'function'
+                                    ? eliminarAltaNivelInicial(alta)
+                                    : quitarAltaTestApp(alta)
+                                }
+                                style={{
+                                  ...botonPeligro,
+                                  background: '#ffffff',
+                                  color: '#b91c1c',
+                                  border: '1px solid #fecaca',
+                                  boxShadow: 'none',
+                                }}
+                              >
+                                {descartado ? 'Eliminar alta' : 'Borrar de la lista'}
+                              </button>
+                            </div>
+                          )}
+                        </div>
+    );
+  }
+
+  // Recordatorio recién pulsado: pasa a «Esperando» hasta que se recargue.
+  const altasBandeja = (Array.isArray(altasNivelInicial) ? altasNivelInicial : []).map((alta: any) =>
+    recordadosAhora.includes(alta.id) ? { ...alta, recordatorio_whatsapp_at: new Date().toISOString() } : alta
+  );
+  function extraFilaBandeja(fila: FilaBandeja): string {
+    const alta: any = fila.alta;
+    if (!alta) return fila.nino?.fecha ? `Listado ${formatearFecha(fila.nino.fecha)}` : '';
+    if (alta.modalidad === 'OCIO' && alta.ocio_dia_fijo) return String(alta.ocio_dia_fijo);
+    if (alta.modalidad === 'INTENSIVOS' && origenIntensivoAlta(alta)) return nombreIntensivoAlta(origenIntensivoAlta(alta));
+    return '';
+  }
 
   return (
     <>
@@ -1080,1151 +1816,28 @@ export function AdminEnrolmentScreen({ ctx }: AdminEnrolmentScreenProps) {
               </article>
             )}
 
-            <section
-              style={{
-                ...tarjeta,
-                padding: 14,
-                display: 'grid',
-                gap: 14,
-              }}
-            >
-              <div>
-                <strong style={{ fontSize: 16 }}>Filtrar altas</strong>
-                <p style={{ margin: '3px 0 0', color: '#64748b', fontSize: 13 }}>
-                  Combina estado y modalidad para ver exactamente lo que necesitas.
-                </p>
-              </div>
+            {cargandoAltasNivel && altasNivelInicial.length === 0 && <article style={tarjeta}>Cargando altas...</article>}
 
-              <div style={{ display: 'grid', gap: 8 }}>
-                <small
-                  style={{
-                    color: '#64748b',
-                    fontWeight: 900,
-                    textTransform: 'uppercase',
-                    letterSpacing: '.06em',
-                  }}
-                >
-                  Estado
-                </small>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  {[
-                    ['TODOS', 'Todos', totalEstadoAltasNivelApp('TODOS'), '#4f46e5', '#eef2ff'],
-                    ['PENDIENTE_ENVIO', 'Pendiente de enviar', totalEstadoAltasNivelApp('PENDIENTE_ENVIO'), '#64748b', '#f8fafc'],
-                    ['ENVIADO', 'Esperando respuesta', totalEstadoAltasNivelApp('ENVIADO'), '#d97706', '#fffbeb'],
-                    ['RESPONDIDO', 'Respondido · revisar', totalEstadoAltasNivelApp('RESPONDIDO'), '#2563eb', '#eff6ff'],
-                    ['ANADIDO', 'Añadidos', totalEstadoAltasNivelApp('ANADIDO'), '#0f766e', '#f0fdfa'],
-                    ['DESCARTADO', 'Descartado', totalEstadoAltasNivelApp('DESCARTADO'), '#dc2626', '#fef2f2'],
-                  ].map(([valor, etiqueta, cantidad, color, fondo]) => {
-                    const activo = filtroAltasNivel === valor;
-                    return (
-                      <button
-                        key={String(valor)}
-                        type="button"
-                        onClick={() => {
-                          setFiltroAltasNivel(valor as typeof filtroAltasNivel);
-                          setAltaNivelAbiertaId('');
-                          setDetalleRespuestaAlta('');
-                        }}
-                        style={{
-                          ...botonSecundario,
-                          background: activo ? String(color) : String(fondo),
-                          color: activo ? '#ffffff' : String(color),
-                          borderColor: String(color),
-                          fontWeight: 900,
-                          boxShadow: activo
-                            ? `0 8px 18px ${String(color)}28`
-                            : 'none',
-                        }}
-                      >
-                        {String(etiqueta)} ({String(cantidad)})
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div style={{ display: 'grid', gap: 8 }}>
-                <small
-                  style={{
-                    color: '#64748b',
-                    fontWeight: 900,
-                    textTransform: 'uppercase',
-                    letterSpacing: '.06em',
-                  }}
-                >
-                  Modalidad
-                </small>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  {[
-                    ['TODAS', 'Todas', totalModalidadAltasNivelApp('TODAS'), '#334155', '#f8fafc'],
-                    ['BABY', 'Baby', totalModalidadAltasNivelApp('BABY'), '#2563eb', '#eff6ff'],
-                    ['OCIO', 'Ocio', totalModalidadAltasNivelApp('OCIO'), '#7c3aed', '#f5f3ff'],
-                    ['INTENSIVOS', 'Intensivos', totalModalidadAltasNivelApp('INTENSIVOS'), '#ea580c', '#fff7ed'],
-                  ].map(([valor, etiqueta, cantidad, color, fondo]) => {
-                    const activo = filtroModalidadAltasNivel === valor;
-                    return (
-                      <button
-                        key={String(valor)}
-                        type="button"
-                        onClick={() => {
-                          setFiltroModalidadAltasNivel(
-                            valor as typeof filtroModalidadAltasNivel
-                          );
-                          setAltaNivelAbiertaId('');
-                          setDetalleRespuestaAlta('');
-                        }}
-                        style={{
-                          ...botonSecundario,
-                          background: activo ? String(color) : String(fondo),
-                          color: activo ? '#ffffff' : String(color),
-                          borderColor: String(color),
-                          fontWeight: 900,
-                          boxShadow: activo
-                            ? `0 8px 18px ${String(color)}28`
-                            : 'none',
-                        }}
-                      >
-                        {String(etiqueta)} ({String(cantidad)})
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </section>
-
-            {cargandoAltasNivel && <article style={tarjeta}>Cargando altas...</article>}
-
-            {!cargandoAltasNivel && altasNivelInicial.length === 0 && (
-              <article style={tarjeta}>
-                <h3 style={{ marginTop: 0 }}>Sin solicitudes</h3>
-                <p style={{ marginBottom: 0, color: '#64748b' }}>
-                  Cuando Administración cree un test aparecerá aquí.
-                </p>
-              </article>
-            )}
-
-            {!cargandoAltasNivel &&
-              altasNivelInicial.length > 0 &&
-              altasNivelInicial.filter(altaVisibleNivelInicialApp).length === 0 && (
-                <article style={tarjeta}>
-                  <h3 style={{ marginTop: 0 }}>No hay altas con estos filtros</h3>
-                  <p style={{ marginBottom: 0, color: '#64748b' }}>
-                    Cambia el estado o la modalidad para ver otras solicitudes.
-                  </p>
-                </article>
-              )}
-
-            {/* 16/12 (Jose): todo en un sitio. 1) Para enviar · 2) Recordar · 3) Falta un dato. */}
-            {!cargandoAltasNivel && paraEnviar.length > 0 && (
-              <section
-                aria-label="Para enviar"
-                style={{ ...tarjeta, display: 'grid', gap: 8, border: '1px solid #86efac', background: '#f0fdf4' }}
-              >
-                <strong style={{ color: '#166534', fontSize: 15 }}>📨 Para enviar ({paraEnviar.length})</strong>
-                <small style={{ color: '#166534' }}>
-                  Altas creadas solas desde los listados. El botón abre WhatsApp con el mensaje y el enlace: solo te
-                  queda pulsar Enviar.
-                </small>
-                {paraEnviar.map((alta: any) => (
-                  <div key={alta.id} style={filaBloque('#bbf7d0')}>
-                    <div style={{ minWidth: 0 }}>
-                      <strong style={{ color: '#172033' }}>{alta.nombre_completo}</strong>
-                      <div style={{ color: '#64748b', fontSize: 12 }}>
-                        {alta.modalidad}
-                        {alta.modalidad === 'OCIO' && alta.ocio_dia_fijo ? ` · ${alta.ocio_dia_fijo}` : ''} · Tel. {alta.telefono}
-                      </div>
-                    </div>
-                    <button type="button" onClick={() => enviarAltaNivelWhatsapp(alta)} style={botonPrincipal}>
-                      Enviar por WhatsApp
-                    </button>
-                  </div>
-                ))}
-              </section>
-            )}
-
-            {!cargandoAltasNivel && paraRecordar.length > 0 && (
-              <section
-                aria-label="Recordar el test"
-                style={{
-                  ...tarjeta,
-                  display: 'grid',
-                  gap: 8,
-                  border: '1px solid #fcd34d',
-                  background: '#fffbeb',
+            {/* 16/12 (Jose: «así sí»): una sola lista, una fila por niño y un botón por fila. */}
+            {!(cargandoAltasNivel && altasNivelInicial.length === 0) && (
+              <AltasBandeja
+                altas={altasBandeja}
+                faltaDato={faltaDato}
+                abiertaId={altaNivelAbiertaId}
+                onAbrir={(id) => {
+                  setDetalleRespuestaAlta('');
+                  setAltaNivelAbiertaId(id);
                 }}
-              >
-                <strong style={{ color: '#92400e', fontSize: 15 }}>
-                  🔔 Recordar el test ({paraRecordar.length})
-                </strong>
-                <small style={{ color: '#92400e' }}>
-                  Enviados hace {DIAS_PARA_RECORDAR} días o más y sin contestar. El botón abre WhatsApp con el
-                  recordatorio ya escrito: solo te queda pulsar Enviar.
-                </small>
-                {paraRecordar.map(({ alta, dias, yaRecordado }) => (
-                  <div
-                    key={alta.id}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: 8,
-                      flexWrap: 'wrap',
-                      padding: '8px 10px',
-                      borderRadius: 10,
-                      background: '#ffffff',
-                      border: '1px solid #fde68a',
-                    }}
-                  >
-                    <div style={{ minWidth: 0 }}>
-                      <strong style={{ color: '#172033' }}>{alta.nombre_completo}</strong>
-                      <div style={{ color: '#64748b', fontSize: 12 }}>
-                        {yaRecordado ? 'Último recordatorio' : 'Test enviado'} hace {dias} día{dias === 1 ? '' : 's'}
-                      </div>
-                    </div>
-                    <button type="button" onClick={() => recordarAltaWhatsapp(alta)} style={botonPrincipal}>
-                      Recordar por WhatsApp
-                    </button>
-                  </div>
-                ))}
-              </section>
+                onEnviar={(alta) => enviarAltaNivelWhatsapp(alta)}
+                onRecordar={(alta) => recordarAltaWhatsapp(alta)}
+                onCompletar={(n) => completarAltaFaltaDato(n)}
+                onBorrar={(alta) =>
+                  typeof quitarAltaTestApp === 'function' ? quitarAltaTestApp(alta) : eliminarAltaNivelInicial(alta)
+                }
+                extra={extraFilaBandeja}
+                renderDetalle={renderDetalleAlta}
+              />
             )}
-
-            {!cargandoAltasNivel && faltaDato.length > 0 && (
-              <section
-                aria-label="Falta un dato"
-                style={{ ...tarjeta, display: 'grid', gap: 8, border: '1px solid #fca5a5', background: '#fef2f2' }}
-              >
-                <strong style={{ color: '#991b1b', fontSize: 15 }}>⚠ Falta un dato ({faltaDato.length})</strong>
-                <small style={{ color: '#991b1b' }}>
-                  Niños nuevos de los listados a los que no se pudo crear el Alta/Test sola. Pulsa «Completar» y
-                  escribe lo que falta.
-                </small>
-                {faltaDato.map((n: any) => (
-                  <div key={`${n.nombre}-${n.modalidad}`} style={filaBloque('#fecaca')}>
-                    <div style={{ minWidth: 0 }}>
-                      <strong style={{ color: '#172033' }}>{n.nombre}</strong>
-                      <div style={{ color: '#64748b', fontSize: 12 }}>
-                        {n.modalidad}
-                        {n.fecha ? ` · ${formatearFecha(n.fecha)}` : ''} · {n.motivo}
-                      </div>
-                    </div>
-                    <button type="button" onClick={() => completarAltaFaltaDato(n)} style={botonSecundario}>
-                      Completar
-                    </button>
-                  </div>
-                ))}
-              </section>
-            )}
-
-            <section style={{ display: 'grid', gap: 10 }}>
-              {altasNivelInicial
-                .filter(altaVisibleNivelInicialApp)
-                .map((alta) => {
-                  const respondido = alta.estado === 'RESPONDIDO';
-                  const validado = alta.estado === 'VALIDADO';
-                  const anadido = alta.estado === 'ANADIDO';
-                  const descartado = alta.estado === 'DESCARTADO';
-                  const abierta = altaNivelAbiertaId === alta.id;
-                  const colorEstado =
-                    respondido ? '#2563eb'
-                    : validado ? '#16a34a'
-                    : anadido ? '#0f766e'
-                    : descartado ? '#dc2626'
-                    : alta.estado === 'ENVIADO' ? '#d97706'
-                    : '#64748b';
-
-                  const textoEstado =
-                    alta.estado === 'PENDIENTE_ENVIO' ? 'PENDIENTE DE ENVIAR'
-                    : alta.estado === 'ENVIADO' ? 'ESPERANDO RESPUESTA'
-                    : alta.estado === 'RESPONDIDO' ? 'RESPONDIDO · REVISAR'
-                    : alta.estado === 'VALIDADO' ? 'REVISADO · LISTO PARA AÑADIR'
-                    : alta.estado === 'ANADIDO' ? 'AÑADIDO'
-                    : 'DESCARTADO';
-
-                  // 16/12: ¿salió de verdad por WhatsApp?
-                  const envioAlta = vistaEnvioAlta(alta);
-
-                  const puedeEliminarAlta =
-                    alta.estado === 'PENDIENTE_ENVIO' ||
-                    alta.estado === 'ENVIADO' ||
-                    alta.estado === 'RESPONDIDO' ||
-                    (esCoordinadorJefeApp &&
-                      (alta.estado === 'VALIDADO' ||
-                        alta.estado === 'DESCARTADO'));
-
-                  return (
-                    <article
-                      id={`alta-nivel-${alta.id}`}
-                      key={alta.id}
-                      style={{
-                        ...tarjeta,
-                        scrollMarginTop: 18,
-                        padding: 0,
-                        minWidth: 0,
-                        overflow: 'hidden',
-                        border: `1px solid ${colorEstado}33`,
-                        borderLeft: `5px solid ${colorEstado}`,
-                      }}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const seVaAAbrir = altaNivelAbiertaId !== alta.id;
-                          setDetalleRespuestaAlta('');
-                          setAltaNivelAbiertaId(seVaAAbrir ? alta.id : '');
-
-                          if (seVaAAbrir) {
-                            window.setTimeout(() => {
-                              document
-                                .getElementById(`alta-nivel-${alta.id}`)
-                                ?.scrollIntoView({
-                                  behavior: 'smooth',
-                                  block: 'start',
-                                });
-                            }, 80);
-                          }
-                        }}
-                        aria-expanded={abierta}
-                        style={{
-                          width: '100%',
-                          border: 0,
-                          background: abierta ? '#f8fafc' : '#ffffff',
-                          padding: '14px 16px',
-                          display: 'grid',
-                          gridTemplateColumns: '1fr auto',
-                          gap: 12,
-                          alignItems: 'center',
-                          textAlign: 'left',
-                        }}
-                      >
-                        <div style={{ minWidth: 0 }}>
-                          <div
-                            style={{
-                              display: 'flex',
-                              gap: 8,
-                              alignItems: 'center',
-                              flexWrap: 'wrap',
-                            }}
-                          >
-                            <strong style={{ fontSize: 17, color: '#172033' }}>
-                              {alta.nombre_completo}
-                            </strong>
-                            <span
-                              style={{
-                                padding: '4px 7px',
-                                borderRadius: 999,
-                                background: `${colorEstado}12`,
-                                color: colorEstado,
-                                border: `1px solid ${colorEstado}33`,
-                                fontSize: 10,
-                                fontWeight: 950,
-                              }}
-                            >
-                              {textoEstado}
-                            </span>
-                            {envioAlta.vista !== 'sin_dato' && (
-                              <span
-                                style={{
-                                  fontSize: 11,
-                                  fontWeight: 800,
-                                  color: envioAlta.vista === 'confirmado' ? '#15803d' : '#b45309',
-                                }}
-                              >
-                                {envioAlta.vista === 'confirmado' ? envioAlta.texto : `⚠ ${envioAlta.texto}`}
-                              </span>
-                            )}
-                          </div>
-
-                          <div
-                            style={{
-                              marginTop: 5,
-                              display: 'flex',
-                              gap: 8,
-                              flexWrap: 'wrap',
-                              color: '#64748b',
-                              fontSize: 13,
-                            }}
-                          >
-                            <span
-                              style={{
-                                padding: '3px 7px',
-                                borderRadius: 999,
-                                fontSize: 11,
-                                fontWeight: 950,
-                                background:
-                                  alta.modalidad === 'BABY'
-                                    ? '#eff6ff'
-                                    : alta.modalidad === 'OCIO'
-                                    ? '#f5f3ff'
-                                    : '#fff7ed',
-                                color:
-                                  alta.modalidad === 'BABY'
-                                    ? '#1d4ed8'
-                                    : alta.modalidad === 'OCIO'
-                                    ? '#6d28d9'
-                                    : '#c2410c',
-                                border:
-                                  alta.modalidad === 'BABY'
-                                    ? '1px solid #bfdbfe'
-                                    : alta.modalidad === 'OCIO'
-                                    ? '1px solid #ddd6fe'
-                                    : '1px solid #fed7aa',
-                              }}
-                            >
-                              {alta.modalidad === 'BABY'
-                                ? 'BABY'
-                                : alta.modalidad === 'OCIO'
-                                ? 'OCIO'
-                                : 'INTENSIVOS'}
-                            </span>
-                            <span>·</span>
-                            <span>{formatearFecha(alta.fecha_nacimiento)}</span>
-                            {alta.nivel_propuesto && (
-                              <>
-                                <span>·</span>
-                                <span>
-                                  Nivel propuesto: <strong>{alta.nivel_propuesto}</strong>
-                                </span>
-                              </>
-                            )}
-                            {alta.nivel_validado && (
-                              <>
-                                <span>·</span>
-                                <span>
-                                  Nivel validado: <strong>{alta.nivel_validado}</strong>
-                                </span>
-                              </>
-                            )}
-                          </div>
-                        </div>
-
-                        <span
-                          aria-hidden="true"
-                          style={{
-                            fontSize: 22,
-                            fontWeight: 950,
-                            color: '#64748b',
-                            transform: abierta ? 'rotate(90deg)' : 'rotate(0deg)',
-                            transition: 'transform .16s ease',
-                          }}
-                        >
-                          ›
-                        </span>
-                      </button>
-
-                      {abierta && (
-                        <div
-                          style={{
-                            padding: '12px 16px 16px',
-                            borderTop: '1px solid #e2e8f0',
-                            display: 'grid',
-                            gap: 10,
-                          }}
-                        >
-                          <div
-                            style={{
-                              display: 'flex',
-                              justifyContent: 'space-between',
-                              gap: 10,
-                              flexWrap: 'wrap',
-                              alignItems: 'center',
-                            }}
-                          >
-                            <div style={{ color: '#64748b', fontSize: 13 }}>
-                              Teléfono:{' '}
-                              <strong style={{ color: '#334155' }}>{alta.telefono}</strong>
-                            </div>
-
-                            {!validado && !descartado && (
-                              <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
-                                <button
-                                  type="button"
-                                  onClick={() => enviarAltaNivelWhatsapp(alta)}
-                                  style={botonPrincipal}
-                                >
-                                  {alta.estado === 'PENDIENTE_ENVIO'
-                                    ? 'Enviar test por WhatsApp'
-                                    : 'Reenviar WhatsApp'}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => copiarEnlaceAltaNivel(alta)}
-                                  style={botonSecundario}
-                                >
-                                  Copiar enlace
-                                </button>
-                              </div>
-                            )}
-                          </div>
-
-                          {(respondido ||
-                            ((validado || anadido || descartado) &&
-                              Boolean(
-                                alta.respuesta_experiencia ||
-                                  alta.respuesta_tecnica ||
-                                  alta.respuesta_pista
-                              ))) && (
-                            <>
-                              {!respondido && (
-                                <strong style={{ color: '#334155', fontSize: 15 }}>
-                                  Lo que contestó la familia
-                                </strong>
-                              )}
-                              <div
-                                style={{
-                                  display: 'grid',
-                                  gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))',
-                                  gap: 8,
-                                }}
-                              >
-                                {[
-                                  ['Experiencia', alta.respuesta_experiencia],
-                                  ['Desplazamiento', alta.respuesta_desplazamiento],
-                                  ['Frenado', alta.respuesta_frenado],
-                                  ['Giros', alta.respuesta_giros],
-                                  ['Remonte', alta.respuesta_remonte],
-                                  ['Pista', alta.respuesta_pista],
-                                  ['Control', alta.respuesta_control_velocidad],
-                                  ['Técnica', alta.respuesta_tecnica],
-                                ].map(([titulo, respuesta]) => {
-                                  const claveDetalle = `${alta.id}-${String(titulo)}`;
-                                  const detalleAbierto = detalleRespuestaAlta === claveDetalle;
-                                  const detalle = detallePreguntaTestNivelApp(
-                                    String(titulo),
-                                    respuesta
-                                  );
-
-                                  return (
-                                    <button
-                                      key={String(titulo)}
-                                      type="button"
-                                      onClick={() =>
-                                        setDetalleRespuestaAlta((actual) =>
-                                          actual === claveDetalle ? '' : claveDetalle
-                                        )
-                                      }
-                                      style={{
-                                        ...miniTarjetaBlanca,
-                                        padding: 10,
-                                        border: detalleAbierto
-                                          ? '1px solid #93c5fd'
-                                          : '1px solid #e2e8f0',
-                                        background: detalleAbierto
-                                          ? '#eff6ff'
-                                          : '#ffffff',
-                                        textAlign: 'left',
-                                        cursor: 'pointer',
-                                      }}
-                                    >
-                                      <div
-                                        style={{
-                                          display: 'flex',
-                                          gap: 8,
-                                          alignItems: 'center',
-                                        }}
-                                      >
-                                        <small
-                                          style={{
-                                            color: '#64748b',
-                                            fontWeight: 800,
-                                          }}
-                                        >
-                                          {String(titulo)}
-                                        </small>
-                                      </div>
-
-                                      <div
-                                        style={{
-                                          marginTop: 3,
-                                          fontSize: 18,
-                                          fontWeight: 950,
-                                          color: '#172033',
-                                        }}
-                                      >
-                                        {detalle.respuestaTexto}
-                                      </div>
-
-                                      {detalleAbierto && (
-                                        <div
-                                          style={{
-                                            marginTop: 9,
-                                            paddingTop: 9,
-                                            borderTop: '1px solid #bfdbfe',
-                                            display: 'grid',
-                                            gap: 5,
-                                          }}
-                                        >
-                                          <div
-                                            style={{
-                                              fontSize: 13,
-                                              fontWeight: 900,
-                                              color: '#1e3a8a',
-                                              lineHeight: 1.35,
-                                            }}
-                                          >
-                                            {detalle.pregunta}
-                                          </div>
-                                          <div
-                                            style={{
-                                              fontSize: 13,
-                                              color: '#475569',
-                                              lineHeight: 1.4,
-                                            }}
-                                          >
-                                            <strong>Respuesta de la familia:</strong>{' '}
-                                            {detalle.respuestaTexto}
-                                          </div>
-                                        </div>
-                                      )}
-                                    </button>
-                                  );
-                                })}
-                              </div>
-
-                              {(
-                                (alta.observaciones_entrenador_familia || [])
-                                  .length > 0 ||
-                                alta.observacion_entrenador_otra
-                              ) && (
-                                <div
-                                  style={{
-                                    ...avisoNeutral,
-                                    borderColor: '#bfdbfe',
-                                    background: '#eff6ff',
-                                  }}
-                                >
-                                  <strong>
-                                    Información de familia para el profesor:
-                                  </strong>
-                                  <div
-                                    style={{
-                                      display: 'flex',
-                                      gap: 6,
-                                      flexWrap: 'wrap',
-                                      marginTop: 8,
-                                    }}
-                                  >
-                                    {(alta.observaciones_entrenador_familia || [])
-                                      .filter((codigo) => codigo !== 'NINGUNA')
-                                      .map((codigo) => {
-                                        const etiquetas: Record<string, string> = {
-                                          MIEDO_INSEGURIDAD:
-                                            'Miedo o inseguridad',
-                                          BLOQUEO_LLANTO:
-                                            'Se bloquea o llora',
-                                          DIFICULTAD_REMONTES:
-                                            'Dificultad con remontes',
-                                          AYUDA_MATERIAL:
-                                            'Necesita ayuda con material',
-                                          SEPARACION_FAMILIA:
-                                            'Le cuesta separarse de la familia',
-                                          LIMITACION_FISICA:
-                                            'Lesión / limitación física',
-                                          NECESIDAD_ESPECIAL:
-                                            'Necesidad especial comunicada',
-                                          OTRA: 'Otra observación',
-                                        };
-                                        return (
-                                          <span
-                                            key={codigo}
-                                            style={{
-                                              ...miniBadge,
-                                              whiteSpace: 'normal',
-                                            }}
-                                          >
-                                            {etiquetas[codigo] || codigo}
-                                          </span>
-                                        );
-                                      })}
-                                  </div>
-                                  {alta.observacion_entrenador_otra && (
-                                    <p
-                                      style={{
-                                        margin: '8px 0 0',
-                                        lineHeight: 1.45,
-                                      }}
-                                    >
-                                      <strong>Otra:</strong>{' '}
-                                      {alta.observacion_entrenador_otra}
-                                    </p>
-                                  )}
-                                </div>
-                              )}
-
-                              {alta.observaciones_familia && (
-                                <div
-                                  style={{
-                                    ...avisoNeutral,
-                                    borderColor: '#e2e8f0',
-                                    background: '#f8fafc',
-                                  }}
-                                >
-                                  <strong>Comentario para coordinación:</strong>{' '}
-                                  {alta.observaciones_familia}
-                                  <div
-                                    style={{
-                                      marginTop: 5,
-                                      color: '#64748b',
-                                      fontSize: 12,
-                                      fontWeight: 700,
-                                    }}
-                                  >
-                                    No se añade automáticamente a la ficha del
-                                    alumno ni al profesor.
-                                  </div>
-                                </div>
-                              )}
-
-                              <div
-                                style={{
-                                  padding: 14,
-                                  borderRadius: 16,
-                                  border: alta.requiere_revision_jefe
-                                    ? '1px solid #fdba74'
-                                    : '1px solid #bfdbfe',
-                                  background: alta.requiere_revision_jefe
-                                    ? '#fff7ed'
-                                    : '#eff6ff',
-                                }}
-                              >
-                                <strong style={{ fontSize: 18 }}>
-                                  Nivel propuesto: {alta.nivel_propuesto || 'Pendiente'}
-                                </strong>
-                                <p style={{ margin: '6px 0 0', color: '#475569' }}>
-                                  Fiabilidad del nivel propuesto: {alta.nivel_propuesto_confianza || '-'}
-                                </p>
-                                <p style={{ margin: '6px 0 0', color: '#475569' }}>
-                                  {alta.nivel_propuesto_motivo || 'Pendiente de valoración.'}
-                                </p>
-                              </div>
-
-                              {!respondido ? null : esCoordinadorJefeApp ? (
-                                <div
-                                  style={{
-                                    display: 'grid',
-                                    gridTemplateColumns:
-                                      'repeat(auto-fit, minmax(180px, 1fr))',
-                                    gap: 8,
-                                    alignItems: 'end',
-                                  }}
-                                >
-                                  <label style={labelCampo}>
-                                    Nivel que validas
-                                    <select
-                                      value={
-                                        nivelesValidacionAlta[alta.id] ||
-                                        (parseTechnicalLevel(alta.nivel_propuesto)
-                                          .status === 'VALID'
-                                          ? alta.nivel_propuesto || ''
-                                          : '')
-                                      }
-                                      onChange={(e) =>
-                                        setNivelesValidacionAlta({
-                                          ...nivelesValidacionAlta,
-                                          [alta.id]: e.target.value,
-                                        })
-                                      }
-                                      style={selectCampo}
-                                    >
-                                      <option value="">Selecciona nivel</option>
-                                      {opcionesNivel.map((nivel) => (
-                                        <option key={nivel} value={nivel}>
-                                          {nivel}
-                                        </option>
-                                      ))}
-                                    </select>
-                                  </label>
-
-                                  <button
-                                    type="button"
-                                    onClick={() => validarAltaNivelInicial(alta)}
-                                    style={botonPrincipal}
-                                  >
-                                    Validar nivel
-                                  </button>
-
-                                  <button
-                                    type="button"
-                                    onClick={() => descartarAltaNivelInicial(alta)}
-                                    style={botonPeligro}
-                                  >
-                                    Descartar
-                                  </button>
-                                </div>
-                              ) : (
-                                <div style={avisoNeutral}>
-                                  Test recibido. Pendiente de revisión del Coordinador jefe.
-                                </div>
-                              )}
-                            </>
-                          )}
-
-                          {validado && (
-                            <div
-                              style={{
-                                marginTop: 2,
-                                padding: 14,
-                                borderRadius: 16,
-                                border: '1px solid #bbf7d0',
-                                background: '#f0fdf4',
-                                display: 'grid',
-                                gap: 10,
-                              }}
-                            >
-                              <div>
-                                <strong style={{ color: '#166534' }}>
-                                  Nivel validado: {alta.nivel_validado}
-                                </strong>
-                                <div
-                                  style={{
-                                    marginTop: 4,
-                                    color: '#475569',
-                                    fontSize: 13,
-                                  }}
-                                >
-                                  Revisión completada. Añádelo ahora a {alta.modalidad} desde este mismo bloque.
-                                </div>
-                              </div>
-
-                              {alta.modalidad === 'INTENSIVOS' &&
-                                origenIntensivoAlta(alta) &&
-                                !cambiandoIntensivo.includes(alta.id) && (
-                                  <div style={{ color: '#334155', fontSize: 14 }}>
-                                    Va a su intensivo:{' '}
-                                    <strong>{nombreIntensivoAlta(origenIntensivoAlta(alta))}</strong>{' '}
-                                    <small style={{ color: '#64748b' }}>(de cuyo listado salió)</small>{' '}
-                                    <button
-                                      type="button"
-                                      onClick={() => setCambiandoIntensivo((actual) => [...actual, alta.id])}
-                                      style={{ ...botonSecundario, padding: '4px 10px', fontSize: 12 }}
-                                    >
-                                      Cambiar
-                                    </button>
-                                  </div>
-                                )}
-
-                              {alta.modalidad === 'INTENSIVOS' &&
-                                (!origenIntensivoAlta(alta) || cambiandoIntensivo.includes(alta.id)) && (
-                                <label style={labelCampo}>
-                                  Intensivo de destino
-                                  <select
-                                    value={intensivoDestinoAlta(alta)}
-                                    onChange={(e) =>
-                                      setIntensivoAltaSeleccionado({
-                                        ...intensivoAltaSeleccionado,
-                                        [alta.id]: e.target.value,
-                                      })
-                                    }
-                                    style={selectCampo}
-                                  >
-                                    <option value="">Selecciona Intensivo...</option>
-                                    {intensivosAltaNivel.map((intensivo) => (
-                                      <option
-                                        key={intensivo.intensivo_id}
-                                        value={intensivo.intensivo_id}
-                                      >
-                                        {intensivo.intensivo}
-                                        {intensivo.fecha_inicio
-                                          ? ` · ${formatearFecha(intensivo.fecha_inicio)}`
-                                          : ''}
-                                        {intensivo.lugar
-                                          ? ` · ${intensivo.lugar}`
-                                          : ''}
-                                      </option>
-                                    ))}
-                                  </select>
-                                </label>
-                              )}
-
-                              {esCoordinadorJefeApp &&
-                                (coincidenciasAltaNivel[alta.id] || []).some(
-                                  (item) =>
-                                    item.tipo_coincidencia === 'MISMA_FECHA'
-                                ) &&
-                                !(coincidenciasAltaNivel[alta.id] || []).some(
-                                  (item) => item.tipo_coincidencia === 'EXACTA'
-                                ) && (
-                                  <div
-                                    style={{
-                                      padding: 13,
-                                      borderRadius: 15,
-                                      border: '1px solid #fdba74',
-                                      background: '#fff7ed',
-                                      display: 'grid',
-                                      gap: 9,
-                                    }}
-                                  >
-                                    <div>
-                                      <strong style={{ color: '#9a3412' }}>
-                                        Posible alumno ya existente
-                                      </strong>
-                                      <p
-                                        style={{
-                                          margin: '4px 0 0',
-                                          color: '#7c2d12',
-                                          fontSize: 13,
-                                          lineHeight: 1.4,
-                                        }}
-                                      >
-                                        Hay una o más fichas que podrían
-                                        corresponder al mismo alumno por nombre y
-                                        fecha de nacimiento. No se fusionará nada
-                                        automáticamente: elige la opción correcta.
-                                      </p>
-                                    </div>
-
-                                    {(coincidenciasAltaNivel[alta.id] || [])
-                                      .filter(
-                                        (item) =>
-                                          item.tipo_coincidencia ===
-                                          'MISMA_FECHA'
-                                      )
-                                      .map((item) => (
-                                        <label
-                                          key={item.alumno_id}
-                                          style={{
-                                            display: 'flex',
-                                            gap: 9,
-                                            alignItems: 'flex-start',
-                                            padding: 10,
-                                            borderRadius: 12,
-                                            background: '#fff',
-                                            border: '1px solid #fed7aa',
-                                            cursor: 'pointer',
-                                          }}
-                                        >
-                                          <input
-                                            type="radio"
-                                            name={`coincidencia-${alta.id}`}
-                                            value={item.alumno_id}
-                                            checked={
-                                              resolucionCoincidenciaAlta[
-                                                alta.id
-                                              ] === item.alumno_id
-                                            }
-                                            onChange={() =>
-                                              setResolucionCoincidenciaAlta(
-                                                (actual) => ({
-                                                  ...actual,
-                                                  [alta.id]: item.alumno_id,
-                                                })
-                                              )
-                                            }
-                                          />
-                                          <span>
-                                            <strong>{item.alumno}</strong>
-                                            <span
-                                              style={{
-                                                display: 'block',
-                                                marginTop: 2,
-                                                color: '#64748b',
-                                                fontSize: 12,
-                                              }}
-                                            >
-                                              {item.fecha_nacimiento
-                                                ? formatearFecha(
-                                                    item.fecha_nacimiento
-                                                  )
-                                                : 'Sin fecha registrada'}
-                                              {' · '}
-                                              Nivel actual:{' '}
-                                              <strong>
-                                                {item.nivel_actual || '-'}
-                                              </strong>
-                                            </span>
-                                          </span>
-                                        </label>
-                                      ))}
-
-                                    <label
-                                      style={{
-                                        display: 'flex',
-                                        gap: 9,
-                                        alignItems: 'flex-start',
-                                        padding: 10,
-                                        borderRadius: 12,
-                                        background: '#fff',
-                                        border: '1px solid #fed7aa',
-                                        cursor: 'pointer',
-                                      }}
-                                    >
-                                      <input
-                                        type="radio"
-                                        name={`coincidencia-${alta.id}`}
-                                        value="__NUEVO__"
-                                        checked={
-                                          resolucionCoincidenciaAlta[alta.id] ===
-                                          '__NUEVO__'
-                                        }
-                                        onChange={() =>
-                                          setResolucionCoincidenciaAlta(
-                                            (actual) => ({
-                                              ...actual,
-                                              [alta.id]: '__NUEVO__',
-                                            })
-                                          )
-                                        }
-                                      />
-                                      <span>
-                                        <strong>
-                                          Es otro alumno · crear ficha nueva
-                                        </strong>
-                                        <span
-                                          style={{
-                                            display: 'block',
-                                            marginTop: 2,
-                                            color: '#64748b',
-                                            fontSize: 12,
-                                          }}
-                                        >
-                                          Usa esta opción solo si has comprobado
-                                          que no corresponde a ninguna ficha
-                                          anterior.
-                                        </span>
-                                      </span>
-                                    </label>
-                                  </div>
-                                )}
-
-                              {esCoordinadorJefeApp && (
-                                <button
-                                  type="button"
-                                  disabled={
-                                    anadiendoAltaNivelId === alta.id ||
-                                    comprobandoCoincidenciasAltaId === alta.id ||
-                                    (alta.modalidad === 'INTENSIVOS' &&
-                                      !intensivoDestinoAlta(alta))
-                                  }
-                                  onClick={() => anadirAltaNivelAListados(alta)}
-                                  style={{
-                                    ...botonPrincipal,
-                                    opacity:
-                                      anadiendoAltaNivelId === alta.id ||
-                                      comprobandoCoincidenciasAltaId === alta.id ||
-                                      (alta.modalidad === 'INTENSIVOS' &&
-                                        !intensivoDestinoAlta(alta))
-                                        ? 0.55
-                                        : 1,
-                                  }}
-                                >
-                                  {comprobandoCoincidenciasAltaId === alta.id
-                                    ? 'Comprobando ficha...'
-                                    : anadiendoAltaNivelId === alta.id
-                                    ? 'Añadiendo...'
-                                    : coincidenciasAltaNivel[alta.id]
-                                    ? `Añadir a ${alta.modalidad}`
-                                    : `Comprobar y añadir a ${alta.modalidad}`}
-                                </button>
-                              )}
-                            </div>
-                          )}
-
-                          {anadido && (
-                            <div
-                              style={{
-                                ...avisoCompleto,
-                                marginTop: 2,
-                                background: '#f0fdfa',
-                                border: '1px solid #99f6e4',
-                                color: '#115e59',
-                                display: 'grid',
-                                gap: 10,
-                                minWidth: 0,
-                              }}
-                            >
-                              <div style={{ minWidth: 0 }}>
-                                <strong>
-                                  Añadido correctamente a {alta.modalidad}.
-                                </strong>
-                                <div
-                                  style={{
-                                    marginTop: 4,
-                                    lineHeight: 1.45,
-                                    overflowWrap: 'anywhere',
-                                  }}
-                                >
-                                  {alta.eliminar_despues_de
-                                    ? `Este registro temporal se limpiará automáticamente el ${formatearFecha(
-                                        String(
-                                          alta.eliminar_despues_de
-                                        ).slice(0, 10)
-                                      )}.`
-                                    : 'Este registro temporal se limpiará automáticamente cuando corresponda.'}
-                                </div>
-                              </div>
-
-                              <div
-                                style={{
-                                  display: 'flex',
-                                  justifyContent: 'flex-end',
-                                  flexWrap: 'wrap',
-                                  gap: 8,
-                                }}
-                              >
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    borrarRegistroTemporalAnadido(alta)
-                                  }
-                                  style={{
-                                    ...botonSecundario,
-                                    width: 'auto',
-                                    maxWidth: '100%',
-                                    whiteSpace: 'normal',
-                                  }}
-                                >
-                                  Borrar registro temporal
-                                </button>
-                              </div>
-                            </div>
-                          )}
-
-                          {descartado && (
-                            <div style={{ ...avisoNeutral, marginTop: 2 }}>
-                              Solicitud descartada. La limpieza automática de 7 días se
-                              activará cuando cerremos el flujo de incorporación.
-                            </div>
-                          )}
-
-                          {!respondido && !validado && !anadido && !descartado && (
-                            <div style={{ ...avisoNeutral, marginTop: 2 }}>
-                              {alta.estado === 'ENVIADO'
-                                ? 'Esperando respuesta de la familia.'
-                                : 'Test preparado. Falta enviarlo a la familia.'}
-                            </div>
-                          )}
-
-                          {puedeEliminarAlta && (
-                            <div
-                              style={{
-                                marginTop: 4,
-                                paddingTop: 10,
-                                borderTop: '1px solid #e2e8f0',
-                                display: 'flex',
-                                justifyContent: 'flex-end',
-                              }}
-                            >
-                              <button
-                                type="button"
-                                onClick={() => eliminarAltaNivelInicial(alta)}
-                                style={{
-                                  ...botonPeligro,
-                                  background: '#ffffff',
-                                  color: '#b91c1c',
-                                  border: '1px solid #fecaca',
-                                  boxShadow: 'none',
-                                }}
-                              >
-                                Eliminar alta
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </article>
-                  );
-                })}
-            </section>
           </section>
         )}
 

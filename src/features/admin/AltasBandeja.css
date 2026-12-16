@@ -1,0 +1,236 @@
+/* 16/12/2026: bandeja única de Altas / Test (Por hacer · Esperando · Hechos). */
+.altas-bandeja {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.altas-bandeja__pestanas {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: #e2e8f0;
+  overflow-x: auto;
+}
+
+.altas-bandeja__pestana {
+  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: max-content;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #475569;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.altas-bandeja__pestana.is-activa {
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.1);
+}
+
+.altas-bandeja__cuenta {
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #cbd5e1;
+  color: #0f172a;
+  font-size: 12px;
+}
+
+.altas-bandeja__pestana.is-activa .altas-bandeja__cuenta {
+  background: #0f172a;
+  color: #ffffff;
+}
+
+.altas-bandeja__vacio {
+  margin: 0;
+  padding: 22px;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 1px dashed #cbd5e1;
+  color: #64748b;
+  text-align: center;
+}
+
+.altas-bandeja__grupo {
+  --color-grupo: #2563eb;
+  display: grid;
+  gap: 8px;
+}
+
+.altas-bandeja__grupo.is-intensivos {
+  --color-grupo: #ea580c;
+}
+
+.altas-bandeja__grupo.is-ocio {
+  --color-grupo: #7c3aed;
+}
+
+.altas-bandeja__grupo.is-baby {
+  --color-grupo: #2563eb;
+}
+
+.altas-bandeja__grupo-titulo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 0;
+  color: var(--color-grupo);
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.altas-bandeja__grupo-titulo::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--color-grupo);
+}
+
+.altas-bandeja__grupo-titulo span {
+  color: #64748b;
+  font-weight: 700;
+}
+
+.altas-bandeja__lista {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.altas-bandeja__fila {
+  min-width: 0;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-left: 4px solid var(--color-grupo);
+  overflow: hidden;
+}
+
+.altas-bandeja__fila.is-abierta {
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.08);
+}
+
+.altas-bandeja__fila-cabecera {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+}
+
+.altas-bandeja__nombre {
+  flex: 1 1 auto;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #0f172a;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.altas-bandeja__nombre:disabled {
+  cursor: default;
+}
+
+.altas-bandeja__nombre strong {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.altas-bandeja__nombre small {
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.altas-bandeja__acciones {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.altas-bandeja__boton {
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: #16a34a;
+  color: #ffffff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.altas-bandeja__boton.is-recordar {
+  background: #d97706;
+}
+
+.altas-bandeja__boton.is-revisar,
+.altas-bandeja__boton.is-anadir {
+  background: #2563eb;
+}
+
+.altas-bandeja__boton.is-completar {
+  background: #ffffff;
+  color: #b91c1c;
+  border: 1px solid #fca5a5;
+}
+
+.altas-bandeja__borrar {
+  padding: 8px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #94a3b8;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.altas-bandeja__borrar:hover {
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+
+.altas-bandeja__detalle {
+  border-top: 1px solid #e2e8f0;
+}
+
+@media (max-width: 560px) {
+  .altas-bandeja__fila-cabecera {
+    flex-wrap: wrap;
+  }
+
+  .altas-bandeja__acciones {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .altas-bandeja__pestana {
+    font-size: 13px;
+    padding: 8px 10px;
+  }
+}

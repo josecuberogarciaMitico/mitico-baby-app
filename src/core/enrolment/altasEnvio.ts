@@ -22,6 +22,7 @@ export function combinarEnvioAltas(
           whatsapp_confirmado_at: e.whatsapp_confirmado_at ?? null,
           recordatorio_whatsapp_at: e.recordatorio_whatsapp_at ?? null,
           intensivo_id: e.intensivo_id ?? null,
+          tiene_ficha_activa: e.tiene_ficha_activa === true,
         }
       : alta;
   });
@@ -108,6 +109,8 @@ export type PrepararAltasResultado = {
   para_enviar?: NinoAltaResumen[];
   para_recordar?: NinoAltaResumen[];
   respondidas?: number;
+  /** Revisadas y pendientes de «Añadir» (16/12, bandeja). */
+  validadas?: number;
 };
 
 function nombreCorto(nombre: string): string {
@@ -134,4 +137,19 @@ export function lineasAvisoAltas(r: PrepararAltasResultado | null | undefined): 
   if (falta.length) lineas.push(`⚠ ${falta.length} con un dato que falta: ${listaNombres(falta)}`);
   if (r.respondidas) lineas.push(`✅ ${r.respondidas} respondido${r.respondidas === 1 ? '' : 's'} para revisar`);
   return lineas;
+}
+
+/**
+ * Aviso de Entrenamientos (16/12, bandeja): un solo número, «N por hacer».
+ * Lo mismo que la pestaña «Por hacer» de Altas / Test.
+ */
+export function totalPorHacerAltas(r: PrepararAltasResultado | null | undefined): number {
+  if (!r) return 0;
+  return (
+    (r.para_enviar || []).length +
+    (r.para_recordar || []).length +
+    (r.falta_dato || []).length +
+    Number(r.respondidas || 0) +
+    Number(r.validadas || 0)
+  );
 }

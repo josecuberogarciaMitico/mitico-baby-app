@@ -1,0 +1,118 @@
+import { agruparPorModalidad, construirBandejaAltas, fechaCorta, nombreBonito } from '../../../src/core/enrolment/altasBandeja';
+import { totalPorHacerAltas } from '../../../src/core/enrolment/altasEnvio';
+import type { AltaNivelInicialApp } from '../../../src/core/enrolment/enrolmentTypes';
+
+function equal<T>(actual: T, expected: T, label: string) {
+  const a = JSON.stringify(actual);
+  const e = JSON.stringify(expected);
+  if (a !== e) throw new Error(`${label}: esperado ${e}, recibido ${a}`);
+}
+function test(name: string, run: () => void) {
+  run();
+  console.log(`OK  ${name}`);
+}
+
+const AHORA = Date.parse('2026-12-16T12:00:00Z');
+const alta = (id: string, estado: AltaNivelInicialApp['estado'], extra: Partial<AltaNivelInicialApp> = {}): AltaNivelInicialApp =>
+  ({
+    id,
+    nombre_completo: id.toUpperCase(),
+    estado,
+    modalidad: 'BABY',
+    creado_at: '2026-12-01T09:50:00Z',
+    enviado_at: null,
+    ...extra,
+  } as AltaNivelInicialApp);
+
+test('cada alta va a su pestaña con su único botón', () => {
+  const b = construirBandejaAltas(
+    [
+      alta('ana ruiz', 'PENDIENTE_ENVIO'),
+      alta('irene fuentes', 'RESPONDIDO', { nivel_propuesto: 'B' }),
+      alta('candela ledo', 'ENVIADO', { enviado_at: '2026-12-09T10:00:00Z' }),
+      alta('mencia van', 'ENVIADO', { enviado_at: '2026-12-15T10:00:00Z' }),
+      alta('alejandra corral', 'VALIDADO', { modalidad: 'INTENSIVOS', nivel_validado: 'C' }),
+      alta('lucas gil', 'ANADIDO', { modalidad: 'OCIO', nivel_validado: 'A', validado_at: '2026-12-10T10:00:00Z' }),
+    ],
+    [{ nombre: 'FELIX CAMARA', modalidad: 'BABY', motivo: 'no está en AimHarder con ese nombre' }],
+    AHORA
+  );
+  equal(
+    b.por_hacer.map((f) => [f.nombre, f.accion]),
+    [
+      ['Alejandra Corral', 'anadir'],
+      ['Irene Fuentes', 'revisar'],
+      ['Ana Ruiz', 'enviar'],
+      ['Felix Camara', 'completar'],
+      ['Candela Ledo', 'recordar'],
+    ],
+    'por hacer'
+  );
+  equal(b.esperando.map((f) => [f.nombre, f.detalle]), [['Mencia Van', 'Test enviado ayer']], 'esperando');
+  equal(b.hechos.map((f) => f.detalle), ['Ya añadido a Ocio · nivel A'], 'hechos');
+  equal(b.por_hacer.find((f) => f.accion === 'recordar')?.detalle, 'Sin contestar desde hace 7 días', 'recordar');
+});
+
+test('el niño que ya tiene ficha activa no sale (caso Elisa)', () => {
+  const b = construirBandejaAltas([alta('elisa gerez', 'ENVIADO', { enviado_at: '2026-12-01T10:00:00Z', tiene_ficha_activa: true })], [], AHORA);
+  equal(b.por_hacer.length + b.esperando.length + b.hechos.length, 0, 'oculta');
+});
+
+test('borrar: solo en lo que no está hecho; añadir no se borra desde la fila', () => {
+  const b = construirBandejaAltas(
+    [alta('a b', 'PENDIENTE_ENVIO'), alta('c d', 'VALIDADO'), alta('e f', 'ENVIADO', { enviado_at: '2026-12-15T10:00:00Z' })],
+    [],
+    AHORA
+  );
+  equal(b.por_hacer.map((f) => f.borrable), [false, true], 'por hacer');
+  equal(b.esperando.map((f) => f.borrable), [true], 'esperando');
+});
+
+test('más de 30 días sin contestar: a «Esperando», ya no se recuerda', () => {
+  const b = construirBandejaAltas([alta('x y', 'ENVIADO', { enviado_at: '2026-11-01T10:00:00Z' })], [], AHORA);
+  equal(b.por_hacer.length, 0, 'no recordar');
+  equal(b.esperando[0].detalle, 'Sin contestar desde hace 45 días · ya no se recuerda', 'detalle');
+});
+
+test('hechos: lo descartado sale como borrado y lo viejo no sale', () => {
+  const b = construirBandejaAltas(
+    [
+      alta('a b', 'DESCARTADO', { validado_at: '2026-12-16T10:00:00Z' }),
+      alta('c d', 'ANADIDO', { validado_at: '2026-09-01T10:00:00Z', creado_at: '2026-09-01T10:00:00Z' }),
+    ],
+    [],
+    AHORA
+  );
+  equal(b.hechos.map((f) => f.detalle), ['Borrado de la lista'], 'hechos');
+});
+
+test('grupos en orden Intensivos, Ocio, Baby y solo los que tienen niños', () => {
+  const b = construirBandejaAltas(
+    [alta('a b', 'PENDIENTE_ENVIO'), alta('c d', 'PENDIENTE_ENVIO', { modalidad: 'INTENSIVOS' })],
+    [],
+    AHORA
+  );
+  equal(agruparPorModalidad(b.por_hacer).map((g) => g.modalidad), ['INTENSIVOS', 'BABY'], 'grupos');
+});
+
+test('fecha de alta y nombres', () => {
+  equal(fechaCorta('2026-12-01T09:50:15.479285+00'), '01/12', 'fecha');
+  equal(fechaCorta(null), '', 'sin fecha');
+  equal(nombreBonito('  LUCÍA  GARCÍA LÓPEZ '), 'Lucía García López', 'nombre');
+});
+
+test('aviso de Entrenamientos: un solo número', () => {
+  equal(totalPorHacerAltas(null), 0, 'nada');
+  equal(
+    totalPorHacerAltas({
+      para_enviar: [{ nombre: 'A' }],
+      para_recordar: [{ nombre: 'B' }, { nombre: 'C' }],
+      falta_dato: [{ nombre: 'D' }],
+      revisar: [{ nombre: 'E' }],
+      respondidas: 1,
+      validadas: 1,
+    }),
+    6,
+    'total (sin «revisar»: ya tienen ficha)'
+  );
+});

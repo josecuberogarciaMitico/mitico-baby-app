@@ -752,7 +752,12 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
     diasTableroSemana,
     hoyTableroSemana,
     (s) => sessionTrainerCoverage(s, agendaTrainerAssignmentRows),
-    (s) => extrasTablero[idSesionDbTablero(s)] || null
+    // 16/12 (Jose): «niños por revisar» era ruido; ya no cuenta como pendiente
+    // (los niños nuevos salen en Altas / Test).
+    (s) => {
+      const ex = extrasTablero[idSesionDbTablero(s)];
+      return ex ? { ...ex, revisar: 0 } : null;
+    }
   );
   const sesionAbiertaTablero =
     pendientesTablero.pendientes.find((p) => agendaSesionActivaId && idSesionDbTablero(p.sesion) === agendaSesionActivaId)
@@ -1825,11 +1830,6 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                                               >
                                                 📌 {ex.sinColocar} sin colocar
                                               </button>
-                                            )}
-                                            {ex.revisar > 0 && (
-                                              <span className="ag-aviso ag-aviso--revisar" title="Niños nuevos (pendientes de test) o con la ficha sin completar">
-                                                🆕 {ex.revisar} por revisar
-                                              </span>
                                             )}
                                             {ex.notas > 0 && (
                                               <span className="ag-aviso ag-aviso--nota" title="Niños de esta sesión con notas tuyas en Paco">

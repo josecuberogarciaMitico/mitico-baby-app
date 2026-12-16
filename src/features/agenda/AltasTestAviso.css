@@ -1,40 +1,59 @@
-/* 16/12/2026: aviso único de Altas / Test en Entrenamientos. */
+/* 16/12/2026: aviso único de Altas / Test en Entrenamientos (una píldora que se puede cerrar). */
 .altas-test-aviso {
-  display: grid;
-  gap: 4px;
-  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
   margin-top: 10px;
-  padding: 10px 12px;
-  border: 1px solid #fcd34d;
-  border-radius: 12px;
-  background: #fffbeb;
-  color: #172033;
-  text-align: left;
+  border-radius: 999px;
+  background: #0f172a;
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.18);
+}
+
+.altas-test-aviso__abrir {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 6px 8px 14px;
+  border: 0;
+  border-radius: 999px 0 0 999px;
+  background: transparent;
+  color: inherit;
   font: inherit;
+  font-size: 14px;
   cursor: pointer;
 }
 
-.altas-test-aviso:hover {
-  border-color: #f59e0b;
+.altas-test-aviso__abrir:hover .altas-test-aviso__ir {
+  text-decoration: underline;
 }
 
 .altas-test-aviso__titulo {
-  font-size: 11px;
-  font-weight: 900;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #92400e;
+  font-weight: 800;
 }
 
 .altas-test-aviso__linea {
-  font-size: 14px;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
+  font-weight: 600;
+  color: #fde68a;
 }
 
 .altas-test-aviso__ir {
-  margin-top: 2px;
-  font-size: 13px;
   font-weight: 800;
-  color: #b45309;
+  color: #86efac;
+}
+
+.altas-test-aviso__cerrar {
+  padding: 8px 12px 8px 8px;
+  border: 0;
+  border-radius: 0 999px 999px 0;
+  background: transparent;
+  color: #94a3b8;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.altas-test-aviso__cerrar:hover {
+  color: #ffffff;
 }
