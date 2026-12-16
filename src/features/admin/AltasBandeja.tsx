@@ -2,8 +2,8 @@ import { useState, type ReactNode } from 'react';
 import type { AltaNivelInicialApp } from '../../core/enrolment/enrolmentTypes';
 import type { NinoAltaResumen } from '../../core/enrolment/altasEnvio';
 import {
-  agruparPorModalidad,
   construirBandejaAltas,
+  gruposBandeja,
   NOMBRE_MODALIDAD,
   TEXTO_ACCION,
   type FilaBandeja,
@@ -24,6 +24,8 @@ type Props = {
   onRecordar: (alta: AltaNivelInicialApp) => void;
   onCompletar: (nino: NinoAltaResumen & { fecha?: string | null }) => void;
   onBorrar: (alta: AltaNivelInicialApp) => void;
+  /** Lo que contestó la familia (título y respuesta legible). */
+  respuestas?: (alta: AltaNivelInicialApp) => Array<[string, string]>;
   /** Texto extra junto a la modalidad (día de Ocio, intensivo…). */
   extra?: (fila: FilaBandeja) => string;
   renderDetalle: (alta: AltaNivelInicialApp) => ReactNode;
@@ -51,11 +53,15 @@ export function AltasBandeja({
   onCompletar,
   onBorrar,
   extra,
+  respuestas,
   renderDetalle,
 }: Props) {
   const [pestana, setPestana] = useState<PestanaBandeja>('por_hacer');
+  const [verBorrados, setVerBorrados] = useState(false);
   const bandeja = construirBandejaAltas(altas, faltaDato);
-  const grupos = agruparPorModalidad(bandeja[pestana]);
+  const grupos = gruposBandeja(pestana, bandeja[pestana]);
+  // En «Por hacer» los bloques son por tarea: la modalidad va en cada fila.
+  const modalidadEnFila = pestana === 'por_hacer';
 
   function pulsar(fila: FilaBandeja) {
     const alta = fila.alta;
@@ -79,7 +85,11 @@ export function AltasBandeja({
             onClick={() => setPestana(valor)}
           >
             {texto}
-            <span className="altas-bandeja__cuenta">{bandeja[valor].length}</span>
+            <span className="altas-bandeja__cuenta">
+              {valor === 'hechos'
+                ? bandeja.hechos.filter((f) => f.alta?.estado !== 'DESCARTADO').length
+                : bandeja[valor].length}
+            </span>
           </button>
         ))}
       </div>
@@ -87,16 +97,30 @@ export function AltasBandeja({
       {grupos.length === 0 && <p className="altas-bandeja__vacio">{VACIO[pestana]}</p>}
 
       {grupos.map((g) => (
-        <div key={g.modalidad} className={`altas-bandeja__grupo is-${g.modalidad.toLowerCase()}`}>
-          <h3 className="altas-bandeja__grupo-titulo">
-            {NOMBRE_MODALIDAD[g.modalidad]} <span>{g.filas.length}</span>
-          </h3>
+        <div key={g.clave} className={`altas-bandeja__grupo is-${g.tono}`}>
+          {g.secundario ? (
+            <button type="button" className="altas-bandeja__plegar" onClick={() => setVerBorrados((v) => !v)}>
+              {verBorrados ? '▾' : '▸'} {g.titulo} <span>{g.filas.length}</span>
+            </button>
+          ) : (
+            <h3 className="altas-bandeja__grupo-titulo">
+              {g.titulo} <span>{g.filas.length}</span>
+            </h3>
+          )}
+          {(!g.secundario || verBorrados) && (
           <ul className="altas-bandeja__lista">
             {g.filas.map((fila) => {
               const abierta = Boolean(fila.alta && abiertaId === fila.alta.id);
               const textoExtra = extra ? extra(fila) : '';
+              const contestado =
+                respuestas && fila.alta && (fila.accion === 'revisar' || fila.alta.estado === 'ANADIDO')
+                  ? respuestas(fila.alta)
+                  : [];
               return (
-                <li key={fila.clave} className={`altas-bandeja__fila${abierta ? ' is-abierta' : ''}`}>
+                <li
+                  key={fila.clave}
+                  className={`altas-bandeja__fila is-${fila.modalidad.toLowerCase()}${abierta ? ' is-abierta' : ''}`}
+                >
                   <div className="altas-bandeja__fila-cabecera">
                     <button
                       type="button"
@@ -105,7 +129,10 @@ export function AltasBandeja({
                       disabled={!fila.alta}
                       aria-expanded={fila.alta ? abierta : undefined}
                     >
-                      <strong>{fila.nombre}</strong>
+                      <strong>
+                        {fila.nombre}
+                        {modalidadEnFila && <em className="altas-bandeja__modalidad">{NOMBRE_MODALIDAD[fila.modalidad]}</em>}
+                      </strong>
                       <small>
                         {fila.fechaAlta ? `Alta ${fila.fechaAlta} · ` : ''}
                         {textoExtra ? `${textoExtra} · ` : ''}
@@ -139,11 +166,21 @@ export function AltasBandeja({
                       )}
                     </div>
                   </div>
+                  {contestado.length > 0 && !abierta && (
+                    <ul className="altas-bandeja__respuestas" aria-label="Lo que contestó la familia">
+                      {contestado.map(([titulo, texto]) => (
+                        <li key={titulo}>
+                          <span>{titulo}</span> {texto}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                   {abierta && fila.alta && <div className="altas-bandeja__detalle">{renderDetalle(fila.alta)}</div>}
                 </li>
               );
             })}
           </ul>
+          )}
         </div>
       ))}
     </section>

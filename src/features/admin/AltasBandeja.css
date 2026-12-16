@@ -68,16 +68,41 @@
   gap: 8px;
 }
 
-.altas-bandeja__grupo.is-intensivos {
+.altas-bandeja__grupo.is-intensivos,
+.altas-bandeja__fila.is-intensivos {
   --color-grupo: #ea580c;
 }
 
-.altas-bandeja__grupo.is-ocio {
+.altas-bandeja__grupo.is-ocio,
+.altas-bandeja__fila.is-ocio {
   --color-grupo: #7c3aed;
 }
 
-.altas-bandeja__grupo.is-baby {
+.altas-bandeja__grupo.is-baby,
+.altas-bandeja__fila.is-baby {
   --color-grupo: #2563eb;
+}
+
+/* Bloques de «Por hacer» (por tarea). */
+.altas-bandeja__grupo.is-revisar,
+.altas-bandeja__grupo.is-anadir {
+  --color-titulo: #1d4ed8;
+}
+
+.altas-bandeja__grupo.is-enviar {
+  --color-titulo: #15803d;
+}
+
+.altas-bandeja__grupo.is-completar {
+  --color-titulo: #b91c1c;
+}
+
+.altas-bandeja__grupo.is-recordar {
+  --color-titulo: #b45309;
+}
+
+.altas-bandeja__grupo.is-borrados {
+  --color-titulo: #64748b;
 }
 
 .altas-bandeja__grupo-titulo {
@@ -85,7 +110,7 @@
   align-items: center;
   gap: 8px;
   margin: 4px 0 0;
-  color: var(--color-grupo);
+  color: var(--color-titulo, var(--color-grupo));
   font-size: 13px;
   font-weight: 900;
   letter-spacing: 0.06em;
@@ -97,7 +122,7 @@
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--color-grupo);
+  background: var(--color-titulo, var(--color-grupo));
 }
 
 .altas-bandeja__grupo-titulo span {
@@ -233,4 +258,61 @@
     font-size: 13px;
     padding: 8px 10px;
   }
+}
+
+.altas-bandeja__modalidad {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-grupo) 12%, #ffffff);
+  color: var(--color-grupo);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+.altas-bandeja__respuestas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0 12px 12px;
+  list-style: none;
+}
+
+.altas-bandeja__respuestas li {
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: #f1f5f9;
+  color: #0f172a;
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.altas-bandeja__respuestas li span {
+  color: #64748b;
+  font-weight: 800;
+}
+
+.altas-bandeja__plegar {
+  justify-self: start;
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #64748b;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.altas-bandeja__plegar span {
+  font-weight: 700;
 }

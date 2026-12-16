@@ -202,3 +202,77 @@ export const TEXTO_ACCION: Record<Exclude<AccionBandeja, null>, string> = {
   anadir: 'Añadir',
   completar: 'Completar',
 };
+
+// ---- 16/12 tarde (Jose): «Por hacer» separado por lo que hay que hacer ----
+// «se mezclan los recuerdos con los que se envían»: en Por hacer cada cosa va
+// en su bloque; la modalidad se ve en cada fila. En Hechos, los borrados van
+// aparte al final.
+export type GrupoBandeja = {
+  clave: string;
+  titulo: string;
+  /** Color del bloque: el de la modalidad o el de la acción. */
+  tono: string;
+  filas: FilaBandeja[];
+  /** Bloque secundario (se puede plegar). */
+  secundario?: boolean;
+};
+
+const BLOQUES_POR_HACER: Array<{ accion: Exclude<AccionBandeja, null>; clave: string; titulo: string }> = [
+  { accion: 'revisar', clave: 'revisar', titulo: 'Han contestado · revisar' },
+  { accion: 'anadir', clave: 'anadir', titulo: 'Revisados · falta añadir' },
+  { accion: 'enviar', clave: 'enviar', titulo: 'Para enviar el test' },
+  { accion: 'completar', clave: 'completar', titulo: 'Falta un dato' },
+  { accion: 'recordar', clave: 'recordar', titulo: 'Recordatorios (2 días sin contestar)' },
+];
+
+export function gruposBandeja(pestana: PestanaBandeja, filas: FilaBandeja[]): GrupoBandeja[] {
+  if (pestana === 'por_hacer') {
+    return BLOQUES_POR_HACER.map((b) => ({
+      clave: b.clave,
+      titulo: b.titulo,
+      tono: b.accion,
+      filas: ORDEN_MODALIDADES.flatMap((m) => filas.filter((f) => f.accion === b.accion && f.modalidad === m)),
+    })).filter((g) => g.filas.length > 0);
+  }
+  if (pestana === 'hechos') {
+    const anadidos = filas.filter((f) => f.alta?.estado !== 'DESCARTADO');
+    const borrados = filas.filter((f) => f.alta?.estado === 'DESCARTADO');
+    const grupos: GrupoBandeja[] = agruparPorModalidad(anadidos).map((g) => ({
+      clave: g.modalidad,
+      titulo: NOMBRE_MODALIDAD[g.modalidad],
+      tono: g.modalidad.toLowerCase(),
+      filas: g.filas,
+    }));
+    if (borrados.length) grupos.push({ clave: 'borrados', titulo: 'Borrados de la lista', tono: 'borrados', filas: borrados, secundario: true });
+    return grupos;
+  }
+  return agruparPorModalidad(filas).map((g) => ({
+    clave: g.modalidad,
+    titulo: NOMBRE_MODALIDAD[g.modalidad],
+    tono: g.modalidad.toLowerCase(),
+    filas: g.filas,
+  }));
+}
+
+/** Lo que contestó la familia, para enseñarlo en la fila (solo si contestó). */
+export const PREGUNTAS_TEST: Array<[string, keyof AltaNivelInicialApp]> = [
+  ['Experiencia', 'respuesta_experiencia'],
+  ['Desplazamiento', 'respuesta_desplazamiento'],
+  ['Frenado', 'respuesta_frenado'],
+  ['Giros', 'respuesta_giros'],
+  ['Remonte', 'respuesta_remonte'],
+  ['Pista', 'respuesta_pista'],
+  ['Control', 'respuesta_control_velocidad'],
+  ['Técnica', 'respuesta_tecnica'],
+];
+
+export function respuestasAlta(
+  alta: AltaNivelInicialApp | undefined,
+  texto: (titulo: string, respuesta: string | null) => string
+): Array<[string, string]> {
+  if (!alta) return [];
+  return PREGUNTAS_TEST.filter(([, campo]) => alta[campo] != null && String(alta[campo]) !== '').map(([titulo, campo]) => [
+    titulo,
+    texto(titulo, String(alta[campo])),
+  ]);
+}

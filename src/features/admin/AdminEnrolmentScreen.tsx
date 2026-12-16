@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import type { DetalleImportacionAltasApp } from '../../core/enrolment/enrolmentTypes';
 import { textoRecordatorioAltaTest, vistaEnvioAlta } from '../../core/enrolment/altasEnvio';
-import type { FilaBandeja } from '../../core/enrolment/altasBandeja';
+import { respuestasAlta, type FilaBandeja } from '../../core/enrolment/altasBandeja';
 import { AltasBandeja } from './AltasBandeja';
 import { whatsappDirectUrl } from '../../core/communications/whatsappContract';
 import { buscarContactoAimHarderPorNombre } from '../../services/aimharder/aimHarderContactService';
@@ -1835,6 +1835,9 @@ export function AdminEnrolmentScreen({ ctx }: AdminEnrolmentScreenProps) {
                   typeof quitarAltaTestApp === 'function' ? quitarAltaTestApp(alta) : eliminarAltaNivelInicial(alta)
                 }
                 extra={extraFilaBandeja}
+                respuestas={(alta) =>
+                  respuestasAlta(alta, (titulo, respuesta) => detallePreguntaTestNivelApp(titulo, respuesta).respuestaTexto)
+                }
                 renderDetalle={renderDetalleAlta}
               />
             )}

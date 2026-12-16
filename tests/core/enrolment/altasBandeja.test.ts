@@ -1,4 +1,4 @@
-import { agruparPorModalidad, construirBandejaAltas, fechaCorta, nombreBonito } from '../../../src/core/enrolment/altasBandeja';
+import { agruparPorModalidad, construirBandejaAltas, fechaCorta, gruposBandeja, nombreBonito, respuestasAlta } from '../../../src/core/enrolment/altasBandeja';
 import { totalPorHacerAltas } from '../../../src/core/enrolment/altasEnvio';
 import type { AltaNivelInicialApp } from '../../../src/core/enrolment/enrolmentTypes';
 
@@ -115,4 +115,42 @@ test('aviso de Entrenamientos: un solo número', () => {
     6,
     'total (sin «revisar»: ya tienen ficha)'
   );
+});
+
+test('por hacer: un bloque por tarea, sin mezclar enviar con recordar', () => {
+  const b = construirBandejaAltas(
+    [
+      alta('a b', 'PENDIENTE_ENVIO', { modalidad: 'OCIO' }),
+      alta('c d', 'ENVIADO', { enviado_at: '2026-12-09T10:00:00Z' }),
+      alta('e f', 'PENDIENTE_ENVIO', { modalidad: 'INTENSIVOS' }),
+      alta('g h', 'RESPONDIDO'),
+    ],
+    [],
+    AHORA
+  );
+  const g = gruposBandeja('por_hacer', b.por_hacer);
+  equal(g.map((x) => [x.clave, x.filas.map((f) => f.nombre)]), [
+    ['revisar', ['G H']],
+    ['enviar', ['E F', 'A B']],
+    ['recordar', ['C D']],
+  ], 'bloques');
+});
+
+test('hechos: añadidos por modalidad y los borrados aparte al final', () => {
+  const b = construirBandejaAltas(
+    [
+      alta('a b', 'DESCARTADO', { validado_at: '2026-12-16T10:00:00Z' }),
+      alta('c d', 'ANADIDO', { validado_at: '2026-12-16T09:00:00Z' }),
+    ],
+    [],
+    AHORA
+  );
+  const g = gruposBandeja('hechos', b.hechos);
+  equal(g.map((x) => [x.clave, !!x.secundario]), [['BABY', false], ['borrados', true]], 'grupos');
+});
+
+test('lo que contestó la familia, solo lo contestado', () => {
+  const a = alta('x y', 'ANADIDO', { respuesta_experiencia: 'A', respuesta_pista: 'B' });
+  equal(respuestasAlta(a, (t, r) => `${t}:${r}`), [['Experiencia', 'Experiencia:A'], ['Pista', 'Pista:B']], 'respuestas');
+  equal(respuestasAlta(undefined, () => ''), [], 'sin alta');
 });
