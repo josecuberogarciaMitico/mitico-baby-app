@@ -87,6 +87,8 @@ export type VolcadoAlumnoIntensivoApp = {
   observacion_visible_entrenador: string | null;
   /** 20/11: true si el niño ya estaba inscrito antes de pegar el listado (no se vuelve a añadir). */
   ya_estaba?: boolean;
+  /** 16/12: intensivo en el que se pegó el listado (para guardar el intensivo del Alta/Test). */
+  intensivo_id?: string;
 };
 
 export type IntensivoDiaApp = {

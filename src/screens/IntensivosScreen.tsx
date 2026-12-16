@@ -92,7 +92,7 @@ export function PantallaIntensivos(ctx: any) {
     textoValidacionPedagogicaGrupoApp, textoVolcadoIntensivo, trabajoDiarioPorGrupoRecomendado,
     volcarListadoAlumnosIntensivo,
     contactosAimHarderIntensivo, altasTestIntensivo, nombresSinFichaVolcado,
-    puedeCrearAltaTestIntensivo, crearAltasTestIntensivo, reiniciarAltasTestIntensivo } = ctx;
+    puedeCrearAltaTestIntensivo, crearAltasTestIntensivo, reiniciarAltasTestIntensivo, altasTestIntensivoAutoNoDisponible } = ctx;
 
   // 10/11: rehacer un día y que los días siguientes partan de la misma composición.
   async function copiarDiaASiguientes(intensivo: any, origen: any) {
@@ -1753,7 +1753,13 @@ export function PantallaIntensivos(ctx: any) {
                                   ? ` · ${totalVolcadoNuevos} sin ficha (pendientes de Alta/Test, NO añadidos)`
                                   : ''}
                               </div>
-                              {nombresSinFichaVolcado.length > 0 && (
+                              {nombresSinFichaVolcado.length > 0 && !altasTestIntensivoAutoNoDisponible && (
+                                <div style={{ marginTop: 10, fontSize: 13, color: '#334155' }}>
+                                  📨 El Alta/Test de los nuevos se crea solo con los datos de AimHarder y queda
+                                  en <strong>Altas / Test</strong> para enviar por WhatsApp. Al añadirlo, irá a este intensivo.
+                                </div>
+                              )}
+                              {nombresSinFichaVolcado.length > 0 && altasTestIntensivoAutoNoDisponible && (
                                 <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap', alignItems: 'center' }}>
                                   <button
                                     onClick={() => crearAltasTestIntensivo(nombresSinFichaVolcado)}
@@ -1803,6 +1809,8 @@ export function PantallaIntensivos(ctx: any) {
                                     ? ' · ✓ Alta/Test creado'
                                     : alta.estado === 'ya_existe'
                                     ? ` · ${alta.detalle}`
+                                    : alta.estado === 'falta_dato'
+                                    ? ` · ⚠ Falta un dato (${alta.detalle}): complétalo en Altas / Test`
                                     : ` · Error: ${alta.detalle}`;
                                   return (
                                     <div
@@ -1815,7 +1823,7 @@ export function PantallaIntensivos(ctx: any) {
                                         {textoContacto}
                                         {textoAlta}
                                       </span>
-                                      {puedeCrearAltaTestIntensivo(registro.alumno) && (
+                                      {altasTestIntensivoAutoNoDisponible && puedeCrearAltaTestIntensivo(registro.alumno) && (
                                         <button
                                           onClick={() => crearAltasTestIntensivo([registro.alumno])}
                                           style={botonSecundario}

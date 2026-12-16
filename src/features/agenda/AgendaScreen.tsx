@@ -35,7 +35,7 @@ import './AgendaTablero.css';
 import './AgendaCabecera.css';
 import { mesesTemporadaAgenda } from './agendaCalendar';
 import { pedagogicalBandForLevel } from '../../core/recommendations/baseRecommendation';
-import { PacoAltasAviso } from '../baby/PacoAltasAviso';
+import { AltasTestAviso } from './AltasTestAviso';
 import { PacoNotasSesion } from '../pacoAcciones/PacoNotasSesion';
 import { pendingAgendaStudents, studentsWithoutGroupMates } from './agendaSessions';
 import { SinColocarPanel } from './SinColocarPanel';
@@ -351,7 +351,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
               ok: true,
               texto:
                 String(anadido.estado || '').toUpperCase() === 'PENDIENTE_TEST'
-                  ? `${anadido.nombre} añadido a la sesión como «Pendiente de Alta/Test». Pulsa «Crear Alta / Test» en Pendientes de colocar.`
+                  ? `${anadido.nombre} añadido a la sesión como «Pendiente de Alta/Test». Su Alta/Test se crea sola: la tienes en Altas / Test para enviar.`
                   : `${anadido.nombre} ya tenía ficha: añadido con su nivel ${anadido.nivel || '(sin nivel, revisa su ficha)'} (pendiente de colocar en grupo).`,
             }
           : resultado.noAnadidos.length > 0
@@ -1571,12 +1571,12 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                   )}
                   </div>
                 )}
-                {esCoordinadorApp && altasPaco && (
-                  <PacoAltasAviso
-                    aviso={altasPaco}
-                    onEnviar={enviarAltaPacoWhatsapp}
-                    onAbrirAlta={abrirAltaTestDesdeAgenda}
-                    onCerrar={() => setAltasPaco(null)}
+                {/* 16/12 (Jose): un solo aviso; crear y enviar se hace en Altas / Test. */}
+                {esCoordinadorApp && (
+                  <AltasTestAviso
+                    ejecutarFuncionAuthJson={ejecutarFuncionAuthJson}
+                    refrescoClave={`${refrescoAgenda}|${altasPaco?.titulo || ''}|${altasPaco?.resumen || ''}`}
+                    onIr={() => setPantalla('administracion')}
                   />
                 )}
             </div>
@@ -2444,7 +2444,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                                       }
                                       style={botonPrincipal}
                                     >
-                                      Crear Alta / Test
+                                      Ver en Altas / Test
                                     </button>
                                   ) : (
                                     <button
@@ -2985,7 +2985,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                                   onClick={() => abrirAltaTestDesdeAgenda(alumno)}
                                   style={botonPrincipal}
                                 >
-                                  Crear Alta / Test
+                                  Ver en Altas / Test
                                 </button>
                                 <button
                                   onClick={() => quitarAlumnoAgenda(alumno)}

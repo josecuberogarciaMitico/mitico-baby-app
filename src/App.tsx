@@ -596,8 +596,15 @@ import type {
   AvisoNuevaAltaAlumnoApp,
   CoincidenciaAltaNivelInicialApp,
   DetalleImportacionAltasApp,
+  EnvioAltasApp,
   ResumenImportacionAltasApp,
 } from './core/enrolment/enrolmentTypes';
+import {
+  combinarEnvioAltas,
+  type NinoAltaResumen,
+  type PrepararAltasResultado,
+} from './core/enrolment/altasEnvio';
+import { altasOcioAutomaticas } from './features/ocio/ocioAltasAutomaticas';
 import {
   isAttendanceUnconfirmed,
   isMissingReport,
@@ -2405,6 +2412,8 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
     useState<WhatsappPreviewState | null>(null);
 
   const [altasNivelInicial, setAltasNivelInicial] = useState<AltaNivelInicialApp[]>([]);
+  // 16/12: niños nuevos a los que no se pudo crear el Alta/Test sola (falta un dato).
+  const [altasFaltaDato, setAltasFaltaDato] = useState<NinoAltaResumen[]>([]);
   const [formAltaNivelInicial, setFormAltaNivelInicial] =
     useState<AltaNivelInicialFormApp>(altaNivelInicialFormVacioApp());
   const [mostrarFormularioAltaNivel, setMostrarFormularioAltaNivel] = useState(false);
@@ -3053,12 +3062,19 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
     }
   }
 
+  // Intensivo de origen del alta, solo si sigue abierto (si no, se elige a mano).
+  function intensivoOrigenAltaApp(alta: AltaNivelInicialApp) {
+    const id = alta.intensivo_id || '';
+    return id && intensivosAltaNivel.some((item) => item.intensivo_id === id) ? id : '';
+  }
+
   async function anadirAltaNivelAListados(alta: AltaNivelInicialApp) {
     if (!esCoordinadorJefeApp || alta.estado !== 'VALIDADO') return;
 
+    // 16/12: si el alta vino del listado de un intensivo, va a ese sin preguntar.
     const intensivoId =
       alta.modalidad === 'INTENSIVOS'
-        ? intensivoAltaSeleccionado[alta.id] || ''
+        ? intensivoAltaSeleccionado[alta.id] || intensivoOrigenAltaApp(alta)
         : '';
 
     if (alta.modalidad === 'INTENSIVOS' && !intensivoId) {
@@ -3272,11 +3288,17 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
     setCargandoAltasNivel(true);
     setError('');
     try {
+      // 16/12 (Jose): antes de listar, el servidor crea sola el alta de los
+      // niños nuevos de los listados y dice a quién le falta un dato.
+      const preparado = await ejecutarFuncionAuthJson<PrepararAltasResultado>('preparar_altas_test_app', {}).catch(() => null);
+      if (preparado) setAltasFaltaDato([...(preparado.falta_dato || []), ...(preparado.revisar || [])]);
       const datos = await ejecutarFuncionConRespuesta<AltaNivelInicialApp>(
         'obtener_altas_nivel_inicial_app',
         {}
       );
-      setAltasNivelInicial(Array.isArray(datos) ? datos : []);
+      // 16/12: estado real del envío por WhatsApp (si el servidor aún no lo tiene, como antes).
+      const envio = await ejecutarFuncionAuthJson<EnvioAltasApp>('obtener_altas_envio_app', {}).catch(() => null);
+      setAltasNivelInicial(combinarEnvioAltas(Array.isArray(datos) ? datos : [], envio));
     } catch (err: any) {
       setError(err?.message || 'No se pudieron cargar las altas de Administración.');
     } finally {
@@ -7060,10 +7082,22 @@ NO se borrarán grupos, reportes, asistencia ni cobros.`
     return '';
   }
 
+  // 16/12: ¿este niño de Ocio ya tiene su Alta/Test (creada sola)?
+  function altaTestOcioCreadaApp(nombre: string) {
+    const clave = normalizarNombreFueraPlazoAgenda(nombre || '');
+    return altasNivelInicial.some(
+      (alta) => alta.estado !== 'DESCARTADO' && normalizarNombreFueraPlazoAgenda(alta.nombre_completo) === clave
+    );
+  }
+
   function abrirAltaTestDesdeOcioAimHarder(
     asistente: OcioAimHarderAsistenteApp,
     turno: OcioAimHarderTurnoApp
   ) {
+    if (altaTestOcioCreadaApp(asistente.nombre)) {
+      void irAAltasTestApp();
+      return;
+    }
     setFormAltaNivelInicial({
       ...altaNivelInicialFormVacioApp(),
       nombre: asistente.nombre || '',
@@ -7144,11 +7178,29 @@ NO se borrarán grupos, reportes, asistencia ni cobros.`
               'select=*&order=alumno.asc'
             );
 
-      setOcioAimHarderEstadoAlumnos(
-        buildOcioAimHarderStudentStates(datos.turnos, alumnosMaestroActuales)
-      );
+      const estadosOcio = buildOcioAimHarderStudentStates(datos.turnos, alumnosMaestroActuales);
+      setOcioAimHarderEstadoAlumnos(estadosOcio);
       await cargarOcioAlumnos();
       aplicarSemanaOcioDesdeAimHarder(datos);
+      // 16/12 (Jose): el Alta/Test de los nuevos se crea sola (el servidor evita repetidos).
+      const altasOcio = altasOcioAutomaticas(datos.turnos, estadosOcio);
+      // Solo si el servidor ya evita repetidos (migración 20261216 aplicada).
+      const servidorSinRepetidos =
+        altasOcio.length > 0 &&
+        puedeVerAdministracionAltasApp(perfilUsuario?.rol) &&
+        (await ejecutarFuncionAuthJson('obtener_altas_envio_app', {}).then(() => true, () => false));
+      if (servidorSinRepetidos) {
+        for (const a of altasOcio) {
+          await ejecutarFuncionAuthJson<string>('crear_alta_nivel_inicial_app', {
+            p_nombre_completo: a.nombre,
+            p_fecha_nacimiento: a.fechaNacimiento,
+            p_modalidad: 'OCIO',
+            p_telefono: a.telefono,
+            p_ocio_dia_fijo: a.diaFijo,
+          }).catch((e) => console.warn('Alta/Test automática de Ocio:', a.nombre, e));
+        }
+        await cargarAltasNivelInicial();
+      }
     } catch (e) {
       setOcioAimHarderError(
         e instanceof Error
@@ -9863,7 +9915,7 @@ Gracias!`;
 
       // 20/11: marca los que ya estaban inscritos (el servidor no los duplica).
       const yaInscritos = new Set(intensivoAlumnos.filter((r) => r.intensivo_id === intensivo.intensivo_id).map((r) => r.alumno_id));
-      setResultadoVolcadoIntensivo(resultado.map((r) => ({ ...r, ya_estaba: r.resultado === 'EXISTENTE' && yaInscritos.has(r.alumno_id) })));
+      setResultadoVolcadoIntensivo(resultado.map((r) => ({ ...r, ya_estaba: r.resultado === 'EXISTENTE' && yaInscritos.has(r.alumno_id), intensivo_id: intensivo.intensivo_id })));
       const sinLeer = intensiveRosterNamesNotRead(listado.names, resultado);
       if (sinLeer.length > 0) {
         setError(`No se han podido volcar (revisa cómo están escritos o usa «Añadir alumno existente»): ${sinLeer.join(', ')}.`);
@@ -13075,7 +13127,24 @@ async function abrirGestionOperativaIntensivoDia(
     return ultimoListadoAimHarder.asistentes[clave] || null;
   }
 
+  // 16/12 (Jose): desde Entrenamientos ya no se crea el Alta/Test a mano: el
+  // servidor la crea sola y aquí solo se lleva a Altas / Test. Si el servidor
+  // aún no tiene esa función, se hace como antes (formulario).
+  async function irAAltasTestApp() {
+    setMostrarFormularioAltaNivel(false);
+    setPantalla('administracion');
+    void cargarAltasNivelInicial();
+    window.setTimeout(() => {
+      contenidoPantallaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 100);
+  }
+
   async function abrirAltaTestDesdeAgenda(alumno: AgendaAlumnoSesionApp) {
+    const automatico = await ejecutarFuncionAuthJson('preparar_altas_test_app', {}).then(() => true, () => false);
+    if (automatico) {
+      await irAAltasTestApp();
+      return;
+    }
     let datosAimHarder = datosAimHarderAlumnoAgenda(alumno);
     const sesionAlta = agendaSesionesDirectas.find((sesion) => sesion.sesion_id === agendaSesionActivaId);
     if (sesionAlta && String(sesionAlta.modalidad || '').trim().toUpperCase() === 'BABY' && (!datosAimHarder?.telefono || !datosAimHarder?.fechaNacimiento)) {
@@ -21145,6 +21214,7 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
           ctx={{
             esSoloConsultaUsuarioApp,
             abrirAltaTestDesdeOcioAimHarder,
+            altaTestOcioCreadaApp,
             abrirFormularioCambioOcio,
             abrirGrupoOcioEnTrabajoSemanal,
             abrirNuevoGrupoOcio,
@@ -21708,7 +21778,9 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
             gridFormulario,
             guardandoAltaNivel,
             inputCampo,
+            altasFaltaDato,
             intensivoAltaSeleccionado,
+            intensivoOrigenAltaApp,
             intensivosAltaNivel,
             labelCampo,
             limpiarImportadorAltasApp,

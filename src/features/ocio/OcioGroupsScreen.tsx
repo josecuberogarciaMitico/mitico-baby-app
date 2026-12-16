@@ -22,6 +22,7 @@ export function OcioGroupsScreen({ ctx }: OcioGroupsScreenProps) {
 
   const {
     abrirAltaTestDesdeOcioAimHarder,
+    altaTestOcioCreadaApp,
     abrirFormularioCambioOcio,
     abrirNuevoGrupoOcio,
     abrirPantallaConScroll,
@@ -1554,7 +1555,11 @@ export function OcioGroupsScreen({ ctx }: OcioGroupsScreenProps) {
                                         }
                                         style={botonOcio('principal')}
                                       >
-                                        Crear Alta / Test
+                                        {/* 16/12: el alta se crea sola; si faltan datos, se completa a mano. */}
+                                        {typeof altaTestOcioCreadaApp === 'function' &&
+                                        altaTestOcioCreadaApp(asistente.nombre)
+                                          ? 'Ver en Altas / Test'
+                                          : 'Completar Alta / Test'}
                                       </button>
                                     )}
 

@@ -796,7 +796,7 @@ export function SinColocarPanel(props: Props) {
                     className="ag-boton"
                     onClick={() => props.onAbrirSesion(u.origen.sesionId, u.miembros[0].sesionAlumnoId)}
                   >
-                    {u.bloqueo && /Alta/.test(u.bloqueo) ? 'Crear Alta / Test' : 'Abrir sesión'}
+                    {u.bloqueo && /Alta/.test(u.bloqueo) ? 'Ver en Altas / Test' : 'Abrir sesión'}
                   </button>
                 </div>
               </div>

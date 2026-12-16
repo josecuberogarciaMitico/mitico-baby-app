@@ -39,6 +39,23 @@ export type AltaNivelInicialApp = {
   respondido_at: string | null;
   validado_at: string | null;
   eliminar_despues_de: string | null;
+  // 16/12/2026: cuándo vio WhatsApp salir el mensaje con su enlace
+  // (obtener_altas_envio_app). Opcional: si el servidor aún no lo tiene
+  // (undefined), la app se comporta como antes.
+  whatsapp_confirmado_at?: string | null;
+  // Último recordatorio que salió por WhatsApp (mismo enlace, 1 h o más después).
+  recordatorio_whatsapp_at?: string | null;
+  // Intensivo de cuyo listado salió el alta (para añadirlo ahí sin preguntar).
+  intensivo_id?: string | null;
+};
+
+export type EnvioAltasApp = {
+  altas: Array<{
+    id: string;
+    whatsapp_confirmado_at: string | null;
+    recordatorio_whatsapp_at?: string | null;
+    intensivo_id?: string | null;
+  }>;
 };
 
 export type CoincidenciaAltaNivelInicialApp = {

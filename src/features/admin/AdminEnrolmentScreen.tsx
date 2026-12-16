@@ -1,5 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import type { DetalleImportacionAltasApp } from '../../core/enrolment/enrolmentTypes';
+import {
+  altasParaRecordar,
+  DIAS_PARA_RECORDAR,
+  textoRecordatorioAltaTest,
+  vistaEnvioAlta,
+} from '../../core/enrolment/altasEnvio';
+import { whatsappDirectUrl } from '../../core/communications/whatsappContract';
 import { buscarContactoAimHarderPorNombre } from '../../services/aimharder/aimHarderContactService';
 
 type AdminEnrolmentScreenProps = {
@@ -50,7 +57,9 @@ export function AdminEnrolmentScreen({ ctx }: AdminEnrolmentScreenProps) {
     gridFormulario,
     guardandoAltaNivel,
     inputCampo,
+    altasFaltaDato,
     intensivoAltaSeleccionado,
+    intensivoOrigenAltaApp,
     intensivosAltaNivel,
     labelCampo,
     limpiarImportadorAltasApp,
@@ -95,6 +104,73 @@ export function AdminEnrolmentScreen({ ctx }: AdminEnrolmentScreenProps) {
     totalModalidadAltasNivelApp,
     validarAltaNivelInicial,
   } = ctx;
+
+  // 16/12 (Jose): el alta que viene del listado de un intensivo va a ese
+  // intensivo sin elegir (se puede «Cambiar»).
+  const [cambiandoIntensivo, setCambiandoIntensivo] = useState<string[]>([]);
+  const origenIntensivoAlta = (alta: any): string =>
+    typeof intensivoOrigenAltaApp === 'function' ? intensivoOrigenAltaApp(alta) || '' : '';
+  const intensivoDestinoAlta = (alta: any): string =>
+    intensivoAltaSeleccionado[alta.id] || origenIntensivoAlta(alta);
+  const nombreIntensivoAlta = (id: string): string => {
+    const it = (intensivosAltaNivel || []).find((x: any) => x.intensivo_id === id);
+    return it ? `${it.intensivo}${it.fecha_inicio ? ` · ${formatearFecha(it.fecha_inicio)}` : ''}` : 'su intensivo';
+  };
+
+  // 16/12 (Jose): bloques «Para enviar» y «Falta un dato».
+  const paraEnviar = (Array.isArray(altasNivelInicial) ? altasNivelInicial : []).filter(
+    (alta: any) => alta.estado === 'PENDIENTE_ENVIO'
+  );
+  const faltaDato: any[] = Array.isArray(altasFaltaDato) ? altasFaltaDato : [];
+  const filaBloque = (borde: string) => ({
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+    flexWrap: 'wrap' as const,
+    padding: '8px 10px',
+    borderRadius: 10,
+    background: '#ffffff',
+    border: `1px solid ${borde}`,
+  });
+  function completarAltaFaltaDato(n: any) {
+    const modalidad = ['BABY', 'OCIO', 'INTENSIVOS'].includes(String(n.modalidad)) ? n.modalidad : 'BABY';
+    const fecha = String(n.fecha || '');
+    const dia = /^\d{4}-\d{2}-\d{2}$/.test(fecha) ? new Date(`${fecha}T12:00:00`).getDay() : -1;
+    setFormAltaNivelInicial({
+      ...altaNivelInicialFormVacioApp(),
+      nombre: n.nombre || '',
+      modalidad,
+      ...(modalidad === 'OCIO'
+        ? { ocioDiaFijo: dia === 4 ? 'Jueves' : dia === 6 ? 'Sábado' : dia === 0 ? 'Domingo' : '' }
+        : {}),
+    });
+    setAltaImportadaActivaClave('');
+    setMostrarFormularioAltaNivel(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // 16/12 (Jose): recordatorio a las familias que no contestan el test en 2 días.
+  // Se esconde al pulsar; al recargar vuelve solo si WhatsApp no lo vio salir.
+  const [recordadosAhora, setRecordadosAhora] = useState<string[]>([]);
+  const paraRecordar = altasParaRecordar(Array.isArray(altasNivelInicial) ? altasNivelInicial : []).filter(
+    (x) => !recordadosAhora.includes(x.alta.id)
+  );
+  function recordarAltaWhatsapp(alta: any) {
+    const enlace = `${window.location.origin}${window.location.pathname}?test_nivel=${alta.token_publico}`;
+    const url = whatsappDirectUrl(alta.telefono, textoRecordatorioAltaTest(alta.nombre_completo, enlace));
+    if (!url) {
+      window.alert(`El teléfono de ${alta.nombre_completo} no vale para WhatsApp. Revísalo en su alta.`);
+      return;
+    }
+    window.open(url, '_blank');
+    setRecordadosAhora((actual) => [...actual, alta.id]);
+    // Al minuto se recarga: si WhatsApp vio salir el recordatorio, queda apuntado.
+    window.setTimeout(() => {
+      setRecordadosAhora([]);
+      void cargarAltasNivelInicial?.();
+    }, 60_000);
+  }
 
   // Alta/Test: si falta teléfono o fecha de nacimiento (p. ej. tras pegar un
   // listado), se buscan por nombre en la copia de AimHarder. Solo rellena
@@ -1138,6 +1214,108 @@ export function AdminEnrolmentScreen({ ctx }: AdminEnrolmentScreenProps) {
                 </article>
               )}
 
+            {/* 16/12 (Jose): todo en un sitio. 1) Para enviar · 2) Recordar · 3) Falta un dato. */}
+            {!cargandoAltasNivel && paraEnviar.length > 0 && (
+              <section
+                aria-label="Para enviar"
+                style={{ ...tarjeta, display: 'grid', gap: 8, border: '1px solid #86efac', background: '#f0fdf4' }}
+              >
+                <strong style={{ color: '#166534', fontSize: 15 }}>📨 Para enviar ({paraEnviar.length})</strong>
+                <small style={{ color: '#166534' }}>
+                  Altas creadas solas desde los listados. El botón abre WhatsApp con el mensaje y el enlace: solo te
+                  queda pulsar Enviar.
+                </small>
+                {paraEnviar.map((alta: any) => (
+                  <div key={alta.id} style={filaBloque('#bbf7d0')}>
+                    <div style={{ minWidth: 0 }}>
+                      <strong style={{ color: '#172033' }}>{alta.nombre_completo}</strong>
+                      <div style={{ color: '#64748b', fontSize: 12 }}>
+                        {alta.modalidad}
+                        {alta.modalidad === 'OCIO' && alta.ocio_dia_fijo ? ` · ${alta.ocio_dia_fijo}` : ''} · Tel. {alta.telefono}
+                      </div>
+                    </div>
+                    <button type="button" onClick={() => enviarAltaNivelWhatsapp(alta)} style={botonPrincipal}>
+                      Enviar por WhatsApp
+                    </button>
+                  </div>
+                ))}
+              </section>
+            )}
+
+            {!cargandoAltasNivel && paraRecordar.length > 0 && (
+              <section
+                aria-label="Recordar el test"
+                style={{
+                  ...tarjeta,
+                  display: 'grid',
+                  gap: 8,
+                  border: '1px solid #fcd34d',
+                  background: '#fffbeb',
+                }}
+              >
+                <strong style={{ color: '#92400e', fontSize: 15 }}>
+                  🔔 Recordar el test ({paraRecordar.length})
+                </strong>
+                <small style={{ color: '#92400e' }}>
+                  Enviados hace {DIAS_PARA_RECORDAR} días o más y sin contestar. El botón abre WhatsApp con el
+                  recordatorio ya escrito: solo te queda pulsar Enviar.
+                </small>
+                {paraRecordar.map(({ alta, dias, yaRecordado }) => (
+                  <div
+                    key={alta.id}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 8,
+                      flexWrap: 'wrap',
+                      padding: '8px 10px',
+                      borderRadius: 10,
+                      background: '#ffffff',
+                      border: '1px solid #fde68a',
+                    }}
+                  >
+                    <div style={{ minWidth: 0 }}>
+                      <strong style={{ color: '#172033' }}>{alta.nombre_completo}</strong>
+                      <div style={{ color: '#64748b', fontSize: 12 }}>
+                        {yaRecordado ? 'Último recordatorio' : 'Test enviado'} hace {dias} día{dias === 1 ? '' : 's'}
+                      </div>
+                    </div>
+                    <button type="button" onClick={() => recordarAltaWhatsapp(alta)} style={botonPrincipal}>
+                      Recordar por WhatsApp
+                    </button>
+                  </div>
+                ))}
+              </section>
+            )}
+
+            {!cargandoAltasNivel && faltaDato.length > 0 && (
+              <section
+                aria-label="Falta un dato"
+                style={{ ...tarjeta, display: 'grid', gap: 8, border: '1px solid #fca5a5', background: '#fef2f2' }}
+              >
+                <strong style={{ color: '#991b1b', fontSize: 15 }}>⚠ Falta un dato ({faltaDato.length})</strong>
+                <small style={{ color: '#991b1b' }}>
+                  Niños nuevos de los listados a los que no se pudo crear el Alta/Test sola. Pulsa «Completar» y
+                  escribe lo que falta.
+                </small>
+                {faltaDato.map((n: any) => (
+                  <div key={`${n.nombre}-${n.modalidad}`} style={filaBloque('#fecaca')}>
+                    <div style={{ minWidth: 0 }}>
+                      <strong style={{ color: '#172033' }}>{n.nombre}</strong>
+                      <div style={{ color: '#64748b', fontSize: 12 }}>
+                        {n.modalidad}
+                        {n.fecha ? ` · ${formatearFecha(n.fecha)}` : ''} · {n.motivo}
+                      </div>
+                    </div>
+                    <button type="button" onClick={() => completarAltaFaltaDato(n)} style={botonSecundario}>
+                      Completar
+                    </button>
+                  </div>
+                ))}
+              </section>
+            )}
+
             <section style={{ display: 'grid', gap: 10 }}>
               {altasNivelInicial
                 .filter(altaVisibleNivelInicialApp)
@@ -1162,6 +1340,9 @@ export function AdminEnrolmentScreen({ ctx }: AdminEnrolmentScreenProps) {
                     : alta.estado === 'VALIDADO' ? 'REVISADO · LISTO PARA AÑADIR'
                     : alta.estado === 'ANADIDO' ? 'AÑADIDO'
                     : 'DESCARTADO';
+
+                  // 16/12: ¿salió de verdad por WhatsApp?
+                  const envioAlta = vistaEnvioAlta(alta);
 
                   const puedeEliminarAlta =
                     alta.estado === 'PENDIENTE_ENVIO' ||
@@ -1241,6 +1422,17 @@ export function AdminEnrolmentScreen({ ctx }: AdminEnrolmentScreenProps) {
                             >
                               {textoEstado}
                             </span>
+                            {envioAlta.vista !== 'sin_dato' && (
+                              <span
+                                style={{
+                                  fontSize: 11,
+                                  fontWeight: 800,
+                                  color: envioAlta.vista === 'confirmado' ? '#15803d' : '#b45309',
+                                }}
+                              >
+                                {envioAlta.vista === 'confirmado' ? envioAlta.texto : `⚠ ${envioAlta.texto}`}
+                              </span>
+                            )}
                           </div>
 
                           <div
@@ -1694,11 +1886,29 @@ export function AdminEnrolmentScreen({ ctx }: AdminEnrolmentScreenProps) {
                                 </div>
                               </div>
 
-                              {alta.modalidad === 'INTENSIVOS' && (
+                              {alta.modalidad === 'INTENSIVOS' &&
+                                origenIntensivoAlta(alta) &&
+                                !cambiandoIntensivo.includes(alta.id) && (
+                                  <div style={{ color: '#334155', fontSize: 14 }}>
+                                    Va a su intensivo:{' '}
+                                    <strong>{nombreIntensivoAlta(origenIntensivoAlta(alta))}</strong>{' '}
+                                    <small style={{ color: '#64748b' }}>(de cuyo listado salió)</small>{' '}
+                                    <button
+                                      type="button"
+                                      onClick={() => setCambiandoIntensivo((actual) => [...actual, alta.id])}
+                                      style={{ ...botonSecundario, padding: '4px 10px', fontSize: 12 }}
+                                    >
+                                      Cambiar
+                                    </button>
+                                  </div>
+                                )}
+
+                              {alta.modalidad === 'INTENSIVOS' &&
+                                (!origenIntensivoAlta(alta) || cambiandoIntensivo.includes(alta.id)) && (
                                 <label style={labelCampo}>
                                   Intensivo de destino
                                   <select
-                                    value={intensivoAltaSeleccionado[alta.id] || ''}
+                                    value={intensivoDestinoAlta(alta)}
                                     onChange={(e) =>
                                       setIntensivoAltaSeleccionado({
                                         ...intensivoAltaSeleccionado,
@@ -1883,7 +2093,7 @@ export function AdminEnrolmentScreen({ ctx }: AdminEnrolmentScreenProps) {
                                     anadiendoAltaNivelId === alta.id ||
                                     comprobandoCoincidenciasAltaId === alta.id ||
                                     (alta.modalidad === 'INTENSIVOS' &&
-                                      !intensivoAltaSeleccionado[alta.id])
+                                      !intensivoDestinoAlta(alta))
                                   }
                                   onClick={() => anadirAltaNivelAListados(alta)}
                                   style={{
@@ -1892,7 +2102,7 @@ export function AdminEnrolmentScreen({ ctx }: AdminEnrolmentScreenProps) {
                                       anadiendoAltaNivelId === alta.id ||
                                       comprobandoCoincidenciasAltaId === alta.id ||
                                       (alta.modalidad === 'INTENSIVOS' &&
-                                        !intensivoAltaSeleccionado[alta.id])
+                                        !intensivoDestinoAlta(alta))
                                         ? 0.55
                                         : 1,
                                   }}
