@@ -8,7 +8,7 @@ import {
   seasonStartForAgenda,
   turnosTrabajoDiaAgenda,
 } from '../../../src/features/agenda/agendaCalendar';
-import { buildAgendaOperationalSessions, pendingAgendaStudents } from '../../../src/features/agenda/agendaSessions';
+import { buildAgendaOperationalSessions, pendingAgendaStudents, studentsWithoutGroupMates } from '../../../src/features/agenda/agendaSessions';
 import type { AgendaSesionDirectaApp, ListadoApp } from '../../../src/features/agenda/agendaTypes';
 import type { GrupoPlanning } from '../../../src/core/sessions/operationalTypes';
 import type { IntensivoAlumnoApp, IntensivoApp, IntensivoDiaApp } from '../../../src/features/intensivos/intensiveTypes';
@@ -371,3 +371,17 @@ void (async () => {
     equal(notes.length, 2, 'dos avisos al usuario');
   });
 })();
+
+test('turno sin grupos: sin colocar = los que se quedarían solos en su bloque de nivel', () => {
+  const read = (a: { estado: string; nivel: string | null }) => a;
+  const nino = (alumno: string, nivel: string | null, estado = 'CONOCIDO') => ({ alumno, estado, nivel });
+  const nombres = (lista: Array<{ alumno: string }>) => lista.map((a) => a.alumno).join(',');
+  const marta = nino('MARTA', 'A+');
+  const daniela = nino('DANIELA', null, 'PENDIENTE_TEST');
+  equal(nombres(studentsWithoutGroupMates([marta, daniela], read)), 'MARTA', 'caso real: Marta A+ y una niña pendiente de test');
+  equal(nombres(studentsWithoutGroupMates([marta, nino('LUCIA', 'A+')], read)), '', 'dos A+ hacen grupo: nadie');
+  equal(nombres(studentsWithoutGroupMates([marta, nino('LEO', 'B'), nino('ANA', 'B+')], read)), 'MARTA', 'A+ sola con dos de B/B+: solo Marta');
+  equal(nombres(studentsWithoutGroupMates([nino('LEO', 'B'), nino('PEPE', 'C')], read)), 'LEO,PEPE', 'B y C no comparten bloque: los dos');
+  equal(nombres(studentsWithoutGroupMates([nino('LEO', 'A'), nino('PEPE', 'INICIACION')], read)), '', 'Iniciación y A comparten bloque');
+  equal(nombres(studentsWithoutGroupMates([daniela, nino('X', null)], read)), '', 'pendientes de test o sin nivel: no cuentan');
+});

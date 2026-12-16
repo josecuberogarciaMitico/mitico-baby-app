@@ -37,7 +37,7 @@ import { mesesTemporadaAgenda } from './agendaCalendar';
 import { pedagogicalBandForLevel } from '../../core/recommendations/baseRecommendation';
 import { PacoAltasAviso } from '../baby/PacoAltasAviso';
 import { PacoNotasSesion } from '../pacoAcciones/PacoNotasSesion';
-import { pendingAgendaStudents } from './agendaSessions';
+import { pendingAgendaStudents, studentsWithoutGroupMates } from './agendaSessions';
 import { SinColocarPanel } from './SinColocarPanel';
 import { NinosGrupoPropuesto } from './NinosGrupoPropuesto';
 import { ReportSplitPanel } from '../dashboard/ReportSplitPanel';
@@ -538,6 +538,14 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
     )
   ).sort() as string[];
   const firmaSesionesSemanaTablero = idsSesionesSemanaTablero.join(',');
+  // 16/12: modalidad de cada sesión de la semana (para el «sin colocar» de Baby sin grupos).
+  const modalidadPorSesionTablero: Record<string, string> = {};
+  diasTableroSemana.forEach((d: { sesiones: SesionAgendaOperativa[] }) =>
+    d.sesiones.forEach((s) => {
+      const id = idSesionDbTablero(s);
+      if (id) modalidadPorSesionTablero[id] = String(s.modalidad || '');
+    })
+  );
   const [extrasTablero, setExtrasTablero] = useState<Record<string, ExtrasSesion>>({});
   const [actualizandoAgenda, setActualizandoAgenda] = useState(false);
   // 20/11: cabecera compacta. Menú «Semana ⋯» y semana anterior/siguiente con ‹ ›.
@@ -695,11 +703,13 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
         (gruposPorSesion[String(g.sesion_id)] ||= []).push(g);
       });
       Object.keys(nuevos).forEach((id) => {
-        const pendientes = pendingAgendaStudents(
-          filasRoster.filter((f) => String(f.sesion_id) === id),
-          gruposPorSesion[id] || [],
-          normalizarNombreAlumnoAgendaApp
-        );
+        const delSesion = filasRoster.filter((f) => String(f.sesion_id) === id);
+        const pendientes = (gruposPorSesion[id] || []).length
+          ? pendingAgendaStudents(delSesion, gruposPorSesion[id] || [], normalizarNombreAlumnoAgendaApp)
+          : // 16/12: Baby sin grupos: los que se quedarían solos en su bloque (igual que la tabla de sin colocar).
+            /BABY/i.test(modalidadPorSesionTablero[id] || '')
+          ? studentsWithoutGroupMates(delSesion, (f) => ({ estado: f.estado_en_listado, nivel: f.nivel_usado }))
+          : [];
         if (pendientes.length) nuevos[id].sinColocar = pendientes.length;
         // 05/11: niños por pista (grupo → su pista; sin grupo → la de su nivel).
         const delRoster = filasRoster.filter((f) => String(f.sesion_id) === id);

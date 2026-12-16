@@ -1,3 +1,5 @@
+import { parseTechnicalLevel } from '../../core/levels/levelContract';
+import { pedagogicalBandForLevel } from '../../core/recommendations/baseRecommendation';
 import type { GrupoPlanning } from '../../core/sessions/operationalTypes';
 import type { GrupoIntensivoDiaApp, IntensivoAlumnoApp, IntensivoApp, IntensivoDiaApp } from '../intensivos/intensiveTypes';
 import type { AgendaGrupoSesionApp, AgendaSesionDirectaApp, ListadoApp, SesionAgendaOperativa } from './agendaTypes';
@@ -23,6 +25,33 @@ export function pendingAgendaStudents<T extends { alumno?: string | null }>(
     const normalized = normalizeName(student.alumno);
     return !normalized || !placed.has(normalized);
   });
+}
+
+/**
+ * 16/12: niños de un turno Baby SIN grupos que no pueden formar grupo en su
+ * turno. El recomendador de la sesión agrupa por bloque pedagógico
+ * (INICIACIÓN/A · A+ · B/B+ · C/D): quien es el único de su bloque se queda
+ * en un grupo de 1, que está BLOQUEADO («Reorganiza al alumno en otro
+ * grupo»). Esos niños son «sin colocar» igual que los que se quedan fuera de
+ * los grupos ya creados, para que salgan con la propuesta de otro turno y el
+ * WhatsApp a la familia. Los pendientes de test o sin nivel no cuentan (antes
+ * necesitan su Alta/Test). Con grupos creados manda `pendingAgendaStudents`.
+ */
+export function studentsWithoutGroupMates<T>(
+  students: T[],
+  read: (student: T) => { estado?: string | null; nivel?: string | null }
+): T[] {
+  const placeable = students.filter((student) => {
+    const { estado, nivel } = read(student);
+    if (String(estado || '').toUpperCase() === 'PENDIENTE_TEST') return false;
+    return parseTechnicalLevel(nivel).status === 'VALID';
+  });
+  const perBand = new Map<string, number>();
+  placeable.forEach((student) => {
+    const band = pedagogicalBandForLevel(read(student).nivel).id;
+    perBand.set(band, (perBand.get(band) || 0) + 1);
+  });
+  return placeable.filter((student) => perBand.get(pedagogicalBandForLevel(read(student).nivel).id) === 1);
 }
 
 export function buildAgendaOperationalSessions(input: {

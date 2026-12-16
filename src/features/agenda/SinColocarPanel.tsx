@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { parseTechnicalLevel } from '../../core/levels/levelContract';
 import { moveBabyStudentBetweenSessions } from '../../services/agenda/agendaRelocationService';
-import { pendingAgendaStudents } from './agendaSessions';
+import { pendingAgendaStudents, studentsWithoutGroupMates } from './agendaSessions';
 import { NinosGrupoPropuesto } from './NinosGrupoPropuesto';
 import {
   gruposParaElegir,
@@ -136,12 +136,17 @@ export function SinColocarPanel(props: Props) {
       ids.forEach((id) => {
         const delListado = listados.filter((a) => a.sesionId === id);
         const gruposSesion = (grupos || []).filter((g: any) => String(g.sesion_id) === id && g.grupo_id);
+        const esBaby = /BABY/i.test(sesionesFuturas.find((s) => s.sesionId === id)?.modalidad || '');
         const sin = gruposSesion.length
           ? pendingAgendaStudents(
               delListado.map((a) => ({ ...a, alumno: a.alumno })),
               gruposSesion,
               props.normalizarNombre
             )
+          : esBaby
+          ? // 16/12: turno Baby aún sin grupos: los que se quedarían en un grupo
+            // de 1 (solos en su bloque de nivel) también están sin colocar.
+            studentsWithoutGroupMates(delListado, (a) => ({ estado: a.estado, nivel: a.nivel }))
           : [];
         const sinIds = new Set(sin.map((a) => a.sesionAlumnoId));
         delListado.forEach((a) => (sinIds.has(a.sesionAlumnoId) ? pendientes.push(a) : gruposSesion.length && colocados.add(a.alumnoId)));
