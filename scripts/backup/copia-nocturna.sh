@@ -15,7 +15,8 @@
 #      Deja también la lista de archivos de Storage para subir-drive.py.
 #   5. Prueba de restauración: carga la copia en una base vacía temporal
 #      (en la máquina de GitHub, nunca en Supabase) y comprueba que cada tabla
-#      tiene las filas esperadas.
+#      tiene exactamente las filas que hay dentro de la copia
+#      (comprobar-restauracion.py).
 #
 # Variables obligatorias:
 #   SUPABASE_DB_PASSWORD  contraseña de la base (secreto de GitHub)
@@ -182,23 +183,5 @@ restore() { PGOPTIONS="-c client_min_messages=warning" PGPASSWORD=prueba PGHOST=
   | restore -q --single-transaction -v ON_ERROR_STOP=1 >/dev/null
 restore -At -v ON_ERROR_STOP=1 -c "$COUNT_SQL" > "$WORK/recuento_restaurado.txt"
 
-python3 - "$WORK/recuento_antes.txt" "$WORK/recuento_despues.txt" "$WORK/recuento_restaurado.txt" <<'PY'
-import sys
-def load(p):
-    return {k: int(v) for k, v in (l.rsplit('|', 1) for l in open(p) if '|' in l)}
-antes, despues, rest = (load(p) for p in sys.argv[1:4])
-fallos, total = [], 0
-for tabla in sorted(set(antes) | set(despues)):
-    a, d = antes.get(tabla), despues.get(tabla)
-    lo, hi = min(x for x in (a, d) if x is not None), max(x for x in (a, d) if x is not None)
-    r = rest.get(tabla)
-    total += r or 0
-    if r is None or not (lo <= r <= hi):
-        fallos.append(f"{tabla}: esperado {lo}..{hi}, restaurado {r}")
-print(f"Prueba de restauración: {len(antes)} tablas, {total} filas restauradas.")
-if fallos:
-    print(f"::error::La copia restaurada no cuadra en {len(fallos)} tabla(s).")
-    for f in fallos[:20]: print("  " + f.split(':')[0])   # solo nombres de tabla en el registro
-    sys.exit(1)
-print("Todas las tablas cuadran.")
-PY
+python3 -I "$(dirname "$0")/comprobar-restauracion.py" "$D/data.sql" "$D/tareas_cron.sql" \
+  "$WORK/recuento_antes.txt" "$WORK/recuento_despues.txt" "$WORK/recuento_restaurado.txt"
