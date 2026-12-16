@@ -34,7 +34,8 @@ def filas_en_copia(data_sql, cron_sql):
             else:
                 filas[tabla] += 1  # formato COPY: una fila por línea
     with open(cron_sql, encoding='utf-8') as f:
-        filas['cron.job'] = sum(1 for l in f if l.strip())
+        # Una instrucción por tarea; el texto de una tarea puede ocupar varias líneas.
+        filas['cron.job'] = sum(1 for l in f if l.startswith('select cron.schedule('))
     return filas
 
 
