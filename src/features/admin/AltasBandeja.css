@@ -316,3 +316,64 @@
 .altas-bandeja__plegar span {
   font-weight: 700;
 }
+
+/* 17/12 (Jose): pestañas por modalidad y secciones dentro. */
+.altas-bandeja__pestana.is-baby.is-activa {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.altas-bandeja__pestana.is-ocio.is-activa {
+  background: #7c3aed;
+  color: #ffffff;
+}
+
+.altas-bandeja__pestana.is-intensivos.is-activa {
+  background: #ea580c;
+  color: #ffffff;
+}
+
+.altas-bandeja__pestana.is-activa .altas-bandeja__cuenta {
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.altas-bandeja__cuenta {
+  background: #f59e0b;
+  color: #ffffff;
+}
+
+.altas-bandeja__seccion {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 18px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+}
+
+.altas-bandeja__seccion .altas-bandeja__fila {
+  background: #f8fafc;
+}
+
+.altas-bandeja__seccion-titulo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #0f172a;
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.altas-bandeja__seccion-titulo span {
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #334155;
+  font-size: 13px;
+}
+
+.altas-bandeja__fila.is-borrada {
+  opacity: 0.6;
+}

@@ -105,9 +105,10 @@ export function construirBandejaAltas(
         accion: null,
         borrable: false,
         detalle:
-          alta.estado === 'ANADIDO'
+          (fechaCorta(cuando) ? `Cerrado ${fechaCorta(cuando)} · ` : '') +
+          (alta.estado === 'ANADIDO'
             ? `Ya añadido a ${NOMBRE_MODALIDAD[base.modalidad]}${alta.nivel_validado ? ` · nivel ${alta.nivel_validado}` : ''}`
-            : 'Borrado de la lista',
+            : 'Borrado de la lista'),
       });
       continue;
     }
@@ -275,4 +276,30 @@ export function respuestasAlta(
     titulo,
     texto(titulo, String(alta[campo])),
   ]);
+}
+
+// ---- 17/12 (Jose): todo por modalidad -------------------------------------
+// Pestañas Baby · Ocio · Intensivos. Dentro de cada una: Por hacer (en bloques
+// por tarea), Esperando respuesta y Últimos cerrados (el más reciente arriba,
+// con su fecha de cierre).
+export type SeccionesModalidad = {
+  porHacer: GrupoBandeja[];
+  esperando: FilaBandeja[];
+  cerrados: FilaBandeja[];
+};
+
+export function seccionesModalidad(bandeja: BandejaAltas, modalidad: ModalidadBandeja): SeccionesModalidad {
+  const de = (filas: FilaBandeja[]) => filas.filter((f) => f.modalidad === modalidad);
+  return {
+    porHacer: gruposBandeja('por_hacer', de(bandeja.por_hacer)),
+    esperando: de(bandeja.esperando),
+    cerrados: de(bandeja.hechos),
+  };
+}
+
+export const MODALIDADES_PESTANA: ModalidadBandeja[] = ['BABY', 'OCIO', 'INTENSIVOS'];
+
+/** Pestaña con la que se abre: la primera con cosas por hacer (si no, Baby). */
+export function modalidadInicial(bandeja: BandejaAltas): ModalidadBandeja {
+  return MODALIDADES_PESTANA.find((m) => bandeja.por_hacer.some((f) => f.modalidad === m)) || 'BABY';
 }

@@ -1,4 +1,4 @@
-import { agruparPorModalidad, construirBandejaAltas, fechaCorta, gruposBandeja, nombreBonito, respuestasAlta } from '../../../src/core/enrolment/altasBandeja';
+import { agruparPorModalidad, construirBandejaAltas, fechaCorta, gruposBandeja, modalidadInicial, nombreBonito, respuestasAlta, seccionesModalidad } from '../../../src/core/enrolment/altasBandeja';
 import { totalPorHacerAltas } from '../../../src/core/enrolment/altasEnvio';
 import type { AltaNivelInicialApp } from '../../../src/core/enrolment/enrolmentTypes';
 
@@ -49,7 +49,7 @@ test('cada alta va a su pestaña con su único botón', () => {
     'por hacer'
   );
   equal(b.esperando.map((f) => [f.nombre, f.detalle]), [['Mencia Van', 'Test enviado ayer']], 'esperando');
-  equal(b.hechos.map((f) => f.detalle), ['Ya añadido a Ocio · nivel A'], 'hechos');
+  equal(b.hechos.map((f) => f.detalle), ['Cerrado 10/12 · Ya añadido a Ocio · nivel A'], 'hechos');
   equal(b.por_hacer.find((f) => f.accion === 'recordar')?.detalle, 'Sin contestar desde hace 7 días', 'recordar');
 });
 
@@ -83,7 +83,7 @@ test('hechos: lo descartado sale como borrado y lo viejo no sale', () => {
     [],
     AHORA
   );
-  equal(b.hechos.map((f) => f.detalle), ['Borrado de la lista'], 'hechos');
+  equal(b.hechos.map((f) => f.detalle), ['Cerrado 16/12 · Borrado de la lista'], 'hechos');
 });
 
 test('grupos en orden Intensivos, Ocio, Baby y solo los que tienen niños', () => {
@@ -153,4 +153,23 @@ test('lo que contestó la familia, solo lo contestado', () => {
   const a = alta('x y', 'ANADIDO', { respuesta_experiencia: 'A', respuesta_pista: 'B' });
   equal(respuestasAlta(a, (t, r) => `${t}:${r}`), [['Experiencia', 'Experiencia:A'], ['Pista', 'Pista:B']], 'respuestas');
   equal(respuestasAlta(undefined, () => ''), [], 'sin alta');
+});
+
+test('por modalidad: cada pestaña con lo suyo; cerrados del más reciente al más antiguo', () => {
+  const b = construirBandejaAltas(
+    [
+      alta('a b', 'PENDIENTE_ENVIO', { modalidad: 'OCIO' }),
+      alta('c d', 'ANADIDO', { validado_at: '2026-12-10T10:00:00Z' }),
+      alta('e f', 'ANADIDO', { validado_at: '2026-12-15T10:00:00Z' }),
+      alta('g h', 'ENVIADO', { enviado_at: '2026-12-15T10:00:00Z' }),
+    ],
+    [],
+    AHORA
+  );
+  equal(modalidadInicial(b), 'OCIO', 'abre en la que tiene cosas por hacer');
+  const baby = seccionesModalidad(b, 'BABY');
+  equal(baby.porHacer.length, 0, 'baby sin por hacer');
+  equal(baby.esperando.map((f) => f.nombre), ['G H'], 'esperando');
+  equal(baby.cerrados.map((f) => f.nombre), ['E F', 'C D'], 'cerrados recientes primero');
+  equal(seccionesModalidad(b, 'OCIO').porHacer.map((g) => g.clave), ['enviar'], 'ocio');
 });
