@@ -52,7 +52,7 @@ import type { SesionPlan } from './sinColocarPlanner';
 import { notifyGroupChangedAndRequestReconfirmation } from './groupChangeNotification';
 import { abrirFichaAlumno } from '../students/studentFichaStore';
 import { familyWhatsappUrl } from '../../core/students/masterStudent';
-import { TRAINER_SWAP_RPC, trainerSwapOptions } from '../../core/trainers/trainerOperations';
+import { TRAINER_SLOT_SWAP_RPC, trainerSlotSwapOptions, type TrainerSlotRole } from '../../core/trainers/trainerOperations';
 import {
   sessionTrainerCoverage,
   type AgendaTrainerAssignmentRow,
@@ -585,25 +585,34 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
     sesionAlumnoId: string;
   } | null>(null);
 
-  // 10/12 (Jose): intercambiar el entrenador principal con otro grupo de la
-  // sesión sin despublicar. Si ya lo ha hablado con ellos: sin avisos y los dos
+  // 10/12 (Jose): intercambiar entrenadores entre grupos de la sesión sin
+  // despublicar. 17/12: cualquier puesto (principal o 2.º) y también principal ↔ 2.º
+  // dentro del mismo grupo. Si ya lo ha hablado con ellos: sin avisos y los dos
   // confirmados. Si no: se usa el aviso de siempre (push y reconfirmación).
-  async function intercambiarEntrenadorGrupoAgenda(grupo: AgendaGrupoSesionApp, otroGrupoId: string) {
+  async function intercambiarEntrenadorGrupoAgenda(grupo: AgendaGrupoSesionApp, rol: TrainerSlotRole, otroGrupoId: string, otroRol: TrainerSlotRole) {
     const lista = agendaGruposSesion as AgendaGrupoSesionApp[];
     const otro = lista.find((g) => g.grupo_id === otroGrupoId);
     if (!grupo.grupo_id || !otro) return;
     const numero = (g: AgendaGrupoSesionApp) => `Grupo ${lista.indexOf(g) + 1}`;
-    const n1 = nombreEntrenadorAgenda(grupo.entrenador_id, grupo.entrenador);
-    const n2 = nombreEntrenadorAgenda(otro.entrenador_id, otro.entrenador);
-    if (!window.confirm(`¿Intercambiar entrenadores?\n\n${n1}: pasa de ${numero(grupo)} a ${numero(otro)}.\n${n2}: pasa de ${numero(otro)} a ${numero(grupo)}.\n\nLos grupos siguen publicados.`)) return;
+    const idPuesto = (g: AgendaGrupoSesionApp, r: TrainerSlotRole) => (r === 'principal' ? g.entrenador_id : g.entrenador_apoyo_id);
+    const sitio = (g: AgendaGrupoSesionApp, r: TrainerSlotRole) => `${numero(g)}${r === 'segundo' ? ' (2.º)' : ' (principal)'}`;
+    const n1 = nombreTablero(nombreEntrenadorAgenda(idPuesto(grupo, rol), rol === 'principal' ? grupo.entrenador : ''));
+    const n2 = nombreTablero(nombreEntrenadorAgenda(idPuesto(otro, otroRol), otroRol === 'principal' ? otro.entrenador : ''));
+    const mismoGrupo = otro.grupo_id === grupo.grupo_id;
+    const texto = mismoGrupo
+      ? `¿Intercambiar en ${numero(grupo)}?\n\n${n2} pasa a principal.\n${n1} pasa a 2.º entrenador.\n\nEl grupo sigue publicado.`
+      : `¿Intercambiar entrenadores?\n\n${n1}: pasa de ${sitio(grupo, rol)} a ${sitio(otro, otroRol)}.\n${n2}: pasa de ${sitio(otro, otroRol)} a ${sitio(grupo, rol)}.\n\nLos grupos siguen publicados.`;
+    if (!window.confirm(texto)) return;
     const avisar = (grupo.publicado || otro.publicado) && !window.confirm(
       `¿Ya lo has hablado con ${n1} y ${n2}?\n\nAceptar: no se avisa a nadie y los dos quedan confirmados.\nCancelar: se les avisa por Push y tendrán que volver a confirmar.`
     );
     setError('');
     try {
-      await ejecutarFuncionAuthJson(TRAINER_SWAP_RPC, { p_grupo_a: grupo.grupo_id, p_grupo_b: otro.grupo_id, p_confirmar: !avisar });
+      await ejecutarFuncionAuthJson(TRAINER_SLOT_SWAP_RPC, {
+        p_grupo_a: grupo.grupo_id, p_rol_a: rol, p_grupo_b: otro.grupo_id, p_rol_b: otroRol, p_confirmar: !avisar,
+      });
       if (avisar) {
-        for (const g of [grupo, otro].filter((x) => x.publicado)) {
+        for (const g of (mismoGrupo ? [grupo] : [grupo, otro]).filter((x) => x.publicado)) {
           const aviso = await notifyGroupChangedAndRequestReconfirmation({
             groupId: g.grupo_id, runFunction: ejecutarFuncionAuthJson, sendPush: ejecutarPushMiticoApp,
             reload: async () => undefined, confirm: () => true, notify: () => undefined,
@@ -1006,20 +1015,27 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
     const idsDisponibles = new Set(disponibles.map((e) => e.entrenador_id));
     const excepcionales = (entrenadoresExcepcionalesCambioGrupoAgenda(grupo.grupo_id, principal, apoyo) as EntrenadorResumen[])
       .filter((e) => e.entrenador_id !== principal && e.entrenador_id !== tercero && !idsDisponibles.has(e.entrenador_id));
+    // 17/12 (Jose): mismo menú para principal y 2.º: libres, cambiar con otro
+    // grupo (cualquier puesto) y, si hay 2.º, intercambiarlos dentro del grupo.
+    const puesto = (rol: TrainerSlotRole) => (rol === 'principal' ? 'principal' : '2.º');
+    const cambiarCon = (rol: TrainerSlotRole) => ({
+      etiqueta: 'Cambiar con otro grupo',
+      opciones: trainerSlotSwapOptions(agendaGruposSesion, grupo.grupo_id, rol).map((o) => ({
+        valor: `swap:${o.groupId}:${o.role}`,
+        texto: nombreEntrenadorAgenda(o.trainerId),
+        detalle: `Grupo ${o.position} · ${puesto(o.role)}`,
+      })),
+    });
     const entrenador: SelectTablero = {
       texto: principal ? `${nombreEntrenadorAgenda(principal, grupo.entrenador)} ▾` : 'Sin entrenador ▾',
       falta: !principal,
+      actual: principal ? nombreEntrenadorAgenda(principal, grupo.entrenador) : null,
       grupos: [
-        { etiqueta: excepcionales.length ? 'Con disponibilidad' : undefined, opciones: disponibles.map((e) => aOpcion(e)) },
-        { etiqueta: 'Otros (asignación excepcional)', opciones: excepcionales.map((e) => aOpcion(e, 'x:')) },
-        {
-          etiqueta: 'Intercambiar con otro grupo',
-          opciones: trainerSwapOptions(agendaGruposSesion, grupo.grupo_id).map((o) => ({
-            valor: `swap:${o.groupId}`,
-            texto: `${nombreEntrenadorAgenda(o.trainerId)} (Grupo ${o.position})`,
-          })),
-        },
-        { opciones: principal ? [{ valor: '__quitar', texto: 'Quitar entrenador' }] : [] },
+        { opciones: apoyo ? [{ valor: '__intercambiar_2', texto: `Pasar a ${nombreTablero(nombreEntrenadorAgenda(apoyo))} de principal` }] : [] },
+        { etiqueta: 'Libres en este turno', opciones: disponibles.map((e) => aOpcion(e)) },
+        cambiarCon('principal'),
+        { etiqueta: 'Sin disponibilidad marcada', plegado: true, opciones: excepcionales.map((e) => aOpcion(e, 'x:')) },
+        { opciones: principal ? [{ valor: '__quitar', texto: 'Quitar entrenador principal' }] : [] },
       ],
     };
     const segundo: SelectTablero | null = principal
@@ -1027,13 +1043,17 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
           texto: apoyo
             ? `+ ${nombreEntrenadorAgenda(apoyo)}${tercero ? ` + ${nombreEntrenadorAgenda(tercero)}` : ''} ▾`
             : '+ 2º ▾',
+          actual: apoyo ? nombreEntrenadorAgenda(apoyo) : null,
           grupos: [
+            { opciones: apoyo ? [{ valor: '__intercambiar_2', texto: `Hacer principal a ${nombreTablero(nombreEntrenadorAgenda(apoyo))}` }] : [] },
             {
+              etiqueta: 'Libres en este turno',
               opciones: (entrenadoresDisponiblesCambioGrupoAgenda(grupo.grupo_id, apoyo, principal) as EntrenadorResumen[])
                 .filter((e) => e.entrenador_id !== apoyo && e.entrenador_id !== tercero && e.entrenador_id !== principal)
                 .map((e) => aOpcion(e)),
             },
-            { opciones: apoyo ? [{ valor: '__quitar', texto: 'Quitar segundo entrenador' }] : [] },
+            cambiarCon('segundo'),
+            { opciones: apoyo ? [{ valor: '__quitar', texto: 'Quitar 2.º entrenador' }] : [] },
           ],
         }
       : null;
@@ -1071,9 +1091,15 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
   function accionGrupoTableroAgenda(grupoId: string, accion: AccionGrupoTablero, valor = '') {
     const grupo = agendaGruposSesion.find((g: AgendaGrupoSesionApp) => g.grupo_id === grupoId);
     if (!grupo) return;
-    if (accion === 'entrenador') {
+    if ((accion === 'entrenador' || accion === 'segundo') && (valor === '__intercambiar_2' || valor.startsWith('swap:'))) {
+      const rol: TrainerSlotRole = accion === 'entrenador' ? 'principal' : 'segundo';
+      if (valor === '__intercambiar_2') void intercambiarEntrenadorGrupoAgenda(grupo, 'principal', grupo.grupo_id, 'segundo');
+      else {
+        const [, otroId, otroRol] = valor.split(':');
+        void intercambiarEntrenadorGrupoAgenda(grupo, rol, otroId, otroRol === 'segundo' ? 'segundo' : 'principal');
+      }
+    } else if (accion === 'entrenador') {
       if (valor === '__quitar') void cambiarEntrenadorGrupoAgenda(grupo, '', false);
-      else if (valor.startsWith('swap:')) void intercambiarEntrenadorGrupoAgenda(grupo, valor.slice(5));
       else if (valor.startsWith('x:')) void cambiarEntrenadorGrupoAgenda(grupo, valor.slice(2), true);
       else void cambiarEntrenadorGrupoAgenda(grupo, valor, false);
     } else if (accion === 'segundo') {

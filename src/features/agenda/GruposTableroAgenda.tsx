@@ -58,12 +58,16 @@ type Props = {
   onAccionGrupo?: (grupoId: string, accion: AccionGrupoTablero, valor?: string) => void;
 };
 
-export type OpcionSelectTablero = { valor: string; texto: string };
+/** `detalle`: texto gris a la derecha (p. ej. «Grupo 4 · 2.º»). */
+export type OpcionSelectTablero = { valor: string; texto: string; detalle?: string };
 export type SelectTablero = {
   /** Texto que se ve en la tarjeta (nombre actual, «Sin entrenador ▾», «Punto 9 ▾»…). */
   texto: string;
   falta?: boolean;
-  grupos: Array<{ etiqueta?: string; opciones: OpcionSelectTablero[] }>;
+  /** 17/12: entrenadores. Nombre de quien está ahora (para la cabecera del menú). */
+  actual?: string | null;
+  /** `plegado`: la sección sale cerrada (se abre al pulsar su título). */
+  grupos: Array<{ etiqueta?: string; opciones: OpcionSelectTablero[]; plegado?: boolean }>;
 };
 export type ControlesGrupoTablero = {
   entrenador: SelectTablero;
@@ -96,6 +100,10 @@ export function GruposTableroAgenda({ grupos, cargando, grupoAbierto, onMover, o
   const [menu, setMenu] = useState<Menu | null>(null);
   const [arrastre, setArrastre] = useState<{ grupoId: string; alumnoId: string } | null>(null);
   const [sobre, setSobre] = useState<string | null>(null);
+  // 17/12: menú de entrenadores (buscar y secciones plegadas).
+  const [buscarEnt, setBuscarEnt] = useState('');
+  const [abiertas, setAbiertas] = useState<number[]>([]);
+  useEffect(() => { setBuscarEnt(''); setAbiertas([]); }, [menu?.grupoId, menu?.campo]);
 
   useEffect(() => {
     if (!menu) return;
@@ -123,7 +131,7 @@ export function GruposTableroAgenda({ grupos, cargando, grupoAbierto, onMover, o
   function abrirMenu(e: React.MouseEvent<HTMLButtonElement>, grupoId: string, nino?: NinoTablero, campo?: CampoChip) {
     e.stopPropagation();
     const r = e.currentTarget.getBoundingClientRect();
-    const ancho = 250;
+    const ancho = campo === 'entrenador' || campo === 'segundo' ? 300 : 250;
     setMenu({
       grupoId,
       nino,
@@ -220,8 +228,8 @@ export function GruposTableroAgenda({ grupos, cargando, grupoAbierto, onMover, o
                     <IconoPersona /><span>{c.entrenador.falta ? sinFlecha(c.entrenador.texto) : nombreTablero(sinFlecha(c.entrenador.texto))}</span><IconoFlecha />
                   </button>
                   {seg && (
-                    <button type="button" className={`gt-chip${segVacio ? ' is-fantasma' : ''}`} disabled={off} title="Segundo entrenador" onClick={(e) => abrirMenu(e, g.id, undefined, 'segundo')}>
-                      <span>{segVacio ? '+ 2º' : nombreTablero(sinFlecha(seg.texto))}</span>
+                    <button type="button" className={`gt-chip${segVacio ? ' is-fantasma' : ''}`} disabled={off} title="Cambiar segundo entrenador" onClick={(e) => abrirMenu(e, g.id, undefined, 'segundo')}>
+                      {segVacio ? <span>+ 2.º entrenador</span> : <><span className="gt-chip-rol">2.º</span><span>{nombreTablero(sinFlecha(seg.texto).replace(/^\+\s*/, ''))}</span><IconoFlecha /></>}
                     </button>
                   )}
                   {c.punto ? (
@@ -322,7 +330,21 @@ export function GruposTableroAgenda({ grupos, cargando, grupoAbierto, onMover, o
         </div>,
         document.body
       )}
-      {menu && grupoMenu && !ninoMenu && menu.campo && selMenu && onAccionGrupo && createPortal(
+      {menu && grupoMenu && !ninoMenu && (menu.campo === 'entrenador' || menu.campo === 'segundo') && selMenu && onAccionGrupo && createPortal(
+        <MenuEntrenadorTablero
+          refMenu={menuRef}
+          estilo={{ top: menu.top, left: menu.left }}
+          titulo={`${grupoMenu.titulo} · ${menu.campo === 'segundo' ? '2.º entrenador' : 'Entrenador principal'}`}
+          sel={selMenu}
+          buscar={buscarEnt}
+          onBuscar={setBuscarEnt}
+          abiertas={abiertas}
+          onAbrir={(i) => setAbiertas((a) => (a.includes(i) ? a.filter((x) => x !== i) : [...a, i]))}
+          onElegir={(valor) => { const campo = menu.campo as CampoChip; setMenu(null); onAccionGrupo(menu.grupoId, campo, valor); }}
+        />,
+        document.body
+      )}
+      {menu && grupoMenu && !ninoMenu && menu.campo && menu.campo !== 'entrenador' && menu.campo !== 'segundo' && selMenu && onAccionGrupo && createPortal(
         <div ref={menuRef} className="gt-menu" style={{ top: menu.top, left: menu.left }} onClick={(e) => e.stopPropagation()}>
           <div className="gt-menu-nombre">
             {menu.campo === 'punto' ? 'Punto de encuentro' : menu.campo === 'pista' ? 'Pista' : menu.campo === 'segundo' ? 'Segundo entrenador' : 'Entrenador'} · {grupoMenu.titulo}
@@ -367,6 +389,78 @@ export function GruposTableroAgenda({ grupos, cargando, grupoAbierto, onMover, o
           </button>
         </div>,
         document.body
+      )}
+    </div>
+  );
+}
+
+// 17/12 (Jose): «el formato de cambiar entrenadores no me gusta nada». Menú propio
+// para principal y 2.º: quién está ahora arriba, buscador si la lista es larga,
+// «Libres», «Cambiar con otro grupo» (con su grupo y puesto a la derecha) y lo
+// excepcional plegado. «Quitar» va aparte, al final.
+function MenuEntrenadorTablero({ refMenu, estilo, titulo, sel, buscar, onBuscar, abiertas, onAbrir, onElegir }: {
+  refMenu: React.MutableRefObject<HTMLDivElement | null>;
+  estilo: React.CSSProperties;
+  titulo: string;
+  sel: SelectTablero;
+  buscar: string;
+  onBuscar: (t: string) => void;
+  abiertas: number[];
+  onAbrir: (i: number) => void;
+  onElegir: (valor: string) => void;
+}) {
+  const norm = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const q = norm(buscar.trim());
+  const acciones = sel.grupos.flatMap((gr) => gr.opciones).filter((o) => o.valor.startsWith('__'));
+  const secciones = sel.grupos
+    .map((gr, i) => ({ ...gr, i, opciones: gr.opciones.filter((o) => !o.valor.startsWith('__')) }))
+    .filter((gr) => gr.opciones.length);
+  const total = secciones.reduce((n, gr) => n + gr.opciones.length, 0);
+  const coincide = (o: OpcionSelectTablero) => !q || norm(`${o.texto} ${o.detalle || ''}`).includes(q);
+  const visibles = secciones.map((gr) => ({ ...gr, opciones: gr.opciones.filter(coincide) })).filter((gr) => gr.opciones.length);
+  const fila = (o: OpcionSelectTablero) => (
+    <button key={o.valor} type="button" className="gt-ment-fila" onClick={() => onElegir(o.valor)}>
+      <span className="gt-ment-nom">{nombreTablero(o.texto)}</span>
+      {o.detalle && <span className="gt-ment-det">{o.detalle}</span>}
+    </button>
+  );
+  return (
+    <div ref={refMenu} className="gt-menu gt-ment" style={estilo} onClick={(e) => e.stopPropagation()}>
+      <div className="gt-ment-cab">
+        <small>{titulo}</small>
+        <b>{sel.actual ? nombreTablero(sel.actual) : 'Sin asignar'}</b>
+      </div>
+      {acciones.filter((o) => o.valor !== '__quitar').map((o) => (
+        <button key={o.valor} type="button" className="gt-ment-accion" onClick={() => onElegir(o.valor)}>
+          <span aria-hidden="true">⇅</span> {o.texto}
+        </button>
+      ))}
+      {total > 8 && (
+        <input className="gt-ment-buscar" type="search" placeholder="Buscar entrenador…" value={buscar} onChange={(e) => onBuscar(e.target.value)} autoFocus={!esMovil()} />
+      )}
+      {!total && <div className="gt-menu-vacio">Nadie libre en este turno</div>}
+      {total > 0 && !visibles.length && <div className="gt-menu-vacio">Ningún entrenador con ese nombre</div>}
+      {visibles.map((gr) => {
+        const cerrada = gr.plegado && !q && !abiertas.includes(gr.i);
+        return (
+          <div key={gr.i} className="gt-ment-sec">
+            {gr.plegado ? (
+              <button type="button" className="gt-ment-lbl gt-ment-plegar" onClick={() => onAbrir(gr.i)}>
+                {gr.etiqueta} <span>({gr.opciones.length}) {cerrada ? '▸' : '▾'}</span>
+              </button>
+            ) : (
+              gr.etiqueta && <div className="gt-ment-lbl">{gr.etiqueta}</div>
+            )}
+            {!cerrada && gr.opciones.map(fila)}
+          </div>
+        );
+      })}
+      {acciones.some((o) => o.valor === '__quitar') && (
+        <div className="gt-ment-pie">
+          <button type="button" className="is-peligro" onClick={() => onElegir('__quitar')}>
+            {acciones.find((o) => o.valor === '__quitar')?.texto}
+          </button>
+        </div>
       )}
     </div>
   );

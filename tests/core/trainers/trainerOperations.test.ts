@@ -4,6 +4,7 @@ import {
   entrenadorFormInicial,
   primaryTrainerChangePlan,
   trainerSwapOptions,
+  trainerSlotSwapOptions,
   responsableAutomaticoReporteApp,
   supportTrainerChangeIssue,
   trainerNamesForGroup,
@@ -154,4 +155,21 @@ test('intercambio: solo grupos con otro principal y sin cruces de 2.º entrenado
   equal(opciones[0].position, 2, 'número que ve coordinación');
   equal(trainerSwapOptions([{ grupo_id: 'g1', entrenador_id: 'a', entrenador_apoyo_id: 'b' }, { grupo_id: 'g2', entrenador_id: 'b' }], 'g1').length, 0, 'b ya es 2.º de g1');
   equal(trainerSwapOptions(grupos, 'g3').length, 0, 'grupo sin entrenador no intercambia');
+});
+
+test('17/12 intercambio de puestos: principal y 2.º con cualquier puesto de otro grupo', () => {
+  const grupos = [
+    { grupo_id: 'g1', entrenador_id: 'nico', entrenador_apoyo_id: 'sara' },
+    { grupo_id: 'g2', entrenador_id: 'alfonso', entrenador_apoyo_id: 'zoe' },
+    { grupo_id: 'g3', entrenador_id: 'pablo' },
+    { grupo_id: 'g4', entrenador_id: 'lucia', entrenador_apoyo_id: 'nico' },
+    { grupo_id: 'g5', entrenador_id: null },
+  ];
+  const seg = trainerSlotSwapOptions(grupos, 'g1', 'segundo');
+  equal(seg.map((o) => `${o.groupId}:${o.role}`).join(','), 'g2:principal,g2:segundo,g3:principal,g4:principal', 'el 2.º se puede cambiar con cualquiera; nico (g4 2.º) ya está en g1');
+  const pri = trainerSlotSwapOptions(grupos, 'g1', 'principal');
+  equal(pri.map((o) => `${o.groupId}:${o.role}`).join(','), 'g2:principal,g2:segundo,g3:principal', 'g4 fuera: nico ya está allí de 2.º');
+  equal(seg[0].position, 2, 'número que ve coordinación');
+  equal(trainerSlotSwapOptions(grupos, 'g3', 'segundo').length, 0, 'sin 2.º no hay nada que intercambiar');
+  equal(trainerSlotSwapOptions(grupos, 'g5', 'principal').length, 0, 'grupo sin entrenador');
 });

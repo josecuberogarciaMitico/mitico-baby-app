@@ -161,6 +161,39 @@ export function trainerSwapOptions(groups: GrupoIntercambio[], currentGroupId: s
 export const TRAINER_SWAP_RPC = 'intercambiar_entrenadores_grupos_app';
 
 /**
+ * 17/12 (Jose): «no me deja cambiar el segundo entrenador». Puestos de entrenador
+ * (principal o 2.º) de los OTROS grupos de la sesión con los que se puede
+ * intercambiar el puesto `rol` del grupo actual. Vale para principal ↔ principal,
+ * principal ↔ 2.º y 2.º ↔ 2.º. No ofrece un cambio que dejaría a alguien dos
+ * veces en el mismo grupo.
+ */
+export type TrainerSlotRole = 'principal' | 'segundo';
+
+export function trainerSlotSwapOptions(groups: GrupoIntercambio[], currentGroupId: string, role: TrainerSlotRole) {
+  const actual = groups.find((g) => g.grupo_id === currentGroupId);
+  if (!actual) return [];
+  const slot = (g: GrupoIntercambio, r: TrainerSlotRole) => (r === 'principal' ? g.entrenador_id : g.entrenador_apoyo_id) || '';
+  const mine = slot(actual, role);
+  if (!mine) return [];
+  const members = (g: GrupoIntercambio) => [g.entrenador_id, g.entrenador_apoyo_id, g.entrenador_tercero_id].filter(Boolean) as string[];
+  const out: Array<{ groupId: string; role: TrainerSlotRole; trainerId: string; position: number }> = [];
+  groups.forEach((g, i) => {
+    if (g.grupo_id === currentGroupId) return;
+    (['principal', 'segundo'] as TrainerSlotRole[]).forEach((r) => {
+      const other = slot(g, r);
+      if (!other || other === mine) return;
+      // Tras el cambio, «other» entra en el grupo actual y «mine» en el otro: ninguno puede estar ya allí.
+      if (members(actual).filter((t) => t !== mine).includes(other)) return;
+      if (members(g).filter((t) => t !== other).includes(mine)) return;
+      out.push({ groupId: g.grupo_id, role: r, trainerId: other, position: i + 1 });
+    });
+  });
+  return out;
+}
+
+export const TRAINER_SLOT_SWAP_RPC = 'intercambiar_puestos_entrenador_app';
+
+/**
  * Trabajo en pista · recordatorio de chaquetas (igual que el de camisetas rosas).
  * Devuelve los entrenadores que trabajan en los grupos indicados (principal o
  * apoyo) y que todavía NO tienen la chaqueta entregada en su ficha.
