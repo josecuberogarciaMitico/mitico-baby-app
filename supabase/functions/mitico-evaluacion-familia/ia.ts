@@ -28,7 +28,7 @@ const GEMINI_KEY = Deno.env.get("GEMINI_API_KEY") || "";
 // 03/12: Claude (de pago, céntimos por informe) solo para los textos a familias.
 const ANTHROPIC_KEY = Deno.env.get("ANTHROPIC_API_KEY") || "";
 
-// 03/12: «escribir» = textos para familias. Claude primero (si hay clave), luego Gemini.
+// 03/12: «escribir» = textos para familias. Solo Claude (21/12: Opus 5.5 y, si falla, Sonnet 5.5).
 export type NivelIA = "rapido" | "pensar" | "escribir";
 
 export type PeticionIA = {
@@ -69,12 +69,13 @@ const CADENAS: Record<NivelIA, Paso[]> = {
     { proveedor: "cloudflare", modelo: "@cf/meta/llama-3.3-70b-instruct-fp8-fast", razona: false, timeoutMs: 15000 },
     { proveedor: "gemini", modelo: "gemini-3.5-flash", razona: false, timeoutMs: 20000 },
   ],
+  // 21/12 (Jose: «quiero la de pago», informes de Ocio «técnicos, cercanos y únicos»):
+  // Claude Opus 5.5, el modelo más potente, y si falla Claude Sonnet 5.5. Ya no hay
+  // respaldo gratuito: un informe a familias nunca sale de Gemini ni de Cloudflare.
+  // Si los dos fallan, el informe da error y se vuelve a pulsar.
   escribir: [
+    { proveedor: "anthropic", modelo: "claude-opus-5-5", razona: true, timeoutMs: 75000 },
     { proveedor: "anthropic", modelo: "claude-sonnet-5-5", razona: false, timeoutMs: 40000 },
-    // Un segundo intento con Claude si el primero no devuelve JSON válido.
-    { proveedor: "anthropic", modelo: "claude-sonnet-5-5", razona: false, timeoutMs: 40000 },
-    { proveedor: "gemini", modelo: "gemini-3.5-flash", razona: false, timeoutMs: 25000 },
-    { proveedor: "cloudflare", modelo: "@cf/openai/gpt-oss-120b", razona: true, timeoutMs: 20000 },
   ],
 };
 
@@ -169,7 +170,11 @@ async function anthropic(p: Paso, req: PeticionIA, signal: AbortSignal): Promise
     body: JSON.stringify({
       model: p.modelo,
       // Los modelos Claude actuales no admiten «temperature» (HTTP 400).
-      max_tokens: req.maxTokens ?? 1500,
+      // 21/12: Opus 5.5 siempre «piensa» antes de escribir y ese pensamiento cuenta dentro
+      // de max_tokens: se le da margen para que no corte el informe. Esfuerzo «medium»
+      // (su valor por defecto, dicho expresamente) para que cada informe tarde segundos.
+      max_tokens: (req.maxTokens ?? 1500) + (p.razona ? 8000 : 0),
+      ...(p.razona ? { output_config: { effort: "medium" } } : {}),
       system: req.system,
       messages: [{ role: "user", content: req.json ? `${req.user}\n\nEntrega la respuesta llamando a la herramienta «responder».` : req.user }],
       ...conJson,

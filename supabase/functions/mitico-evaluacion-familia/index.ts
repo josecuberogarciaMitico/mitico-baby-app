@@ -340,7 +340,8 @@ async function redactarV2(b: any) {
       temperatura: 0.5,
       // 09/12: más datos (habilidades y notas) → más margen, y mismos controles que temporada.
       maxTokens: 2500,
-      totalMs: 55000,
+      // 21/12: Opus 5.5 (hasta 75 s) + Sonnet de respaldo; por debajo del límite de 150 s de la función.
+      totalMs: 115000,
       campos: ["valoracion", "reto_titulo", "reto_texto", "objetivos"],
       esquema: ESQUEMA_TEMPORADA,
     });
@@ -626,7 +627,8 @@ async function redactarTemporada(b: any) {
       temperatura: 0.5,
       // 03/12: 1600 se quedaba corto en algunos niños (respuesta cortada → «respuesta incompleta»).
       maxTokens: 3000,
-      totalMs: 58000,
+      // 21/12: Opus 5.5 (hasta 75 s) + Sonnet de respaldo; por debajo del límite de 150 s de la función.
+      totalMs: 115000,
       campos: ["valoracion", "reto_titulo", "reto_texto", "objetivos"],
       esquema: ESQUEMA_TEMPORADA,
     });

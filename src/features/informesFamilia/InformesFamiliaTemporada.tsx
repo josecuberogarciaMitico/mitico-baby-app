@@ -593,22 +593,43 @@ export function InformesFamiliaTemporada({ modalidad, tipo, alumnos, onClose, su
                 Ya están redactados. Ábrelos uno a uno, léelos, retoca si quieres y pulsa «Aprobar y siguiente». Solo los aprobados se pueden enviar. Si uno no te convence, dentro tienes «Rehacer con IA».
               </p>
             )}
-            {porRevisar.length > 0 && !ocupado && (
+            {/* 21/12 (Jose: «no sé qué botones salen, más raros»): el mismo botón cambiaba de
+                texto para pedir una segunda pulsación. Ahora la confirmación es un aviso claro
+                con «Sí» y «Cancelar». Hace lo mismo: rehace solo los por revisar. */}
+            {porRevisar.length > 0 && !ocupado && !confirmarRehacer && (
               <button
                 type="button"
                 className="ifa-sec"
                 disabled={Boolean(cargandoReportes)}
-                onClick={() => (confirmarRehacer ? void redactarNoAprobados(true) : setConfirmarRehacer(true))}
+                onClick={() => setConfirmarRehacer(true)}
               >
-                {confirmarRehacer
-                  ? `Pulsa otra vez para rehacer ${porRevisar.length} borradores con los reportes de hoy`
-                  : `↻ Rehacer con IA los ${porRevisar.length} por revisar (con los reportes nuevos)`}
+                ↻ Volver a redactar los {porRevisar.length} por revisar
               </button>
+            )}
+            {porRevisar.length > 0 && !ocupado && confirmarRehacer && (
+              <>
+                <p className="ifa-aviso">
+                  Se van a escribir de nuevo los {porRevisar.length} borradores por revisar, con los reportes de hoy. Lo que hayas retocado en ellos se pierde. Los aprobados no se tocan.
+                </p>
+                <div className="ifa-botones">
+                  <button
+                    type="button"
+                    className="ifa-principal"
+                    disabled={Boolean(cargandoReportes)}
+                    onClick={() => void redactarNoAprobados(true)}
+                  >
+                    Sí, volver a redactar los {porRevisar.length}
+                  </button>
+                  <button type="button" className="ifa-sec" onClick={() => setConfirmarRehacer(false)}>
+                    Cancelar
+                  </button>
+                </div>
+              </>
             )}
           </>
         )}
         <p className="ifa-nota">
-          La IA lee la evolución de toda la temporada (cómo empezó, cómo siguió y cómo está ahora: nivel, técnica, lo que más ha mejorado, habilidades y notas positivas) y escribe en positivo. No cuenta sesiones ni asistencia.
+          La IA (Claude Opus, de pago) lee la evolución de toda la temporada (cómo empezó, cómo siguió y cómo está ahora: nivel, técnica, lo que más ha mejorado, habilidades y notas positivas) y escribe en positivo. No cuenta sesiones ni asistencia.
           {tipo === 'FINAL' ? ' Recuerda lo que se puso en el de Navidad para no repetirlo.' : ''} Nunca pone entrenadores ni nada que pueda preocupar a los padres.
         </p>
         <ul className="ifa-ninos">
