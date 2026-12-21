@@ -67,14 +67,18 @@ test('temporada: KPIs, objetivos reales y sin tira de asistencia', () => {
   equal(inf.modalidad, 'Mítico Ocio · Navidad', 'modalidad');
   equal(inf.dias.length, 0, 'sin asistencia por jornada');
   equal(inf.kpis.some((k) => /sesi/i.test(k.etiqueta)), false, 'nunca el nº de sesiones');
-  // 11/12 (Jose): Nivel, Técnica actual, Pista y remontes y Objetivos logrados.
-  equal(inf.kpis.map((k) => k.etiqueta).join('|'), 'Nivel|Técnica actual|Pista y remontes|Objetivos logrados', 'recuadros');
+  // 11/12 (Jose): Nivel, Técnica actual, Pista y remontes y Objetivos (21/12: «Objetivos del nivel»).
+  equal(inf.kpis.map((k) => k.etiqueta).join('|'), 'Nivel|Técnica actual|Pista y remontes|Objetivos del nivel', 'recuadros');
   equal(inf.kpis[0].valor, 'C', 'nivel actual');
   equal(inf.kpis.some((k) => /empez/i.test(k.etiqueta)), false, 'sin «Empezó en»');
   equal(inf.kpis[1].valor, 'Paralelo consolidado', 'técnica actual');
   equal(inf.kpis[2].valor, 'Grande', 'pista (sin remontes en los reportes)');
   const logrados = inf.objetivos.filter((o) => o.estado === 'conseguido').length;
-  equal(inf.kpis[3].valor, `${logrados} de ${inf.objetivos.length}`, 'objetivos logrados de la lista');
+  equal(
+    inf.kpis[3].valor,
+    logrados ? `${logrados} ${logrados === 1 ? 'conseguido' : 'conseguidos'}` : `${inf.objetivos.length} en progreso`,
+    'objetivos de la lista, en positivo'
+  );
   equal(inf.objetivos.length > 0, true, 'objetivos de habilidades');
   equal(inf.faseTecnica, 'Paralelo consolidado', 'última técnica');
   equal(inf.promo, 'ocio', 'promo de Ocio');

@@ -289,10 +289,21 @@ export function informeFamiliaIntensivo(args: {
   };
 }
 
-/** 11/12: recuadro «Objetivos logrados · 3 de 5», con los mismos objetivos que salen en la lista. */
+/**
+ * Recuadro «Objetivos», con los mismos objetivos que salen en la lista.
+ * 21/12 (Jose: «veo 0 de 4… no tiene sentido y desmotiva»): antes decía «Objetivos logrados ·
+ * 0 de 4». Ahora se llama «Objetivos del nivel», usa las mismas palabras que las etiquetas de
+ * la lista y nunca pone un cero: lo conseguido («2 conseguidos») o, si todavía no hay ninguno,
+ * lo que está trabajando («4 en progreso»). El detalle va en la lista de debajo.
+ */
 export function objetivosLogrados(objetivos: { estado: EstadoObjetivo }[]): KpiInforme {
   const hechos = objetivos.filter((o) => o.estado === 'conseguido').length;
-  return { valor: objetivos.length ? `${hechos} de ${objetivos.length}` : '—', etiqueta: 'Objetivos logrados' };
+  const valor = !objetivos.length
+    ? '—'
+    : hechos
+      ? `${hechos} ${hechos === 1 ? 'conseguido' : 'conseguidos'}`
+      : `${objetivos.length} en progreso`;
+  return { valor, etiqueta: 'Objetivos del nivel' };
 }
 
 /**

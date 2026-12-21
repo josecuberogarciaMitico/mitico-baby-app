@@ -11,6 +11,7 @@ import {
   modalidadIntensivo,
   nombreArchivoFamilia,
   nombreObjetivoFamilia,
+  objetivosLogrados,
   textoPeriodo,
 } from '../../../src/core/evaluations/familyReport';
 import type { ReporteDetalleIntensivoApp, ResumenFinalIntensivoApp } from '../../../src/core/evaluations/evaluationTypes';
@@ -26,6 +27,15 @@ function test(name: string, run: () => void) {
   run();
   console.log(`OK  ${name}`);
 }
+
+test('informe familia: recuadro de objetivos en positivo, nunca «0 de 4»', () => {
+  const o = (...estados: ('conseguido' | 'en_progreso')[]) => estados.map((estado) => ({ estado }));
+  equal(objetivosLogrados(o('en_progreso', 'en_progreso', 'en_progreso', 'en_progreso')).valor, '4 en progreso', 'ninguno conseguido');
+  equal(objetivosLogrados(o('conseguido', 'en_progreso', 'en_progreso')).valor, '1 conseguido', 'mezcla');
+  equal(objetivosLogrados(o('conseguido', 'conseguido')).valor, '2 conseguidos', 'todos');
+  equal(objetivosLogrados([]).valor, '—', 'sin objetivos');
+  equal(objetivosLogrados(o('conseguido')).etiqueta, 'Objetivos del nivel', 'etiqueta');
+});
 
 test('informe familia: periodo y etiquetas de días', () => {
   equal(textoPeriodo(['2026-11-29', '2026-11-08', '2026-11-15', '2026-11-22']), 'Domingos 8, 15, 22 y 29 de noviembre de 2026', 'domingos');
@@ -116,7 +126,7 @@ test('informe familia: intensivo con asistencia por jornada y objetivos de los r
   equal(inf.modalidad, 'Intensivo Nov Domingos', 'modalidad');
   equal(inf.dias.map((d) => String(d.asistio)).join(','), 'true,true,false,true', 'asistencia: d2 y d4 por reporte, d3 falta');
   // 11/12 (Jose): el nivel primero y la asistencia en un solo recuadro.
-  equal(inf.kpis.map((k) => k.etiqueta).join('|'), 'Nivel|Técnica actual|Objetivos logrados|Asistencia', 'recuadros');
+  equal(inf.kpis.map((k) => k.etiqueta).join('|'), 'Nivel|Técnica actual|Objetivos del nivel|Asistencia', 'recuadros');
   equal(inf.kpis[0].valor, 'B+', 'nivel');
   equal(inf.kpis[3].valor, '3 de 4 días', 'asistencia');
   equal(datosParaIA(registro, reportes, inf).asistencia, '3/4 jornadas', 'a la IA le sigue llegando la asistencia (no el nivel)');
@@ -128,7 +138,11 @@ test('informe familia: intensivo con asistencia por jornada y objetivos de los r
   const sinLista = informeFamiliaIntensivo({ registro, reportes: [], dias, asistencia: {}, edicion: EDICION_VACIA });
   equal(sinLista.dias.every((d) => d.asistio === null), true, 'sin lista ni reporte: pendiente');
   const logrados = inf.objetivos.filter((o) => o.estado === 'conseguido').length;
-  equal(inf.kpis[2].valor, `${logrados} de ${inf.objetivos.length}`, 'objetivos logrados de la lista');
+  equal(
+    inf.kpis[2].valor,
+    logrados ? `${logrados} ${logrados === 1 ? 'conseguido' : 'conseguidos'}` : `${inf.objetivos.length} en progreso`,
+    'objetivos de la lista, en positivo'
+  );
 });
 
 test('informe familia: sin habilidades valoradas usa los objetivos de la IA y manda la técnica real a la IA', () => {
