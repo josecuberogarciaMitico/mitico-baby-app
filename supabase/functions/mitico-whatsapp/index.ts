@@ -137,11 +137,16 @@ export function agruparChats(msgs: Msg[], leidos: Map<string, number>, ninos: Ma
       chats.set(x.telefono, c);
     }
     if (!c.nombre_perfil && x.nombre_perfil) c.nombre_perfil = x.nombre_perfil;
+    // Los mensajes llegan del más reciente al más antiguo: si ya ha salido una
+    // respuesta posterior (desde la app, desde el móvil o automática), lo de antes
+    // está contestado y no cuenta como no leído. WhatsApp no avisa cuando Jose solo
+    // lee un chat en el móvil sin contestar (22/12/2026).
+    if (x.direccion === "saliente" && x.estado !== "failed") c.contestado = true;
     const leido = leidos.get(x.telefono) || 0;
-    if (x.direccion === "entrante" && Date.parse(x.enviado_at) > leido) c.sin_leer++;
+    if (x.direccion === "entrante" && !c.contestado && Date.parse(x.enviado_at) > leido) c.sin_leer++;
   }
   // Si después de lo último de la familia ya contestó Mítico, no cuenta como pendiente.
-  return [...chats.values()].map((c) => ({ ...c, pendiente: c.ultimo.direccion === "entrante" }));
+  return [...chats.values()].map(({ contestado: _c, ...c }) => ({ ...c, pendiente: c.ultimo.direccion === "entrante" }));
 }
 
 async function chats() {
