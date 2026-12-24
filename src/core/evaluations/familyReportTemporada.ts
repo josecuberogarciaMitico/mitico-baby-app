@@ -112,8 +112,18 @@ export function informeFamiliaTemporada(args: {
     .map((p) => ({ p, estado: estadoObjetivo(p.estado) }))
     .filter((x): x is { p: (typeof progreso)[number]; estado: EstadoObjetivo } => Boolean(x.estado));
 
-  const objetivos = valoradas.length
-    ? [...valoradas]
+  // 21/12 (Jose): en D+ con todos los focos conseguidos y perfeccionamiento valorado,
+  // los objetivos que ve la familia son los de perfeccionamiento avanzado.
+  const focos = progreso.filter((p) => p.habilidad.foco);
+  const perfValoradas = valoradas.filter((x) => x.p.habilidad.perfeccionamiento);
+  const perfeccionamiento = focos.length > 0 && focos.every((p) => p.estado === 'conseguido') && perfValoradas.length > 0;
+  const objetivos = perfeccionamiento
+    ? perfValoradas
+        .slice(0, 6)
+        .map(({ p, estado }) => ({ texto: p.habilidad.nombre, estado: edicion.objetivos[p.habilidad.nombre] || estado }))
+    : valoradas.some((x) => !x.p.habilidad.perfeccionamiento)
+    ? valoradas
+        .filter((x) => !x.p.habilidad.perfeccionamiento)
         .sort((a, b) => Number(b.p.habilidad.foco) - Number(a.p.habilidad.foco) || (a.estado === 'conseguido' ? -1 : 1) - (b.estado === 'conseguido' ? -1 : 1))
         .slice(0, 5)
         .map(({ p, estado }) => ({ texto: p.habilidad.nombre, estado: edicion.objetivos[p.habilidad.nombre] || estado }))
@@ -141,7 +151,7 @@ export function informeFamiliaTemporada(args: {
       { valor: nivelActual || '—', etiqueta: 'Nivel' },
       { valor: faseTecnica || '—', etiqueta: 'Técnica actual' },
       pistaValor ? { valor: pistaValor, etiqueta: 'Pista y remontes' } : { valor: autonomiaCorta(ultimaAutonomia) || '—', etiqueta: 'Autonomía' },
-      objetivosLogrados(objetivos),
+      perfeccionamiento ? { ...objetivosLogrados(objetivos), etiqueta: 'Perfeccionamiento' } : objetivosLogrados(objetivos),
     ],
     faseTecnica,
     objetivos,
@@ -152,6 +162,7 @@ export function informeFamiliaTemporada(args: {
     // La escala de niveles (A a D+) es la de Ocio; Baby no la lleva.
     escala: args.modalidad === 'OCIO',
     preguntale: edicion.preguntale,
+    ...(perfeccionamiento ? { perfeccionamiento: true } : {}),
   };
 }
 

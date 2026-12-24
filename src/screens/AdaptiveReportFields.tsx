@@ -16,6 +16,7 @@ import {
   nivelesVecinos,
   opcionesActitudDestacar,
   opcionesIncidenciaAdaptada,
+  perfeccionamientoAbierto,
   reportTechnicalLevelForRender,
   resumenTrabajoDiario,
   type EvaluacionTecnicaReporte,
@@ -125,11 +126,11 @@ function FilaHabilidad(props: {
     <div className={`report-focus-skill${indice < 0 ? ' is-untouched' : ''}`}>
       <div className="report-focus-skill__head">
         <strong>{habilidad.nombre}</strong>
-        <span className={habilidad.foco ? 'report-focus-tag is-foco' : 'report-focus-tag'}>
-          {habilidad.foco ? `Foco de ${props.nivel === 'INICIACION' ? 'Iniciación' : props.nivel}` : 'Base'}
+        <span className={habilidad.foco ? 'report-focus-tag is-foco' : habilidad.perfeccionamiento ? 'report-focus-tag is-perf' : 'report-focus-tag'}>
+          {habilidad.foco ? `Foco de ${props.nivel === 'INICIACION' ? 'Iniciación' : props.nivel}` : habilidad.perfeccionamiento ? 'Perfeccionamiento' : 'Base'}
         </span>
       </div>
-      {habilidad.foco ? (
+      {habilidad.foco || habilidad.perfeccionamiento ? (
         <span className="report-focus-hint">
           <b>A veces:</b> {habilidad.aVeces} · <b>Lo consigue:</b> {habilidad.loConsigue}
         </span>
@@ -225,8 +226,11 @@ export function AdaptiveReportFields(props: {
   // Sin botón de «otra habilidad»: siempre salen los focos del nivel y, además,
   // las habilidades base que se han trabajado hoy (o que ya estaban valoradas).
   const visibles = habilidades.filter(
-    (h) => h.foco || deHoy.has(h.id) || Boolean(props.evaluacion[h.id])
+    (h) => !h.perfeccionamiento && (h.foco || deHoy.has(h.id) || Boolean(props.evaluacion[h.id]))
   );
+  // 21/12 (Jose): en D+, con todos los focos en «Lo consigue» se abre el perfeccionamiento avanzado.
+  const perfeccionamiento = habilidades.filter((h) => h.perfeccionamiento);
+  const perfAbierto = perfeccionamiento.length > 0 && perfeccionamientoAbierto(nivel || '', props.evaluacion);
 
   const cambiarHabilidad = (id: string, valor: ValorTecnicoReporte | null) => {
     const siguiente: EvaluacionTecnicaReporte = { ...props.evaluacion };
@@ -313,6 +317,16 @@ export function AdaptiveReportFields(props: {
             </div>
             <span className="report-focus-hint">Salen los focos del nivel y lo trabajado hoy. Valora lo que hayas visto. Con «Todavía no» y «A veces» escribe o dicta qué le falta; si no has podido verla, déjala sin tocar.</span>
             <div className="report-focus-skills">{visibles.map(fila)}</div>
+            {perfeccionamiento.length > 0 &&
+              (perfAbierto ? (
+                <div className="report-focus-perf">
+                  <span className="report-focus-label">Perfeccionamiento avanzado</span>
+                  <span className="report-focus-hint">Ya consigue los focos de {nombreNivel(nivel || '')}. Valora lo que hayas visto y anota los fallos: con eso se preparan su próximo reto y el informe.</span>
+                  <div className="report-focus-skills">{perfeccionamiento.map(fila)}</div>
+                </div>
+              ) : (
+                <span className="report-focus-hint">Perfeccionamiento avanzado: se abre cuando marques «Lo consigue» en todos los focos de {nombreNivel(nivel || '')}.</span>
+              ))}
             {faltaJustificacionTodoConsigue(
               Object.fromEntries(habilidades.map((h) => [h.id, props.evaluacion[h.id]])),
               props.notas,

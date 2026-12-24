@@ -228,7 +228,15 @@ function cuerpo(c: Lienzo, inf: InformeFamilia, e: number) {
     // 11/12: «de su nivel actual · B+» y, si hay escala, el botón que lleva a la hoja 2.
     // La técnica actual ya va en un recuadro de arriba.
     const yCab = y;
-    y = cabeceraSeccion(c, y, inf.nivel ? `Objetivos técnicos de su nivel actual · ${inf.nivel}` : 'Objetivos técnicos');
+    y = cabeceraSeccion(
+      c,
+      y,
+      inf.perfeccionamiento
+        ? `Objetivos de perfeccionamiento${inf.nivel ? ` · ${inf.nivel}` : ''}`
+        : inf.nivel
+          ? `Objetivos técnicos de su nivel actual · ${inf.nivel}`
+          : 'Objetivos técnicos'
+    );
     if (conEscala(inf)) {
       const t = 'Ver escala de niveles ›';
       const bw = ancho(t, 7.5, true) + 6 * MM;

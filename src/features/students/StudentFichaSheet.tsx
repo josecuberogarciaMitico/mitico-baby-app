@@ -188,12 +188,13 @@ export function StudentFichaSheet(props: Props) {
           </div>
           {!nivel && <p className="ficha-hint">Sin nivel no se pueden mostrar sus habilidades.</p>}
           {nivel && cargando && reportes.length === 0 && <p className="ficha-hint">Cargando…</p>}
-          {progreso.map(({ habilidad, estado, valoraciones }) => (
+          {/* 21/12: el perfeccionamiento de D+ solo sale si ya se ha valorado. */}
+          {progreso.filter((p) => !p.habilidad.perfeccionamiento || p.estado !== 'sin_ver').map(({ habilidad, estado, valoraciones }) => (
             <div key={habilidad.id} className={`ficha-skill is-${estado}`}>
               <div className="ficha-skill__name">
                 <strong>{habilidad.nombre}</strong>
-                <span className={habilidad.foco ? 'report-focus-tag is-foco' : 'report-focus-tag'}>
-                  {habilidad.foco ? 'Foco' : 'Base'}
+                <span className={habilidad.foco ? 'report-focus-tag is-foco' : habilidad.perfeccionamiento ? 'report-focus-tag is-perf' : 'report-focus-tag'}>
+                  {habilidad.foco ? 'Foco' : habilidad.perfeccionamiento ? 'Perfeccionamiento' : 'Base'}
                 </span>
               </div>
               <span className="ficha-state">{ETIQUETA_ESTADO[estado]}</span>

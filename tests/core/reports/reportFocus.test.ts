@@ -8,6 +8,8 @@ import {
   nivelesVecinos,
   opcionesActitudDestacar,
   opcionesAutonomiaPasos,
+  PERFECCIONAMIENTO_POR_NIVEL,
+  perfeccionamientoAbierto,
   prepararEnvioReporteFocos as prepararSinNotas,
   remontesPorDefecto,
   ritmoDesdeNivel,
@@ -198,4 +200,51 @@ test('notas por habilidad: obligatorias con «Todavía no» y «A veces», opcio
   equal('canteo' in ok.envio.notasHabilidades, false, 'solo notas de habilidades valoradas');
   const larga = prepararSinNotas({ ...base, notasHabilidades: { paralelismo: 'x'.repeat(301), rotacion_piernas: 'El tronco acompaña el giro sin bloquear la cadera' } }, 'C');
   equal(larga.ok, false, 'máximo 300');
+});
+
+test('perfeccionamiento D+ (21/12): 6 habilidades al final, ni foco ni base, y caben en la base de datos', () => {
+  const h = habilidadesDelNivel('D+');
+  const perf = h.filter((x) => x.perfeccionamiento);
+  equal(perf.length, 6, 'seis habilidades aprobadas por Jose');
+  equal(perf.every((x) => !x.foco && x.aVeces && x.loConsigue), true, 'con «A veces» y «Lo consigue»');
+  equal(h.slice(-6).every((x) => x.perfeccionamiento), true, 'al final');
+  equal(h.length <= 20, true, 'máximo 20 claves en evaluacion_tecnica');
+  equal(new Set(h.map((x) => x.id)).size, h.length, 'sin ids repetidos');
+  equal(h.every((x) => x.id.length <= 60), true, 'ids de 60 letras como mucho');
+  equal(competenciasReporte('D+').length, h.length, 'nombres disponibles para historial y notas');
+  TECHNICAL_LEVELS.filter((n) => n !== 'D+').forEach((n) => {
+    equal(habilidadesDelNivel(n).some((x) => x.perfeccionamiento), false, `${n} sin perfeccionamiento`);
+    equal(PERFECCIONAMIENTO_POR_NIVEL[n], undefined, `${n} sin lista`);
+  });
+});
+
+test('perfeccionamiento: se abre con todos los focos de D+ en «Lo consigue» o si ya hay alguno valorado', () => {
+  const focos = Object.fromEntries(FOCOS_POR_NIVEL['D+'].map((f) => [f.id, 'Consolidado' as const]));
+  equal(perfeccionamientoAbierto('D+', {}), false, 'vacío');
+  equal(perfeccionamientoAbierto('D+', { ...focos, transicion: 'En desarrollo' }), false, 'un foco a veces');
+  equal(perfeccionamientoAbierto('D+', focos), true, 'todos los focos');
+  equal(perfeccionamientoAbierto('D+', { perf_disociacion: 'En desarrollo' }), true, 'ya valorado');
+  equal(perfeccionamientoAbierto('D', { perf_disociacion: 'En desarrollo' }), false, 'otro nivel');
+});
+
+test('perfeccionamiento: se guarda con su nota y no cuenta como prioridad de foco', () => {
+  const focos = Object.fromEntries(FOCOS_POR_NIVEL['D+'].map((f) => [f.id, 'Consolidado' as const]));
+  const r = prepararEnvioReporteFocos(
+    {
+      ...base,
+      nivel: 'D+',
+      autonomia: 'Autónomo total',
+      evaluacionTecnica: { ...focos, perf_giro_corto_conducido: 'En desarrollo' },
+    },
+    'D+'
+  );
+  if (!r.ok) throw new Error(r.error);
+  equal(r.envio.evaluacionTecnica.perf_giro_corto_conducido, 'En desarrollo', 'guardado');
+  equal(Boolean(r.envio.notasHabilidades.perf_giro_corto_conducido), true, 'con nota');
+  equal(r.envio.prioridades.includes('Giro corto conducido'), false, 'no es prioridad de foco');
+  const sinNota = prepararSinNotas(
+    { ...base, nivel: 'D+', autonomia: 'Autónomo total', evaluacionTecnica: { perf_disociacion: 'Necesita mejorar' }, notasHabilidades: {} },
+    'D+'
+  );
+  equal(sinNota.ok, false, 'con «Todavía no» la nota es obligatoria');
 });

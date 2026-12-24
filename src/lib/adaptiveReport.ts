@@ -126,8 +126,10 @@ export function normalizarNivelReporte(nivel: string) {
   return requireTechnicalLevel(nivel, 'Reporte técnico');
 }
 
-export function competenciasReporte(nivel: string) {
-  return POR_NIVEL[normalizarNivelReporte(nivel)];
+/** Competencias del nivel y, en D+, también las de perfeccionamiento (para nombres y ayudas). */
+export function competenciasReporte(nivel: string): CompetenciaTecnicaReporte[] {
+  const level = normalizarNivelReporte(nivel);
+  return [...POR_NIVEL[level], ...(PERFECCIONAMIENTO_POR_NIVEL[level] || []).map(({ id, nombre, ayuda }) => ({ id, nombre, ayuda }))];
 }
 
 export function resumenEvaluacionTecnica(
@@ -321,6 +323,35 @@ export const FOCOS_POR_NIVEL: Record<TechnicalLevel, CriterioFoco[]> = {
   ],
 };
 
+// ---------------------------------------------------------------------------
+// Perfeccionamiento avanzado (21/12/2026, Jose). En D+ siempre hay cosas que
+// mejorar: cuando el entrenador marca «Lo consigue» en todos los focos se abren
+// estas habilidades técnicas, con su «A veces» / «Lo consigue». Se guardan en
+// evaluacion_tecnica como cualquier otra (D+ pasa de 12 a 18 claves; la base de
+// datos admite hasta 20), así que no hace falta tocar Supabase.
+// ---------------------------------------------------------------------------
+
+export type CriterioPerfeccionamiento = CompetenciaTecnicaReporte & CriterioFoco;
+
+const P = (id: string, nombre: string, ayuda: string, aVeces: string, loConsigue: string): CriterioPerfeccionamiento => ({
+  id,
+  nombre,
+  ayuda,
+  aVeces,
+  loConsigue,
+});
+
+export const PERFECCIONAMIENTO_POR_NIVEL: Partial<Record<TechnicalLevel, CriterioPerfeccionamiento[]>> = {
+  'D+': [
+    P('perf_giro_corto_conducido', 'Giro corto conducido', 'Enlaza giros cortos sobre los cantos, con ritmo y sin derrapar.', 'Derrapa al acortar el radio', 'Enlaza giros cortos sobre los cantos, con ritmo y sin derrapar'),
+    P('perf_disociacion', 'Disociación tronco-piernas', 'El tronco mira a la línea de máxima pendiente y las piernas giran debajo.', 'El tronco sigue al esquí', 'Tronco hacia la línea de máxima pendiente, las piernas giran debajo'),
+    P('perf_angulacion_cadera_rodilla', 'Angulación de cadera y rodilla', 'Angula con cadera y rodilla manteniendo el apoyo en el esquí exterior.', 'Se inclina con todo el cuerpo', 'Angula progresivamente y mantiene el apoyo en el esquí exterior'),
+    P('perf_canto_inicio_giro', 'Toma de canto al inicio del giro', 'Prepara y presiona el canto en la parte alta del giro.', 'Carga tarde, pasada la línea de máxima pendiente', 'Prepara y presiona el canto en la parte alta del giro'),
+    P('perf_independencia_piernas', 'Independencia de piernas (esquí interior)', 'Los dos esquís cantan a la vez y el interior acompaña.', 'Esquí interior pasivo o abierto', 'Canta los dos esquís a la vez, el interior acompaña'),
+    P('perf_centrado_velocidad', 'Posición centrada en velocidad', 'Mantiene la presión en la caña de la bota y el equilibrio adelante-atrás.', 'Se va atrás al acelerar', 'Mantiene presión en la caña de la bota y equilibrio adelante-atrás'),
+  ],
+};
+
 /** Escala de 3 pasos que ve el entrenador, guardada con valores que Supabase ya acepta. */
 export const PASOS_REPORTE: Array<{ etiqueta: string; valor: ValorTecnicoReporte }> = [
   { etiqueta: 'Todavía no', valor: 'Necesita mejorar' },
@@ -330,11 +361,13 @@ export const PASOS_REPORTE: Array<{ etiqueta: string; valor: ValorTecnicoReporte
 
 export type HabilidadNivel = CompetenciaTecnicaReporte & {
   foco: boolean;
+  /** 21/12: habilidad de perfeccionamiento avanzado (solo D+), ni foco ni base. */
+  perfeccionamiento?: boolean;
   aVeces?: string;
   loConsigue?: string;
 };
 
-/** Competencias del nivel con los focos primero (en su orden) y después la base. */
+/** Competencias del nivel con los focos primero (en su orden), después la base y, en D+, el perfeccionamiento. */
 export function habilidadesDelNivel(nivel: string): HabilidadNivel[] {
   const level = normalizarNivelReporte(nivel);
   const focos = FOCOS_POR_NIVEL[level];
@@ -345,7 +378,25 @@ export function habilidadesDelNivel(nivel: string): HabilidadNivel[] {
     .map((f) => ({ ...(porId.get(f.id) as CompetenciaTecnicaReporte), foco: true, aVeces: f.aVeces, loConsigue: f.loConsigue }));
   const ids = new Set(focos.map((f) => f.id));
   const base: HabilidadNivel[] = todas.filter((c) => !ids.has(c.id)).map((c) => ({ ...c, foco: false }));
-  return [...deFoco, ...base];
+  const perfeccionamiento: HabilidadNivel[] = (PERFECCIONAMIENTO_POR_NIVEL[level] || []).map((c) => ({
+    ...c,
+    foco: false,
+    perfeccionamiento: true,
+  }));
+  return [...deFoco, ...base, ...perfeccionamiento];
+}
+
+/**
+ * ¿Se abre el perfeccionamiento en este reporte? Sí si el nivel lo tiene y hoy
+ * están todos sus focos en «Lo consigue», o si ya se valoró alguna de sus habilidades.
+ */
+export function perfeccionamientoAbierto(nivel: string, evaluacion: EvaluacionTecnicaReporte | null | undefined): boolean {
+  const level = reportTechnicalLevelForRender(nivel);
+  const perf = level ? PERFECCIONAMIENTO_POR_NIVEL[level] || [] : [];
+  if (!level || perf.length === 0) return false;
+  const ev = evaluacion || {};
+  if (perf.some((p) => Boolean(ev[p.id]))) return true;
+  return FOCOS_POR_NIVEL[level].every((f) => ev[f.id] === 'Consolidado');
 }
 
 // Conceptos que reconoce resumenTrabajoDiario → competencias que los representan.

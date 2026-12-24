@@ -49,6 +49,8 @@ export type InformeFamilia = {
   escala?: boolean;
   /** 11/12: «Pregúntale a Lucía: …», dentro del recuadro del reto. */
   preguntale?: string;
+  /** 21/12: ya consigue los focos de D+ y los objetivos son los de perfeccionamiento avanzado. */
+  perfeccionamiento?: boolean;
 };
 
 /** Lo que coordinación revisa y se guarda por niño. */
@@ -334,6 +336,13 @@ const NOMBRE_FAMILIA: Record<string, string> = {
   'Uso de bastón': 'Uso del bastón',
   'Conducción y presión': 'Conducción del viraje',
   'Adaptación a terreno y velocidad': 'Adaptación al terreno y la velocidad',
+  // 21/12: perfeccionamiento avanzado de D+.
+  'Giro corto conducido': 'Viraje corto conducido',
+  'Disociación tronco-piernas': 'Disociación entre tronco y piernas',
+  'Angulación de cadera y rodilla': 'Angulación de cadera y rodilla en el viraje',
+  'Toma de canto al inicio del giro': 'Toma de canto al inicio del viraje',
+  'Independencia de piernas (esquí interior)': 'Independencia de piernas',
+  'Posición centrada en velocidad': 'Posición centrada a más velocidad',
 };
 
 export function nombreObjetivoFamilia(texto: string): string {

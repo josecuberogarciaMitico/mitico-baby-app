@@ -153,3 +153,31 @@ test('temporada: PDF de una página', () => {
   equal(texto.includes('ASISTENCIA'), false, 'sin asistencia');
   if (process.env.INFORME_PDF_SALIDA) writeFileSync(process.env.INFORME_PDF_SALIDA.replace(/\.pdf$/, '-ocio.pdf'), pdf);
 });
+
+test('D+ con todos los focos conseguidos: objetivos de perfeccionamiento (21/12)', () => {
+  const dmas = habilidadesDelNivel('D+');
+  const focosOk = Object.fromEntries(dmas.filter((h) => h.foco).map((h) => [h.id, 'Consolidado']));
+  const r = (fecha: string, extra: Record<string, string>) =>
+    rep(fecha, 'Ocio', 'D+', [], { evaluacion_tecnica: { ...focosOk, ...extra } as never });
+  const lista = [
+    r('2026-11-07', {}),
+    r('2026-11-14', { perf_giro_corto_conducido: 'Consolidado', perf_centrado_velocidad: 'En desarrollo' }),
+    r('2026-11-21', { perf_giro_corto_conducido: 'Consolidado', perf_disociacion: 'Necesita mejorar' }),
+  ];
+  const inf = informeFamiliaTemporada({ alumno: 'LUCIA GOMEZ', modalidad: 'OCIO', tipo: 'NAVIDAD', temporada, reportes: lista, edicion: EDICION_VACIA });
+  equal(inf.perfeccionamiento, true, 'en perfeccionamiento');
+  equal(inf.objetivos.map((o) => o.texto).join('|'), 'Giro corto conducido|Disociación tronco-piernas|Posición centrada en velocidad', 'solo los de perfeccionamiento valorados');
+  equal(inf.objetivos[0].estado, 'conseguido', 'conseguido');
+  equal(inf.kpis[3].etiqueta, 'Perfeccionamiento', 'recuadro');
+  const pdf = generarPdfInformeFamilia(inf, null);
+  const texto = Buffer.from(pdf).toString('latin1');
+  equal(texto.includes('OBJETIVOS DE PERFECCIONAMIENTO'), true, 'título en el PDF');
+  if (process.env.INFORME_PDF_SALIDA) writeFileSync(process.env.INFORME_PDF_SALIDA.replace(/\.pdf$/, '-perfeccionamiento.pdf'), pdf);
+
+  // Si falta algún foco, siguen los objetivos del nivel y el perfeccionamiento no se mezcla.
+  const falta = [r('2026-11-07', {}), r('2026-11-14', { transicion: 'En desarrollo', perf_disociacion: 'En desarrollo' })];
+  const inf2 = informeFamiliaTemporada({ alumno: 'LUCIA GOMEZ', modalidad: 'OCIO', tipo: 'NAVIDAD', temporada, reportes: falta, edicion: EDICION_VACIA });
+  equal(inf2.perfeccionamiento, undefined, 'sin perfeccionamiento');
+  equal(inf2.objetivos.some((o) => o.texto === 'Disociación tronco-piernas'), false, 'no se mezcla');
+  equal(inf2.kpis[3].etiqueta, 'Objetivos del nivel', 'recuadro de siempre');
+});
