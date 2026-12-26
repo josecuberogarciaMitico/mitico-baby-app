@@ -167,7 +167,7 @@ VOCABULARIO TÉCNICO (09/12, Jose: «habla como una escuela española de esquí�
 - PROHIBIDO: expresiones inventadas o poco profesionales («agarrar el canto», «morder la nieve», «tumbarse», «inclinar las piernas», «cerrar los esquís»), anglicismos («carving», «skidding») y nombres de ejercicios concretos que vengan en las notas (por ejemplo «virajes en J» o «levantar el esquí interior»): cuenta la habilidad que trabajan, no el ejercicio.
 - Si un término es muy técnico, explícalo con una frase sencilla de profesor, con tus propias palabras y pensando en este niño (no uses siempre la misma explicación).
 
-NIVELES: de A (iniciación) a D; «B+» = entre B y C. Usa siempre el nivel final que viene en los datos.
+NIVELES: de A (iniciación) a D+; «B+» = entre B y C. Usa siempre el nivel final que viene en los datos: es el que ve la familia, nunca escribas otro como su nivel actual. Si en un informe anterior tenía otro nivel, cuéntalo como progreso, nunca lo contradigas.
 
 ESTILO: español de España, frases claras y con ritmo variado, al niño por su nombre de pila. Sin adornos ni frases hechas de IA («ha demostrado», «sólida base», «increíble», «crack», «brillante», «futuros avances», «mayor soltura»). Sin saludo, despedida, firma ni emojis.
 
@@ -278,6 +278,101 @@ async function informesHermanos(alumnoId: string): Promise<string[]> {
 }
 
 /**
+ * Seguimiento (26/12, Jose: «una biblioteca de los informes que se han mandado y que la IA tenga en
+ * cuenta todo lo que se ha dicho, que no se repita y tenga una evolución lógica; que se vea que hay un
+ * seguimiento real del alumno»). Todos los informes APROBADOS de este alumno (Ocio/Baby de cualquier
+ * temporada e intensivos), del más antiguo al más reciente, con el reto y los objetivos que se le
+ * marcaron. Solo lectura; si algo falla, lista vacía (se redacta como antes).
+ */
+type Excluir = { temporadaId?: string; tipo?: string; intensivoAlumnoId?: string };
+function jsonSeguro(v: unknown): any {
+  if (v && typeof v === "object") return v;
+  try { return JSON.parse(String(v || "")); } catch { return {}; }
+}
+function lineaSeguimiento(cuando: string, que: string, texto: unknown, mensaje: unknown): string {
+  const m = jsonSeguro(mensaje);
+  const reto = [String(m?.reto?.titulo || "").trim(), String(m?.reto?.texto || "").trim()].filter(Boolean).join(": ");
+  const objetivos = Object.entries(m?.objetivos && typeof m.objetivos === "object" ? m.objetivos : {})
+    .map(([k, v]) => `${k} (${v === "conseguido" ? "conseguido" : "en progreso"})`)
+    .slice(0, 6);
+  const lista = !objetivos.length && Array.isArray(m?.objetivos_lista)
+    ? m.objetivos_lista.map((o: any) => `${String(o?.texto || "").trim()} (${o?.estado === "conseguido" ? "conseguido" : "en progreso"})`).filter((x: string) => !x.startsWith(" ")).slice(0, 6)
+    : [];
+  return [
+    `[${cuando} · ${que}]`,
+    `Texto: ${String(texto || "").replace(/\s+/g, " ").trim().slice(0, 1100)}`,
+    reto ? `Reto que se le marcó: ${reto.slice(0, 300)}` : "",
+    objetivos.length || lista.length ? `Objetivos de entonces: ${(objetivos.length ? objetivos : lista).join("; ")}` : "",
+  ].filter(Boolean).join("\n  ");
+}
+async function historialInformes(alumnoId: string, excluir: Excluir): Promise<string[]> {
+  if (!UUID.test(alumnoId)) return [];
+  try {
+    // 26/12: primero lo que de verdad se envió (texto exacto); si un informe no tiene copia del
+    // envío (anteriores al archivo), su texto aprobado.
+    const enviados = await admin(
+      `/rest/v1/informes_familia_enviados?select=origen,informe_temporada_id,intensivo_alumno_id,titulo,enviado_at,texto,informe&alumno_id=eq.${alumnoId}&texto=not.is.null&order=enviado_at.asc&limit=30`
+    );
+    const temporadas = await admin(
+      `/rest/v1/informes_familia_temporada?select=id,temporada_id,modalidad,tipo,texto,mensaje,updated_at,temporadas(nombre)&alumno_id=eq.${alumnoId}&aprobado=eq.true&texto=not.is.null&order=updated_at.asc&limit=12`
+    );
+    const intensivos = await admin(
+      `/rest/v1/intensivo_alumnos?select=id,texto_familia,mensaje_familia,texto_familia_at,intensivos(nombre)&alumno_id=eq.${alumnoId}&texto_familia=not.is.null&mensaje_familia=like.${encodeURIComponent('*"aprobado":true*')}&order=texto_familia_at.asc&limit=12`
+    );
+    const TIPO: Record<string, string> = { NAVIDAD: "informe de Navidad", FINAL: "informe de final de temporada", PUNTUAL: "informe puntual" };
+    const temp = new Map<string, any>((Array.isArray(temporadas) ? temporadas : []).map((f: any) => [String(f.id), f]));
+    const inten = new Map<string, any>((Array.isArray(intensivos) ? intensivos : []).map((f: any) => [String(f.id), f]));
+    const esteInforme = (tId?: string | null, iId?: string | null) => {
+      if (iId && excluir.intensivoAlumnoId && iId === excluir.intensivoAlumnoId) return true;
+      const t = tId ? temp.get(tId) : null;
+      return Boolean(t && excluir.temporadaId && t.temporada_id === excluir.temporadaId && t.tipo === excluir.tipo);
+    };
+    // Un envío por informe: el último (si se reenvió, el más reciente es el que vale).
+    const ultimoEnvio = new Map<string, any>();
+    (Array.isArray(enviados) ? enviados : []).forEach((v: any) => {
+      const clave = v.informe_temporada_id || v.intensivo_alumno_id || `${v.titulo}-${v.enviado_at}`;
+      ultimoEnvio.set(String(clave), v);
+    });
+    const filas: { fecha: string; linea: string }[] = [];
+    ultimoEnvio.forEach((v) => {
+      if (esteInforme(v.informe_temporada_id, v.intensivo_alumno_id)) return;
+      const fecha = String(v.enviado_at || "").slice(0, 10);
+      // El reto y los objetivos, de la foto del PDF enviado o, si no la hay, del informe guardado.
+      const foto = v.informe && typeof v.informe === "object" ? v.informe : null;
+      const guardado = v.informe_temporada_id ? temp.get(v.informe_temporada_id)?.mensaje : inten.get(v.intensivo_alumno_id)?.mensaje_familia;
+      const mensaje = foto ? { reto: foto.reto, objetivos_lista: foto.objetivos } : guardado;
+      filas.push({ fecha, linea: lineaSeguimiento(fecha, `${v.titulo} (enviado a la familia)`, v.texto, mensaje) });
+      if (v.informe_temporada_id) temp.delete(v.informe_temporada_id);
+      if (v.intensivo_alumno_id) inten.delete(v.intensivo_alumno_id);
+    });
+    temp.forEach((f) => {
+      if (esteInforme(f.id, null)) return;
+      const fecha = String(f.updated_at || "").slice(0, 10);
+      const curso = f.modalidad === "BABY" ? "Mítico Baby" : "Mítico Ocio";
+      const temporada = String(f?.temporadas?.nombre || "").trim();
+      filas.push({ fecha, linea: lineaSeguimiento(fecha, `${curso}, ${TIPO[f.tipo] || "informe"}${temporada ? ` ${temporada}` : ""}`, f.texto, f.mensaje) });
+    });
+    inten.forEach((f) => {
+      if (esteInforme(null, f.id)) return;
+      const fecha = String(f.texto_familia_at || "").slice(0, 10);
+      const nombre = String(f?.intensivos?.nombre || "").trim();
+      filas.push({ fecha, linea: lineaSeguimiento(fecha, `informe de intensivo${nombre ? ` «${nombre}»` : ""}`, f.texto_familia, f.mensaje_familia) });
+    });
+    return filas.sort((a, b) => a.fecha.localeCompare(b.fecha)).slice(-6).map((f) => f.linea);
+  } catch (e) {
+    console.error("historialInformes", e);
+    return [];
+  }
+}
+
+const INSTRUCCIONES_SEGUIMIENTO = `Este informe es la continuación de los anteriores: la familia tiene que notar que hay un seguimiento real de su hijo.
+- Parte de donde lo dejó el último informe. Retoma con naturalidad el reto que se le marcó entonces y di cómo ha ido: si ahora aparece en "habilidades_conseguidas" o los datos lo muestran, cuéntalo como un logro; si sigue en progreso, como lo que se sigue afinando (nunca como un fracaso).
+- La evolución tiene que ser lógica y coherente con lo ya dicho: no contradigas el nivel ni lo que se contó, salvo para explicar el progreso desde entonces.
+- No repitas frases, ideas, ejemplos ni la forma de empezar de esos informes, y no vuelvas a explicar lo que ya se explicó.
+- El nuevo reto es el siguiente paso lógico, no el mismo reto con otras palabras. Si el anterior sigue claramente en progreso, da un paso concreto dentro de él.
+- Si es el informe de FINAL de temporada, cierra el curso: el recorrido desde el primer informe hasta hoy y lo que conviene trabajar la próxima temporada.`;
+
+/**
  * Memoria (03/12, Jose: «que tenga memoria de los niños y de lo que puso para no repetir»):
  *  · informes anteriores de ESTE alumno (otros intensivos) → continuidad y no repetir frases;
  *  · los últimos informes que coordinación ha APROBADO → el estilo que le gusta a Jose.
@@ -289,17 +384,13 @@ async function memoriaInforme(intensivoAlumnoId: string) {
   try {
     const yo = await admin(`/rest/v1/intensivo_alumnos?select=alumno_id&id=eq.${intensivoAlumnoId}&limit=1`);
     const alumnoId = Array.isArray(yo) ? String(yo[0]?.alumno_id || "") : "";
-    const anteriores = UUID.test(alumnoId)
-      ? await admin(
-          `/rest/v1/intensivo_alumnos?select=texto_familia,texto_familia_at&alumno_id=eq.${alumnoId}&id=neq.${intensivoAlumnoId}&texto_familia=not.is.null&order=texto_familia_at.desc&limit=3`
-        )
-      : [];
+    // 26/12: el seguimiento completo (Ocio, Baby e intensivos aprobados), no solo otros intensivos.
+    const anteriores = await historialInformes(alumnoId, { intensivoAlumnoId });
     const aprobados = await admin(
       `/rest/v1/intensivo_alumnos?select=texto_familia&id=neq.${intensivoAlumnoId}&mensaje_familia=like.${encodeURIComponent('*"aprobado":true*')}&order=texto_familia_at.desc&limit=4`
     );
     return {
-      anteriores: (Array.isArray(anteriores) ? anteriores : [])
-        .map((f: any) => `(${String(f.texto_familia_at || "").slice(0, 10)}) ${String(f.texto_familia || "").slice(0, 900)}`),
+      anteriores,
       aprobados: (Array.isArray(aprobados) ? aprobados : []).map((f: any) => String(f.texto_familia || "").slice(0, 900)).filter(Boolean),
       hermanos: UUID.test(alumnoId) ? await informesHermanos(alumnoId) : [],
     };
@@ -316,7 +407,7 @@ async function redactarV2(b: any) {
   const partes = [`DATOS DE ${datos.nombre.toUpperCase()}:\n${JSON.stringify(datos, null, 2)}`];
   if (memoria.anteriores.length)
     partes.push(
-      `INFORMES ANTERIORES DE ${datos.nombre.toUpperCase()} (ya los recibió la familia): no repitas sus frases ni su forma de empezar. Si aporta, cuenta el progreso desde entonces.\n- ${memoria.anteriores.join("\n- ")}`
+      `SEGUIMIENTO DE ${datos.nombre.toUpperCase()}: informes que ya recibió la familia, del más antiguo al más reciente.\n${INSTRUCCIONES_SEGUIMIENTO}\n\n- ${memoria.anteriores.join("\n- ")}`
     );
   if (memoria.aprobados.length)
     partes.push(
@@ -373,6 +464,40 @@ async function redactarV2(b: any) {
   });
 }
 
+/**
+ * 26/12 (Jose): cada PDF que se genera para enviar queda archivado en informes_familia_enviados con
+ * el texto exacto y la foto de los datos del PDF («informe»). Ese PDF ya no se borra. Si falla el
+ * archivo, el envío sigue funcionando igual (se apunta en el registro).
+ */
+async function archivarEnvio(fila: {
+  alumno_id: string;
+  origen: "TEMPORADA" | "INTENSIVO";
+  informe_temporada_id?: string;
+  intensivo_alumno_id?: string;
+  titulo: string;
+  texto: string;
+  informe: unknown;
+  pdf_ruta: string;
+  enlace_codigo: string;
+}) {
+  try {
+    const informe = fila.informe && typeof fila.informe === "object" ? fila.informe : null;
+    const texto = String((informe as any)?.valoracion ?? fila.texto ?? "").trim();
+    await admin(`/rest/v1/informes_familia_enviados`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify({
+        ...fila,
+        texto: texto || null,
+        texto_exacto: Boolean(texto),
+        informe: informe && JSON.stringify(informe).length < 200_000 ? informe : null,
+      }),
+    });
+  } catch (e) {
+    console.error("archivarEnvio", e);
+  }
+}
+
 async function subirPdf(b: any) {
   const id = String(b?.intensivo_alumno_id || "");
   if (!UUID.test(id)) return J({ ok: false, error: "Falta el alumno del intensivo." }, 400);
@@ -381,7 +506,7 @@ async function subirPdf(b: any) {
   const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
   if (String.fromCharCode(...bytes.slice(0, 5)) !== "%PDF-") return J({ ok: false, error: "PDF no válido." }, 400);
 
-  const nombre = String(b?.nombre || "Evaluacion.pdf").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9._-]+/g, "_").slice(0, 120);
+  const nombre = String(b?.nombre || "Evaluacion.pdf").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9._-]+/g, "_").slice(0, 120);
   // Carpeta con un trozo aleatorio: la ruta no se puede adivinar.
   const ruta = `intensivo/${id}/${crypto.randomUUID().slice(0, 8)}-${nombre.endsWith(".pdf") ? nombre : `${nombre}.pdf`}`;
   await admin(`/storage/v1/object/${BUCKET}/${ruta}`, {
@@ -414,6 +539,18 @@ async function subirPdf(b: any) {
     }
   }
   if (!codigo) throw new Error("sin código corto");
+  const ia = await admin(`/rest/v1/intensivo_alumnos?select=alumno_id,texto_familia,intensivos(nombre)&id=eq.${id}&limit=1`).catch(() => []);
+  if (UUID.test(String(ia?.[0]?.alumno_id || "")))
+    await archivarEnvio({
+      alumno_id: String(ia[0].alumno_id),
+      origen: "INTENSIVO",
+      intensivo_alumno_id: id,
+      titulo: String(ia[0]?.intensivos?.nombre || "Intensivo"),
+      texto: String(ia[0]?.texto_familia || ""),
+      informe: b?.informe,
+      pdf_ruta: ruta,
+      enlace_codigo: codigo,
+    });
   return J({ ok: true, url: `${APP_URL}/?informe=${codigo}`, url_larga: larga, caduca_dias: 30 });
 }
 
@@ -487,7 +624,7 @@ VOCABULARIO TÉCNICO (09/12, Jose: «habla como una escuela española de esquí�
 - PROHIBIDO: expresiones inventadas o poco profesionales («agarrar el canto», «morder la nieve», «tumbarse», «inclinar las piernas», «cerrar los esquís»), anglicismos («carving», «skidding») y nombres de ejercicios concretos que vengan en las notas (por ejemplo «virajes en J» o «levantar el esquí interior»): cuenta la habilidad que trabajan, no el ejercicio.
 - Si un término es muy técnico, explícalo con una frase sencilla de profesor, con tus propias palabras y pensando en este niño (no uses siempre la misma explicación).
 
-NIVELES: de A (iniciación) a D; «B+» = entre B y C. Usa los niveles que vienen en los datos.
+NIVELES: de A (iniciación) a D+; «B+» = entre B y C. Usa los niveles que vienen en los datos. El nivel actual es exactamente "nivel_actual" (el mismo que la familia ve en el recuadro y en la escala de niveles del PDF): nunca escribas otro como su nivel actual. Si en un informe anterior tenía otro nivel, cuéntalo como progreso (de C+ a D), nunca lo contradigas.
 
 TÉCNICO, PROFESIONAL Y HUMANO (09/12, Jose: «muy poco humanas, se repiten como un robot»):
 - Escribe como el entrenador que lo ve cada semana y se lo cuenta a sus padres: con criterio técnico, pero con calidez y cosas vistas en la nieve, no como una ficha.
@@ -565,23 +702,11 @@ async function memoriaTemporada(alumnoId: string, temporadaId: string, tipo: str
   const vacia = { anteriores: [] as string[], aprobados: [] as string[], hermanos: [] as string[] };
   if (!UUID.test(alumnoId)) return vacia;
   try {
-    const propios = await admin(
-      `/rest/v1/informes_familia_temporada?select=tipo,texto,updated_at,temporada_id&alumno_id=eq.${alumnoId}&texto=not.is.null&order=updated_at.desc&limit=4`
-    );
-    const intensivos = await admin(
-      `/rest/v1/intensivo_alumnos?select=texto_familia,texto_familia_at&alumno_id=eq.${alumnoId}&texto_familia=not.is.null&order=texto_familia_at.desc&limit=2`
-    );
     const aprobados = await admin(
       `/rest/v1/informes_familia_temporada?select=texto&aprobado=eq.true&alumno_id=neq.${alumnoId}&order=updated_at.desc&limit=4`
     );
-    const anteriores = [
-      ...(Array.isArray(propios) ? propios : [])
-        .filter((f: any) => !(f.temporada_id === temporadaId && f.tipo === tipo))
-        .map((f: any) => `(informe ${String(f.tipo).toLowerCase()}, ${String(f.updated_at || "").slice(0, 10)}) ${String(f.texto || "").slice(0, 1000)}`),
-      ...(Array.isArray(intensivos) ? intensivos : []).map(
-        (f: any) => `(informe de intensivo, ${String(f.texto_familia_at || "").slice(0, 10)}) ${String(f.texto_familia || "").slice(0, 900)}`
-      ),
-    ];
+    // 26/12: solo lo que ya recibió la familia (aprobado), en orden, con el reto y los objetivos de entonces.
+    const anteriores = await historialInformes(alumnoId, { temporadaId, tipo });
     let ap = (Array.isArray(aprobados) ? aprobados : []).map((f: any) => String(f.texto || "").slice(0, 900)).filter(Boolean);
     if (ap.length < 2) {
       const extra = await admin(
@@ -604,7 +729,7 @@ async function redactarTemporada(b: any) {
   const partes = [`TIPO DE INFORME: ${tipo}\n\nDATOS DE ${datos.nombre.toUpperCase()}:\n${JSON.stringify(datos, null, 2)}`];
   if (memoria.anteriores.length)
     partes.push(
-      `INFORMES ANTERIORES DE ${datos.nombre.toUpperCase()} (ya los recibió la familia): no repitas sus frases ni su forma de empezar. Cuenta el progreso desde entonces.\n- ${memoria.anteriores.join("\n- ")}`
+      `SEGUIMIENTO DE ${datos.nombre.toUpperCase()}: informes que ya recibió la familia, del más antiguo al más reciente.\n${INSTRUCCIONES_SEGUIMIENTO}\n\n- ${memoria.anteriores.join("\n- ")}`
     );
   if (memoria.aprobados.length)
     partes.push(
@@ -667,7 +792,7 @@ async function subirPdfTemporada(b: any) {
   if (!base64 || base64.length > 6_000_000) return J({ ok: false, error: "PDF no válido." }, 400);
   const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
   if (String.fromCharCode(...bytes.slice(0, 5)) !== "%PDF-") return J({ ok: false, error: "PDF no válido." }, 400);
-  const inf = await admin(`/rest/v1/informes_familia_temporada?select=temporada_id&id=eq.${id}&limit=1`);
+  const inf = await admin(`/rest/v1/informes_familia_temporada?select=temporada_id,alumno_id,modalidad,tipo,texto,temporadas(nombre)&id=eq.${id}&limit=1`);
   const temporadaId = Array.isArray(inf) ? String(inf[0]?.temporada_id || "") : "";
   if (!UUID.test(temporadaId)) return J({ ok: false, error: "Guarda el informe antes de enviarlo." }, 400);
   const temp = await admin(`/rest/v1/temporadas?select=fecha_fin&id=eq.${temporadaId}&limit=1`);
@@ -675,7 +800,7 @@ async function subirPdfTemporada(b: any) {
   const fin = Array.isArray(temp) && temp[0]?.fecha_fin ? new Date(`${temp[0].fecha_fin}T23:59:59Z`).getTime() : 0;
   const expira = Math.max(fin, Date.now() + CADUCA_S * 1000);
 
-  const nombre = String(b?.nombre || "Informe.pdf").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9._-]+/g, "_").slice(0, 120);
+  const nombre = String(b?.nombre || "Informe.pdf").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9._-]+/g, "_").slice(0, 120);
   const ruta = `temporada/${id}/${crypto.randomUUID().slice(0, 8)}-${nombre.endsWith(".pdf") ? nombre : `${nombre}.pdf`}`;
   await admin(`/storage/v1/object/${BUCKET}/${ruta}`, {
     method: "POST",
@@ -697,6 +822,18 @@ async function subirPdfTemporada(b: any) {
     }
   }
   if (!codigo) throw new Error("sin código corto");
+  const f = inf[0];
+  const TIPO: Record<string, string> = { NAVIDAD: "Navidad", FINAL: "Final", PUNTUAL: "Puntual" };
+  await archivarEnvio({
+    alumno_id: String(f.alumno_id),
+    origen: "TEMPORADA",
+    informe_temporada_id: id,
+    titulo: `${f.modalidad === "BABY" ? "Mítico Baby" : "Mítico Ocio"} · ${TIPO[f.tipo] || "Informe"}${f?.temporadas?.nombre ? ` ${f.temporadas.nombre}` : ""}`,
+    texto: String(f.texto || ""),
+    informe: b?.informe,
+    pdf_ruta: ruta,
+    enlace_codigo: codigo,
+  });
   return J({ ok: true, url: `${APP_URL}/?informe=${codigo}`, expira_at: new Date(expira).toISOString() });
 }
 
@@ -706,6 +843,23 @@ async function esCron(req: Request) {
   const filas = await admin(`/rest/v1/push_internal_config_app?select=valor&clave=eq.report_reminder_cron_secret&limit=1`);
   const valor = Array.isArray(filas) ? String(filas[0]?.valor || "") : "";
   return Boolean(valor) && valor === secreto;
+}
+
+/** 26/12: coordinación abre el PDF exacto que se envió (enlace firmado de 1 hora). */
+async function pdfEnviado(b: any) {
+  const id = String(b?.enviado_id || "");
+  if (!UUID.test(id)) return J({ ok: false, error: "Informe no válido." }, 400);
+  const filas = await admin(`/rest/v1/informes_familia_enviados?select=pdf_ruta&id=eq.${id}&limit=1`);
+  const ruta = String(filas?.[0]?.pdf_ruta || "");
+  if (!ruta) return J({ ok: false, error: "No hay copia del PDF de este envío." }, 404);
+  const firmado = await admin(`/storage/v1/object/sign/${BUCKET}/${ruta}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ expiresIn: 3600 }),
+  });
+  const rel = String(firmado?.signedURL || firmado?.signedUrl || "");
+  if (!rel) return J({ ok: false, error: "No se encuentra el PDF." }, 404);
+  return J({ ok: true, url: `${U}/storage/v1${rel.startsWith("/") ? rel : `/${rel}`}` });
 }
 
 /** Borra del almacén los PDF caducados (y sus enlaces) y los antiguos sin enlace de más de 30 días. */
@@ -718,12 +872,20 @@ async function limpiar() {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ p_limite: 200 }),
   });
-  const rutas = [
+  const candidatas = [
     ...new Set([
       ...(Array.isArray(caducados) ? caducados.map((f: any) => String(f.ruta || "")) : []),
       ...(Array.isArray(huerfanos) ? huerfanos.map((f: any) => String(f.ruta || "")) : []),
     ].filter(Boolean)),
   ];
+  // 26/12: los PDF enviados se archivan y no se borran (caduca el enlace de la familia, no el archivo).
+  const archivados = new Set<string>();
+  for (let i = 0; i < candidatas.length; i += 50) {
+    const lote = candidatas.slice(i, i + 50).map((r) => `"${r.replace(/"/g, "")}"`).join(",");
+    const filas = await admin(`/rest/v1/informes_familia_enviados?select=pdf_ruta&pdf_ruta=in.(${encodeURIComponent(lote)})`);
+    (Array.isArray(filas) ? filas : []).forEach((f: any) => archivados.add(String(f.pdf_ruta)));
+  }
+  const rutas = candidatas.filter((r) => !archivados.has(r));
   if (rutas.length) {
     await admin(`/storage/v1/object/${BUCKET}`, {
       method: "DELETE",
@@ -761,6 +923,7 @@ Deno.serve(async (req) => {
     if (b?.action === "subir_pdf") return await subirPdf(b);
     if (b?.action === "redactar_temporada") return await redactarTemporada(b);
     if (b?.action === "subir_pdf_temporada") return await subirPdfTemporada(b);
+    if (b?.action === "pdf_enviado") return await pdfEnviado(b);
     return J({ ok: false, error: "Acción no reconocida." }, 400);
   } catch (e) {
     console.error("mitico-evaluacion-familia", e);

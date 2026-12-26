@@ -2,6 +2,8 @@ import { writeFileSync } from 'node:fs';
 import { EDICION_VACIA } from '../../../src/core/evaluations/familyReport';
 import {
   avisosTemporada,
+  nivelContradice,
+  nivelesEnTexto,
   datosParaIATemporada,
   informeFamiliaTemporada,
   periodoTemporada,
@@ -180,4 +182,12 @@ test('D+ con todos los focos conseguidos: objetivos de perfeccionamiento (21/12)
   equal(inf2.perfeccionamiento, undefined, 'sin perfeccionamiento');
   equal(inf2.objetivos.some((o) => o.texto === 'Disociación tronco-piernas'), false, 'no se mezcla');
   equal(inf2.kpis[3].etiqueta, 'Objetivos del nivel', 'recuadro de siempre');
+});
+
+test('temporada: avisa si el texto dice un nivel distinto del actual (21/12)', () => {
+  equal(nivelesEnTexto('Empezó la temporada en C y ya trabaja en C+. A final de mes, de B+ a C.').join('|'), 'C|C+|B+', 'niveles nombrados');
+  equal(nivelContradice('Victoria empezó la temporada en C y ya trabaja en C+ dentro de su grupo.', 'D'), 'C+', 'Victoria: dice C+ y es D');
+  equal(nivelContradice('Llegó en nivel C y hoy esquía en D.', 'D'), '', 'nombra el actual');
+  equal(nivelContradice('Enlaza virajes con ritmo propio. A final de temporada irá a más.', 'C'), '', 'sin niveles: no avisa');
+  equal(nivelContradice('Trabaja en C.', 'Iniciación'), '', 'nivel fuera de la escala: no avisa');
 });

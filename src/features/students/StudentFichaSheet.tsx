@@ -15,6 +15,7 @@ import {
 } from '../../core/reports/skillProgress';
 import { cerrarFichaAlumno, abrirFichaAlumno, useFichaAlumnoAbierta } from './studentFichaStore';
 import { InformesFamiliaTemporada } from '../informesFamilia/InformesFamiliaTemporada';
+import { BibliotecaInformes } from '../informesFamilia/BibliotecaInformes';
 import { claveMinusculas as normalizar } from '../../core/text/normalizeText';
 
 /**
@@ -181,6 +182,7 @@ export function StudentFichaSheet(props: Props) {
             onClose={() => setCartaAbierta(false)}
           />
         )}
+        <BibliotecaInformes alumnoId={alumnoId} formatDate={props.formatDate} />
         <section className="ficha-skills" aria-label="Habilidades del nivel">
           <div className="ficha-skills__title">
             <h3>{nivel ? `Habilidades de ${nombreNivel(nivel)}` : 'Habilidades'}</h3>

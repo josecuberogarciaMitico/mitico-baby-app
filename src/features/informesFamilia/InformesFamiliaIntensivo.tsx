@@ -441,7 +441,7 @@ export function InformesFamiliaIntensivo({ intensivoId, intensivo, registros, di
         setOcupado(`Creando y subiendo PDF ${++i} de ${faltanEnlace.length}…`);
         try {
           const { inf, bytes } = await pdfDe(r);
-          const url = await subirPdfFamilia(r.intensivo_alumno_id, nombreArchivoFamilia(inf.nombre, inf.modalidad), bytes);
+          const url = await subirPdfFamilia(r.intensivo_alumno_id, nombreArchivoFamilia(inf.nombre, inf.modalidad), bytes, inf);
           nuevos[r.intensivo_alumno_id] = { url, firma: firmas[r.intensivo_alumno_id], creado: Date.now() };
           setEnlaces({ ...nuevos });
           guardarLocal(CLAVE_ENLACES(intensivoId), nuevos);

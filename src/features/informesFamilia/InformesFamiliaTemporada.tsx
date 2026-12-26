@@ -474,7 +474,7 @@ export function InformesFamiliaTemporada({ modalidad, tipo, alumnos, onClose, su
         try {
           const informeId = guardados[a.alumno_id]?.id || (await guardar(a, edicionDe(a.alumno_id)));
           const { inf, bytes } = await pdfDe(a);
-          const url = await subirPdfTemporada(informeId, nombreArchivoFamilia(inf.nombre, inf.modalidad), bytes);
+          const url = await subirPdfTemporada(informeId, nombreArchivoFamilia(inf.nombre, inf.modalidad), bytes, inf);
           nuevos[a.alumno_id] = { url, firma: firmas[a.alumno_id] };
           setEnlaces({ ...nuevos });
           guardarLocal(`${k}_enlaces`, nuevos);

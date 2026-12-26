@@ -68,6 +68,27 @@ export async function guardarInformeTemporada(args: {
   return String(id || '');
 }
 
+/**
+ * 26/12 (Jose): biblioteca de informes de un alumno (Ocio, Baby e intensivos).
+ * ENVIADO = copia de lo que recibió la familia (texto exacto, datos y PDF original).
+ * SIN_COPIA = informe aprobado de antes del archivo: solo queda el texto guardado.
+ */
+export type InformeBiblioteca = {
+  id: string;
+  estado: 'ENVIADO' | 'SIN_COPIA';
+  origen: 'TEMPORADA' | 'INTENSIVO';
+  titulo: string;
+  fecha: string | null;
+  texto: string | null;
+  texto_exacto: boolean;
+  tiene_pdf: boolean;
+  informe: Record<string, unknown> | null;
+};
+
+export function cargarBibliotecaInformes(alumnoId: string) {
+  return api.rpcRows<InformeBiblioteca>('obtener_biblioteca_informes_alumno_app', { p_alumno_id: alumnoId });
+}
+
 type Respuesta = {
   ok?: boolean;
   error?: string;
@@ -117,8 +138,21 @@ function base64DeBytes(bytes: Uint8Array) {
 }
 
 /** Sube el PDF (se guarda hasta fin de temporada) y devuelve el enlace corto. */
-export async function subirPdfTemporada(informeId: string, nombre: string, bytes: Uint8Array) {
-  const r = await llamar({ action: 'subir_pdf_temporada', informe_id: informeId, nombre, pdf_base64: base64DeBytes(bytes) });
+/** 26/12: `informe` = los datos exactos con los que se hizo el PDF; se archivan con el envío. */
+export async function subirPdfTemporada(informeId: string, nombre: string, bytes: Uint8Array, informe?: object) {
+  const r = await llamar({
+    action: 'subir_pdf_temporada',
+    informe_id: informeId,
+    nombre,
+    pdf_base64: base64DeBytes(bytes),
+    ...(informe ? { informe } : {}),
+  });
+  return String(r.url || '');
+}
+
+/** 26/12: enlace (1 hora) al PDF exacto que se envió a la familia. */
+export async function urlPdfEnviado(enviadoId: string) {
+  const r = await llamar({ action: 'pdf_enviado', enviado_id: enviadoId });
   return String(r.url || '');
 }
 

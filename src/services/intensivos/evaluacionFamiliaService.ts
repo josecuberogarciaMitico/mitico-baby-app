@@ -66,12 +66,14 @@ function base64DeBytes(bytes: Uint8Array) {
 }
 
 /** Sube el PDF al almacén privado y devuelve un enlace (caduca en 180 días). */
-export async function subirPdfFamilia(intensivoAlumnoId: string, nombre: string, bytes: Uint8Array) {
+/** 26/12: `informe` = los datos exactos con los que se hizo el PDF; se archivan con el envío. */
+export async function subirPdfFamilia(intensivoAlumnoId: string, nombre: string, bytes: Uint8Array, informe?: object) {
   const r = await llamar({
     action: 'subir_pdf',
     intensivo_alumno_id: intensivoAlumnoId,
     nombre,
     pdf_base64: base64DeBytes(bytes),
+    ...(informe ? { informe } : {}),
   });
   return String(r.url || '');
 }

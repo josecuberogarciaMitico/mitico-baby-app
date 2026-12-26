@@ -252,8 +252,29 @@ export function datosParaIATemporada(args: {
   };
 }
 
+/**
+ * 21/12 (Jose: «ponía que era una C y en la hoja de niveles una D»): niveles de la escala (A-D+)
+ * que el texto nombra, como «en C+», «nivel D» o «de B+ a C». Solo letras mayúsculas detrás de
+ * esas palabras, para no confundir la preposición «A» con el nivel.
+ */
+export function nivelesEnTexto(texto: string): string[] {
+  const re = /(?:^|[^\p{L}])(?:nivel(?:es)?|en|a|al|de|del|un|una|el|su|y|o|entre|hasta|desde|como)\s+([A-D]\+?)(?![\p{L}\d])/gu;
+  return [...new Set([...String(texto || '').matchAll(re)].map((m) => m[1]))];
+}
+
+/** El texto nombra niveles pero ninguno es el actual (el que sale en el recuadro y en la escala). */
+export function nivelContradice(valoracion: string, nivelActual: string): string {
+  const actual = String(nivelActual || '').trim();
+  if (!/^[A-D]\+?$/.test(actual)) return '';
+  const nombrados = nivelesEnTexto(valoracion);
+  return nombrados.length && !nombrados.includes(actual) ? nombrados[nombrados.length - 1] : '';
+}
+
 export function avisosTemporada(informe: InformeFamilia, sesiones: number): string[] {
   const avisos: string[] = [];
+  const otro = nivelContradice(informe.valoracion, informe.nivel || '');
+  if (otro)
+    avisos.push(`El texto dice nivel ${otro} pero su nivel actual es ${informe.nivel}: pulsa «Rehacer con IA» o corrígelo`);
   if (!sesiones) avisos.push('Sin reportes en esta temporada');
   else if (sesiones < 3) avisos.push('Tiene muy pocos reportes: revisa bien el texto');
   if (sesiones && !informe.objetivos.length) avisos.push('Faltan los objetivos técnicos: pulsa «Rehacer con IA»');
