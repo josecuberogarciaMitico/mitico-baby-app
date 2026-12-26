@@ -201,6 +201,7 @@ export function HomeScreen({ ctx }: HomeScreenProps) {
               .mitico-home-session-main{min-width:0}.mitico-home-session-main strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}.mitico-home-session-main small{display:block;margin-top:4px;color:#7a8898;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
               .mitico-home-session-stat{text-align:center}.mitico-home-session-stat strong{display:block;font-size:13px}.mitico-home-session-stat small{font-size:8px;color:#7a8898}
               .mitico-home-status{padding:6px 10px;border-radius:999px;background:#ecfdf3;color:#16854a;font-size:9px;font-weight:900;white-space:nowrap;border:1px solid #d1fadf}
+              .mitico-home-status.is-pending{background:#fffaf0;color:#7a5700;border-color:#fde8a8}
               .mitico-home-stack{display:grid;gap:14px}
               .mitico-home-alerts{padding:11px 14px 14px;display:grid;gap:8px}
               .mitico-home-alert{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:11px 12px;border-radius:12px;border:1px solid #fde8a8;background:#fffaf0;color:#7a5700;font-size:11px;font-weight:800;cursor:pointer;text-align:left}
@@ -284,7 +285,11 @@ export function HomeScreen({ ctx }: HomeScreenProps) {
                         <span className="mitico-home-session-stat"><strong>{sesion.total_grupos}</strong><small>Grupos</small></span>
                         <span className="mitico-home-session-stat"><strong>{sesion.total_alumnos}</strong><small>Alumnos</small></span>
                         <span className="mitico-home-session-stat"><strong>{sesion.grupos_publicados}</strong><small>Publicados</small></span>
-                        <span className="mitico-home-status">{Number(sesion.grupos_publicados || 0) >= Number(sesion.total_grupos || 0) ? '✓ Todo OK' : 'Revisar'}</span>
+                        {Number(sesion.total_grupos || 0) === 0 ? (
+                          <span className="mitico-home-status is-pending">Sin grupos</span>
+                        ) : (
+                          <span className="mitico-home-status">{Number(sesion.grupos_publicados || 0) >= Number(sesion.total_grupos || 0) ? '✓ Todo OK' : 'Revisar'}</span>
+                        )}
                       </button>
                     );
                   })
