@@ -75,7 +75,8 @@ export async function guardarInformeTemporada(args: {
  */
 export type InformeBiblioteca = {
   id: string;
-  estado: 'ENVIADO' | 'SIN_COPIA';
+  /** RESUMEN: resumen de una temporada cerrada (va en «informe»). */
+  estado: 'ENVIADO' | 'SIN_COPIA' | 'RESUMEN';
   origen: 'TEMPORADA' | 'INTENSIVO';
   titulo: string;
   fecha: string | null;

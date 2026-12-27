@@ -4,6 +4,7 @@ import {
   urlPdfEnviado,
   type InformeBiblioteca,
 } from '../../services/intensivos/informesTemporadaService';
+import { nombreHabilidad } from '../../core/reports/skillNotes';
 
 /**
  * 26/12 (Jose): «una biblioteca de los informes que se han mandado», en la ficha del alumno.
@@ -18,6 +19,27 @@ function retoDe(f: InformeBiblioteca): { titulo: string; texto: string } | null 
   const titulo = String(r?.titulo || '').trim();
   const texto = String(r?.texto || '').trim();
   return titulo || texto ? { titulo, texto } : null;
+}
+
+function retoResumen(f: InformeBiblioteca): { titulo: string; texto: string } | null {
+  return retoDe({ ...f, informe: { reto: (f.informe as { ultimo_reto?: unknown } | null)?.ultimo_reto } });
+}
+
+/** Resumen de una temporada cerrada, en frases (26/12: se guarda al cerrar la temporada). */
+function lineasResumen(r: Record<string, unknown> | null): string[] {
+  const x = (r || {}) as {
+    nivel_inicio?: string;
+    nivel_final?: string;
+    conseguidas?: string[];
+    en_progreso?: { habilidad?: string }[];
+  };
+  const conseguidas = (Array.isArray(x.conseguidas) ? x.conseguidas : []).map(nombreHabilidad);
+  const enProgreso = (Array.isArray(x.en_progreso) ? x.en_progreso : []).map((h) => nombreHabilidad(String(h?.habilidad || ''))).filter(Boolean);
+  return [
+    x.nivel_inicio || x.nivel_final ? `Nivel: empezó en ${x.nivel_inicio || '?'} y terminó en ${x.nivel_final || '?'}.` : '',
+    conseguidas.length ? `Consiguió: ${conseguidas.join(', ')}.` : '',
+    enProgreso.length ? `Quedó en progreso: ${enProgreso.join(', ')}.` : '',
+  ].filter(Boolean);
 }
 
 export function BibliotecaInformes(props: { alumnoId: string; formatDate: (fecha: string) => string }) {
@@ -73,8 +95,25 @@ export function BibliotecaInformes(props: { alumnoId: string; formatDate: (fecha
           {!error && !filas && <p className="ficha-hint">Cargando…</p>}
           {filas && filas.length === 0 && <p className="ficha-hint">Todavía no se le ha enviado ningún informe.</p>}
           {filas?.map((f) => {
-            const reto = retoDe(f);
+            const reto = f.estado === 'RESUMEN' ? retoResumen(f) : retoDe(f);
             const enviado = f.estado === 'ENVIADO';
+            if (f.estado === 'RESUMEN')
+              return (
+                <article key={`${f.estado}-${f.id}`} className="ficha-biblioteca__item">
+                  <header>
+                    <strong>{f.titulo}</strong>
+                    {f.fecha && <span className="ficha-hint">Guardado al cerrar la temporada, el {props.formatDate(f.fecha.slice(0, 10))}</span>}
+                  </header>
+                  {lineasResumen(f.informe).map((l, i) => (
+                    <p key={i}>{l}</p>
+                  ))}
+                  {reto && (
+                    <p className="ficha-biblioteca__reto">
+                      <b>Último reto: {reto.titulo}</b> {reto.texto}
+                    </p>
+                  )}
+                </article>
+              );
             return (
               <article key={`${f.estado}-${f.id}`} className={`ficha-biblioteca__item${enviado ? '' : ' is-sin-copia'}`}>
                 <header>

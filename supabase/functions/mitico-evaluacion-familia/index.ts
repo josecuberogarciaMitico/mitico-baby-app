@@ -305,6 +305,35 @@ function lineaSeguimiento(cuando: string, que: string, texto: unknown, mensaje: 
     objetivos.length || lista.length ? `Objetivos de entonces: ${(objetivos.length ? objetivos : lista).join("; ")}` : "",
   ].filter(Boolean).join("\n  ");
 }
+/**
+ * Resumen de temporadas anteriores (Jose, 26/12: «al final de temporada guarda un resumen para cargar en
+ * la siguiente y mantener esa continuidad, sobre todo de Ocio»). Lo guarda el cierre de temporada en
+ * resumen_temporada_alumno. Si la tabla aún no existe o falla, lista vacía.
+ */
+const CURSO: Record<string, string> = { OCIO: "Mítico Ocio", BABY: "Mítico Baby", INTENSIVOS: "intensivos" };
+const habilidad = (k: unknown) => String(k || "").replace(/_/g, " ").trim();
+async function resumenesTemporadas(alumnoId: string): Promise<string[]> {
+  const filas = await admin(
+    `/rest/v1/resumen_temporada_alumno?select=modalidad,resumen,created_at,temporadas(nombre)&alumno_id=eq.${alumnoId}&order=created_at.desc&limit=4`
+  ).catch(() => []);
+  return (Array.isArray(filas) ? filas : []).reverse().map((f: any) => {
+    const r = f?.resumen && typeof f.resumen === "object" ? f.resumen : {};
+    const temporada = String(f?.temporadas?.nombre || "").trim();
+    const reto = [String(r?.ultimo_reto?.titulo || "").trim(), String(r?.ultimo_reto?.texto || "").trim()].filter(Boolean).join(": ");
+    const conseguidas = (Array.isArray(r.conseguidas) ? r.conseguidas : []).map(habilidad).filter(Boolean).slice(0, 12);
+    const enProgreso = (Array.isArray(r.en_progreso) ? r.en_progreso : [])
+      .map((h: any) => `${habilidad(h?.habilidad)}${h?.nota ? ` (nota: ${String(h.nota).replace(/\s+/g, " ").slice(0, 160)})` : ""}`)
+      .filter((x: string) => x.trim())
+      .slice(0, 8);
+    return [
+      `[Temporada anterior${temporada ? ` ${temporada}` : ""} · resumen de ${CURSO[f.modalidad] || "su curso"}]`,
+      r.nivel_inicio || r.nivel_final ? `Nivel: empezó en ${r.nivel_inicio || "?"} y terminó en ${r.nivel_final || "?"}` : "",
+      conseguidas.length ? `Consiguió: ${conseguidas.join(", ")}` : "",
+      enProgreso.length ? `Quedó en progreso: ${enProgreso.join("; ")}` : "",
+      reto ? `Último reto que recibió la familia: ${reto.slice(0, 300)}` : "",
+    ].filter(Boolean).join("\n  ");
+  });
+}
 async function historialInformes(alumnoId: string, excluir: Excluir): Promise<string[]> {
   if (!UUID.test(alumnoId)) return [];
   try {
@@ -358,7 +387,9 @@ async function historialInformes(alumnoId: string, excluir: Excluir): Promise<st
       const nombre = String(f?.intensivos?.nombre || "").trim();
       filas.push({ fecha, linea: lineaSeguimiento(fecha, `informe de intensivo${nombre ? ` «${nombre}»` : ""}`, f.texto_familia, f.mensaje_familia) });
     });
-    return filas.sort((a, b) => a.fecha.localeCompare(b.fecha)).slice(-6).map((f) => f.linea);
+    // Resumen de las temporadas anteriores (se guarda al cerrar cada temporada): va siempre primero.
+    const resumenes = await resumenesTemporadas(alumnoId);
+    return [...resumenes, ...filas.sort((a, b) => a.fecha.localeCompare(b.fecha)).slice(-6).map((f) => f.linea)];
   } catch (e) {
     console.error("historialInformes", e);
     return [];
@@ -370,7 +401,8 @@ const INSTRUCCIONES_SEGUIMIENTO = `Este informe es la continuación de los anter
 - La evolución tiene que ser lógica y coherente con lo ya dicho: no contradigas el nivel ni lo que se contó, salvo para explicar el progreso desde entonces.
 - No repitas frases, ideas, ejemplos ni la forma de empezar de esos informes, y no vuelvas a explicar lo que ya se explicó.
 - El nuevo reto es el siguiente paso lógico, no el mismo reto con otras palabras. Si el anterior sigue claramente en progreso, da un paso concreto dentro de él.
-- Si es el informe de FINAL de temporada, cierra el curso: el recorrido desde el primer informe hasta hoy y lo que conviene trabajar la próxima temporada.`;
+- Si es el informe de FINAL de temporada, cierra el curso: el recorrido desde el primer informe hasta hoy y lo que conviene trabajar la próxima temporada.
+- Si hay un «resumen de temporada anterior», es de dónde viene: en el primer informe de la temporada nueva, enlaza con cómo la terminó (nivel, lo que consiguió y su último reto), sin repetirlo entero.`;
 
 /**
  * Memoria (03/12, Jose: «que tenga memoria de los niños y de lo que puso para no repetir»):
