@@ -13,8 +13,8 @@ const api = createSupabaseRestClient({
   getAccessToken: obtenerAccessTokenSupabaseApp,
 });
 
-export function cargarListaAutomatica() {
-  return api.rpcJson<ListaAutomatica>('lista_automatica_app', {});
+export function cargarListaAutomatica(desde?: string, hasta?: string) {
+  return api.rpcJson<ListaAutomatica>('lista_automatica_app', desde && hasta ? { p_desde: desde, p_hasta: hasta } : {});
 }
 
 /** Solo lectura: apuntados en AimHarder que no están en su intensivo. */

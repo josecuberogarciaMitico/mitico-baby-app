@@ -1,0 +1,21 @@
+.ah-ap { display: grid; gap: 8px; margin: 14px 16px 0; }
+.ah-ap h4 { margin: 0; font-size: 14px; color: #334155; }
+.ah-ap details { border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; }
+.ah-ap summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 8px 14px; cursor: pointer; list-style: none; }
+.ah-ap summary::-webkit-details-marker { display: none; }
+.ah-ap summary > span { min-width: 0; }
+.ah-ap summary small { display: block; color: #64748b; font-size: 13px; }
+.ah-ap summary b { flex: none; color: #0f172a; }
+.ah-ap summary b::after { content: ' ▾'; color: #64748b; }
+.ah-ap details[open] summary b::after { content: ' ▴'; }
+.ah-lista { padding: 0 14px 10px; }
+.ah-lista h5 { margin: 0; padding: 8px 0 4px; font-size: 13px; color: #166534; }
+.ah-lista--espera h5 { color: #b45309; }
+.ah-lista--cancelado h5 { color: #b91c1c; }
+.ah-lista ul { margin: 0; padding: 0; list-style: none; }
+.ah-lista li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding: 5px 0; border-top: 1px solid #eef2f7; font-size: 15px; }
+.ah-lista li span { min-width: 0; overflow-wrap: anywhere; }
+.ah-lista--cancelado li span { color: #64748b; text-decoration: line-through; }
+.ah-lista li small { margin-left: auto; color: #64748b; font-size: 13px; }
+.ah-lista li em { padding: 2px 8px; border-radius: 999px; background: #fef3c7; color: #92400e; font-size: 12px; font-style: normal; font-weight: 700; }
+.ah-ap details p { margin: 0; padding: 0 14px 12px; color: #64748b; }

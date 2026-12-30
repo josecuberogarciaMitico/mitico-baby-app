@@ -1,5 +1,5 @@
 import {
-  minutosLectura, sesionesConAltaPendiente, textoDesde, textoMinutos, trasElCierre, turnosAtrasados, type TurnoLista,
+  apuntadosDelDia, minutosLectura, resumenTurno, sesionesConAltaPendiente, textoCuando, textoDesde, textoLeido, textoMinutos, trasElCierre, turnosAtrasados, type TurnoLista,
 } from '../../../src/features/agenda/listaAutomaticaLogic';
 
 function equal<T>(actual: T, expected: T, label: string) {
@@ -39,4 +39,20 @@ test('altas: solo Baby, desde hoy y con niños nuevos', () => {
   const r = sesionesConAltaPendiente([s('2026-12-30', 'Baby', 1), s('2026-12-30', 'Ocio', 1), s('2026-12-28', 'Baby', 1), s('2026-12-30', 'Baby', 0)], '2026-12-29');
   equal(r.length, 1, 'turnos');
   equal(r[0].fin, '11:30', 'hora');
+});
+
+test('apuntados: solo los de ese día, ya leídos y por hora', () => {
+  const dia = (hora: string, fecha: string, leidoAt: string | null): TurnoLista => ({ ...t(leidoAt), hora, fecha });
+  const r = apuntadosDelDia([dia('12:00', '2027-01-03', 'x'), dia('09:45', '2027-01-03', 'x'), dia('16:00', '2027-01-03', null), dia('09:45', '2027-01-02', 'x')], '2027-01-03');
+  equal(r.map((x) => x.hora).join(), '09:45,12:00', 'turnos');
+  equal(apuntadosDelDia(null, '2027-01-03').length, 0, 'sin datos');
+  equal(textoLeido('2026-12-29T11:55:00Z', Date.parse('2026-12-29T12:00:00Z')), 'Leído hace 5 min', 'hora');
+});
+
+test('resumen del turno: solo lo que hay', () => {
+  const n = (invitado: boolean) => ({ nombre: 'TEST', invitado, nuevo: false });
+  equal(resumenTurno({ ...t('x'), ninos: [n(true), n(false)], cancelados: [{ nombre: 'TEST', invitado: false, cuando: null }] }), '1 invitado · 1 cancelado', 'uno y uno');
+  equal(resumenTurno(t('x')), '', 'nada');
+  equal(textoCuando('2026-12-27T20:21'), '27/12 20:21', 'cuándo');
+  equal(textoCuando(null), '', 'sin fecha');
 });

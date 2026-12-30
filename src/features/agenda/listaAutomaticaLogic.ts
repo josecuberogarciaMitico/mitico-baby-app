@@ -16,6 +16,10 @@ export type TurnoLista = {
   leidoAt: string | null;
   error: string | null;
   apuntados: number;
+  /** Quiénes son. Falta si el servidor aún no lo manda. */
+  ninos?: { nombre: string; invitado: boolean; nuevo: boolean }[];
+  /** Cancelaron y no han vuelto a reservar. `cuando` ya viene en hora de Madrid. */
+  cancelados?: { nombre: string; invitado: boolean; cuando: string | null }[];
   espera: EsperaTurno[];
 };
 export type CambioLista = {
@@ -49,6 +53,34 @@ export function minutosLectura(turnos: TurnoLista[], ahoraMs: number): number | 
 
 export function textoMinutos(min: number) {
   return min < 1 ? 'ahora mismo' : min < 90 ? `hace ${min} min` : `hace ${Math.round(min / 60)} h`;
+}
+
+/** Turnos de un día que ya se han leído en AimHarder, por hora. */
+export function apuntadosDelDia(turnos: TurnoLista[] | null, fecha: string): TurnoLista[] {
+  return (turnos || [])
+    .filter((t) => t.fecha === fecha.slice(0, 10) && t.leidoAt)
+    .sort((a, b) => a.hora.localeCompare(b.hora) || a.modalidad.localeCompare(b.modalidad));
+}
+
+/** «2 invitados · 1 en espera · 1 cancelado»: solo lo que hay. */
+export function resumenTurno(t: TurnoLista) {
+  const inv = (t.ninos || []).filter((n) => n.invitado).length;
+  const can = (t.cancelados || []).length;
+  return [
+    inv && `${inv} ${inv === 1 ? 'invitado' : 'invitados'}`,
+    t.espera.length && `${t.espera.length} en espera`,
+    can && `${can} ${can === 1 ? 'cancelado' : 'cancelados'}`,
+  ].filter(Boolean).join(' · ');
+}
+
+/** 2026-12-29T20:21 → 29/12 20:21 */
+export function textoCuando(cuando: string | null) {
+  const m = String(cuando || '').match(/^\d{4}-(\d{2})-(\d{2})T(\d{2}:\d{2})/);
+  return m ? `${m[2]}/${m[1]} ${m[3]}` : '';
+}
+
+export function textoLeido(leidoAt: string | null, ahoraMs: number) {
+  return leidoAt ? `Leído ${textoMinutos(Math.max(0, Math.round((ahoraMs - Date.parse(leidoAt)) / MIN)))}` : '';
 }
 
 /** ¿Se apuntó después del cierre (martes de esa semana, 13:00)? `desde` ya viene en hora de Madrid. */

@@ -49,6 +49,8 @@ import { RepetidosSemanaAviso } from './RepetidosSemanaAviso';
 import { avisoRatioGrupoBaby, nivelesDe } from './dividirGrupoLogic';
 import { CifrasSesionAgenda, GruposTableroAgenda, PublicarListaAgenda, VentanaAjustesTablero, nombreTablero, type GrupoPublicarFila, type GrupoTablero, type ControlesGrupoTablero, type SelectTablero, type AccionGrupoTablero } from './GruposTableroAgenda';
 import { PreparadosGrandeAviso } from './PreparadosGrandeAviso';
+import { ApuntadosAimHarder, useApuntadosSemana } from './ApuntadosAimHarder';
+import { apuntadosDelDia } from './listaAutomaticaLogic';
 import { PacoAimHarderResumen } from './PacoAimHarderResumen';
 import { avisoCompartirPunto, opcionesPuntoEncuentro, textoOpcionPunto } from './puntosEncuentroLogic';
 import type { SesionPlan } from './sinColocarPlanner';
@@ -580,6 +582,13 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
     cambiarSemanaTrabajoApp(v.semana);
   }
   const [refrescoAgenda, setRefrescoAgenda] = useState(0);
+  // 30/12 (Jose): apuntados de AimHarder de la semana, a la vista sin cargar el listado.
+  const apuntadosSemana = useApuntadosSemana(
+    pantalla === 'agenda' && Boolean(esCoordinadorApp),
+    semanaAgendaActiva || '',
+    semanaAgendaActiva ? addIsoDays(semanaAgendaActiva, 6) : '',
+    refrescoAgenda
+  );
   const [disponibilidadTablero, setDisponibilidadTablero] = useState<FilaDisponibilidad[]>([]);
   // Niños sin colocar: el contador sale aquí y la tabla en SinColocarPanel.
   const [verSinColocarSemana, setVerSinColocarSemana] = useState(false);
@@ -1796,7 +1805,11 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                               {fechaAgendaDiaCorta(dia.fecha)}
                             </span>
                             <span className="ag-dia-resumen">
-                              {estado === 'vacio' ? 'Sin sesiones' : resumen.texto}
+                              {estado === 'vacio'
+                                ? ((n) => (n > 0 ? `${n} apuntados` : 'Sin sesiones'))(
+                                    apuntadosDelDia(apuntadosSemana, dia.fecha).reduce((t, x) => t + x.apuntados, 0)
+                                  )
+                                : resumen.texto}
                             </span>
                           </button>
                         );
@@ -1824,6 +1837,8 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                           return t ? <p className="ag-pistas ag-pistas--dia">⛷️ Pista: {t}</p> : null;
                         })()}
                       </header>
+
+                      <ApuntadosAimHarder turnos={apuntadosSemana} fecha={diaActivo.fecha} />
 
                       {(() => {
                         const columnas = columnasDelDia(
