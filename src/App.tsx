@@ -3729,12 +3729,24 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
       `No tenéis que conocer su nivel: son 8 preguntas de respuesta cerrada sobre lo que le habéis visto hacer y se tarda aproximadamente 2 minutos.\n\n` +
       `${enlace}\n\nMuchas gracias.`;
 
+    // 30/12 (Jose): el iPhone solo deja abrir WhatsApp en el mismo toque. Antes se
+    // esperaba al servidor y lo bloqueaba, pero el test ya quedaba como enviado.
+    const marcar = () => ejecutarFuncion('marcar_alta_nivel_enviada_app', { p_id: alta.id });
+    const alVolverDeWhatsapp = async () => {
+      await new Promise((listo) => window.setTimeout(listo, 1000));
+      if (document.hidden) {
+        await new Promise((listo) => document.addEventListener('visibilitychange', listo, { once: true }));
+      }
+    };
+    const marcada = marcar();
+    window.open(`https://wa.me/${telefono}?text=${encodeURIComponent(texto)}`, '_blank');
     try {
-      await ejecutarFuncion('marcar_alta_nivel_enviada_app', { p_id: alta.id });
+      // Al pasar a WhatsApp el iPhone puede cortar la conexión: se repite al volver.
+      await marcada.catch(() => alVolverDeWhatsapp().then(marcar));
+      await alVolverDeWhatsapp();
       await cargarAltasNivelInicial();
-      window.open(`https://wa.me/${telefono}?text=${encodeURIComponent(texto)}`, '_blank');
     } catch (err: any) {
-      setError(err?.message || 'No se pudo preparar el envío por WhatsApp.');
+      setError(err?.message || 'WhatsApp se ha abierto, pero no he podido apuntar el envío.');
     }
   }
 
