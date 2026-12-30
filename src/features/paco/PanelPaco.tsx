@@ -2,11 +2,12 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { dejarCanceladoAimHarder, dejarRepetidoSemana, quitarCanceladoAimHarder, quitarRepetidoSemana } from '../../services/aimharder/canceladosAimHarderService';
 import type { CanceladoAimHarder } from '../agenda/canceladosAimHarderLogic';
-import { minutosLectura, textoCuando, textoMinutos, trasElCierre, turnosAtrasados, type TurnoLista } from '../agenda/listaAutomaticaLogic';
+import { fueraDelTurno, minutosLectura, textoCuando, textoLeido, textoMinutos, trasElCierre, turnosAtrasados, type TurnoLista } from '../agenda/listaAutomaticaLogic';
 import { consejoRepetido, type NinoRepetido, type TurnoRepetido } from '../agenda/repetidosSemanaLogic';
 import {
   altasDeLaSemana,
   canceladosDelPanel,
+  claveTurno,
   cuantos,
   esperaDelPanel,
   invitadosDelPanel,
@@ -16,6 +17,8 @@ import {
   tituloTurno,
   turnosDelPanel,
   type BloqueTurno,
+  type FilaCancelado,
+  type FilaEspera,
   type SinTest,
   type TurnoAbierto,
 } from './panelPacoLogic';
@@ -116,6 +119,8 @@ function lectura(turnos: TurnoLista[] | null, vistos: TurnoLista[]): { texto: st
 
 export function PanelPaco({ datos, trabajo, sinTest = [], abierto, soloLectura, onCambios, onEncajar, onIrAltas }: Props) {
   const [hoja, setHoja] = useState<string | null>(null);
+  /** Turno elegido en el listado. */
+  const [elegido, setElegido] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [mensaje, setMensaje] = useState<{ texto: string; mal: boolean } | null>(null);
 
@@ -137,10 +142,15 @@ export function PanelPaco({ datos, trabajo, sinTest = [], abierto, soloLectura, 
     repetidos: repetidos.length,
     grande: preparados.length,
   };
-  const asuntos = (Object.keys(NOMBRE) as Asunto[]).filter((a) => numero[a] > 0);
+  // En la semana salen siempre, aunque estén a cero: si desaparecen, no se sabe dónde mirar.
+  const asuntos = (Object.keys(NOMBRE) as Asunto[]).filter((a) => !abierto || numero[a] > 0);
+  /** Sin lectura no se puede decir «0»: sería mentira. */
+  const sinLeer: Partial<Record<Asunto, boolean>> = { cancelados: !datos?.turnos, espera: !datos?.turnos, invitados: !datos?.turnos, repetidos: !datos?.repetidos, grande: !datos?.preparados };
   const estado = lectura(datos?.turnos || null, vistos);
   const paso = trabajo?.pasos.find((p) => p.clave === hoja);
   const asunto = asuntos.find((a) => a === hoja);
+  const turnoLista = vistos.find((t) => claveTurno(t) === elegido) || vistos[0];
+  const listado = hoja === 'listado' && Boolean(turnoLista);
 
   const abrir = (clave: string) => {
     setMensaje(null);
@@ -190,6 +200,125 @@ export function PanelPaco({ datos, trabajo, sinTest = [], abierto, soloLectura, 
     });
   }
 
+  // Las mismas filas en las fichas y en el listado del turno.
+  const filaCancelado = (f: FilaCancelado) => (
+    <>
+      <b className={f.dentro ? '' : 'ppl-tachado'}>{f.nombre}</b>
+      {f.invitado && <em>Invitado</em>}
+      <small>
+        {[
+          f.cuando ? `Canceló el ${textoCuando(f.cuando.replace(' ', 'T'))}` : 'Canceló',
+          f.fila ? (f.fila.grupo ? `sigue en ${f.fila.grupo}${f.fila.grupo_publicado ? ', publicado' : ''}` : 'sigue en el turno, sin grupo') : f.dentro === false ? 'ya no está en el turno' : f.dentro ? 'sigue en el turno' : '',
+          f.fila?.protegido ? 'tiene asistencia o reporte y no se puede quitar' : '',
+        ].filter(Boolean).join(' · ')}
+      </small>
+      {f.fila && !soloLectura && (
+        <div className="ppl-botones">
+          {!f.fila.protegido && <button type="button" className="ppl-quitar" disabled={ocupado} onClick={() => void quitar([f.fila as CanceladoAimHarder])}>Quitar</button>}
+          <button
+            type="button"
+            disabled={ocupado}
+            onClick={() => void hacer(async () => {
+              const fila = f.fila as CanceladoAimHarder;
+              await dejarCanceladoAimHarder(fila.sesion_id, fila.alumno_id);
+              return `${f.nombre} se queda en el turno.`;
+            }, false)}
+          >
+            Viene igualmente
+          </button>
+        </div>
+      )}
+    </>
+  );
+
+  const filaEspera = (n: FilaEspera, b: BloqueTurno<FilaEspera>) => (
+    <>
+      <b>{n.nombre}</b>
+      {n.invitado && <em>Invitado</em>}
+      <small>
+        {n.sinMeter
+          ? 'Tiene plaza en AimHarder, pero falta en este turno'
+          : [n.desde ? `Desde el ${textoCuando(n.desde)}` : 'En espera', trasElCierre(b.turno.fecha, n.desde) ? 'después del cierre' : ''].filter(Boolean).join(' · ')}
+      </small>
+      {n.invitado && <Motivo motivo={n.motivo} />}
+      {n.puestoEn ? (
+        <small className="ppl-hecho">
+          {n.puestoEn.mismo ? 'Ya está en este turno. Falta darle la plaza en AimHarder.' : `Ya está en ${tituloTurno(n.puestoEn)}. Falta cambiarlo en AimHarder.`}
+        </small>
+      ) : (
+        b.sesionId && !soloLectura && (
+          <div className="ppl-botones">
+            <button type="button" className="ppl-si" onClick={() => salir(() => onEncajar({ sesionId: b.sesionId as string, fecha: b.turno.fecha, nombre: n.nombre }))}>Ver dónde encaja</button>
+          </div>
+        )
+      )}
+    </>
+  );
+
+  /** Todo lo que hay en AimHarder de un turno: apuntados, espera y cancelados. */
+  function contenidoListado(t: TurnoLista) {
+    const clave = claveTurno(t);
+    const enEspera = espera.find((b) => b.clave === clave);
+    const esperan = enEspera?.filas.filter((n) => !n.sinMeter) || [];
+    const fuera = cancelados.find((b) => b.clave === clave)?.filas || [];
+    const ninos = t.ninos || [];
+    const faltan = new Set(fueraDelTurno(t));
+    return (
+      <>
+        {!abierto && (
+          <div className="ppl-elegir" role="group" aria-label="Turno">
+            {vistos.map((x) => {
+              const [dia, hora, modalidad] = tituloTurno(x).split(' · ');
+              const suya = claveTurno(x);
+              return (
+                <button key={suya} type="button" aria-pressed={suya === clave} onClick={() => setElegido(suya)}>
+                  <small>{dia.replace(/^(\p{L}{3})\p{L}*/u, '$1')}</small>
+                  <b>{hora}</b>
+                  <small>{modalidad}</small>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {!t.leidoAt ? (
+          <p className="ppl-ojo">Este turno todavía no se ha leído en AimHarder.</p>
+        ) : (
+          <>
+            <dl className="ppl-cuentas">
+              <div className="ppl-c-ok"><dt>Apuntados</dt><dd>{t.apuntados}</dd></div>
+              <div className="ppl-a-invitados"><dt>Invitados</dt><dd>{ninos.filter((n) => n.invitado).length}</dd></div>
+              <div className="ppl-a-espera"><dt>En espera</dt><dd>{esperan.length}</dd></div>
+              <div className="ppl-a-cancelados"><dt>Cancelados</dt><dd>{fuera.length}</dd></div>
+            </dl>
+            <p className="ppl-leido">{textoLeido(t.leidoAt, Date.now())}</p>
+            {enEspera && esperan.length > 0 && (
+              <section><h5>En espera</h5><ul>{esperan.map((n, i) => <li key={`${n.nombre}|${i}`}>{filaEspera(n, enEspera)}</li>)}</ul></section>
+            )}
+            {fuera.length > 0 && (
+              <section><h5>Cancelados</h5><ul>{fuera.map((f, i) => <li key={`${f.nombre}|${i}`}>{filaCancelado(f)}</li>)}</ul></section>
+            )}
+            {ninos.length > 0 && (
+              <section>
+                <h5>Apuntados</h5>
+                <ul>
+                  {ninos.map((n, i) => (
+                    <li key={`${n.nombre}|${i}`}>
+                      <b>{n.nombre}</b>
+                      {n.nuevo && <em>Nuevo</em>}
+                      {n.invitado && <em>Invitado</em>}
+                      {n.invitado && <Motivo motivo={n.motivo} />}
+                      {faltan.has(n) && <small className="ppl-ojo">Falta en el turno de la app</small>}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </>
+        )}
+      </>
+    );
+  }
+
   function contenido(p: Asunto): ReactNode {
     if (p === 'cancelados')
       return (
@@ -207,35 +336,7 @@ export function PanelPaco({ datos, trabajo, sinTest = [], abierto, soloLectura, 
           <Turnos
             bloques={cancelados}
             clave={(f) => f.nombre}
-            fila={(f) => (
-              <>
-                <b className={f.dentro ? '' : 'ppl-tachado'}>{f.nombre}</b>
-                {f.invitado && <em>Invitado</em>}
-                <small>
-                  {[
-                    f.cuando ? `Canceló el ${textoCuando(f.cuando.replace(' ', 'T'))}` : 'Canceló',
-                    f.fila ? (f.fila.grupo ? `sigue en ${f.fila.grupo}${f.fila.grupo_publicado ? ', publicado' : ''}` : 'sigue en el turno, sin grupo') : f.dentro === false ? 'ya no está en el turno' : f.dentro ? 'sigue en el turno' : '',
-                    f.fila?.protegido ? 'tiene asistencia o reporte y no se puede quitar' : '',
-                  ].filter(Boolean).join(' · ')}
-                </small>
-                {f.fila && !soloLectura && (
-                  <div className="ppl-botones">
-                    {!f.fila.protegido && <button type="button" className="ppl-quitar" disabled={ocupado} onClick={() => void quitar([f.fila as CanceladoAimHarder])}>Quitar</button>}
-                    <button
-                      type="button"
-                      disabled={ocupado}
-                      onClick={() => void hacer(async () => {
-                        const fila = f.fila as CanceladoAimHarder;
-                        await dejarCanceladoAimHarder(fila.sesion_id, fila.alumno_id);
-                        return `${f.nombre} se queda en el turno.`;
-                      }, false)}
-                    >
-                      Viene igualmente
-                    </button>
-                  </div>
-                )}
-              </>
-            )}
+            fila={filaCancelado}
           />
         </>
       );
@@ -244,29 +345,7 @@ export function PanelPaco({ datos, trabajo, sinTest = [], abierto, soloLectura, 
         <Turnos
           bloques={espera}
           clave={(n) => n.nombre}
-          fila={(n, b) => (
-            <>
-              <b>{n.nombre}</b>
-              {n.invitado && <em>Invitado</em>}
-              <small>
-                {n.sinMeter
-                  ? 'Tiene plaza en AimHarder, pero falta en este turno'
-                  : [n.desde ? `Desde el ${textoCuando(n.desde)}` : 'En espera', trasElCierre(b.turno.fecha, n.desde) ? 'después del cierre' : ''].filter(Boolean).join(' · ')}
-              </small>
-              {n.invitado && <Motivo motivo={n.motivo} />}
-              {n.puestoEn ? (
-                <small className="ppl-hecho">
-                  {n.puestoEn.mismo ? 'Ya está en este turno. Falta darle la plaza en AimHarder.' : `Ya está en ${tituloTurno(n.puestoEn)}. Falta cambiarlo en AimHarder.`}
-                </small>
-              ) : (
-                b.sesionId && !soloLectura && (
-                  <div className="ppl-botones">
-                    <button type="button" className="ppl-si" onClick={() => salir(() => onEncajar({ sesionId: b.sesionId as string, fecha: b.turno.fecha, nombre: n.nombre }))}>Ver dónde encaja</button>
-                  </div>
-                )
-              )}
-            </>
-          )}
+          fila={filaEspera}
         />
       );
     if (p === 'invitados')
@@ -347,7 +426,7 @@ export function PanelPaco({ datos, trabajo, sinTest = [], abierto, soloLectura, 
   }
 
   const parte = trabajo?.total ? trabajo.listos / trabajo.total : 0;
-  const nadaDeNinos = !asuntos.length && !mensajes.length;
+  const nadaDeNinos = Boolean(abierto) && !asuntos.length && !mensajes.length;
 
   return (
     <section className={`ppl${abierto ? ' ppl--turno' : ''}`} aria-label={abierto ? 'Niños de este turno' : 'La semana'}>
@@ -404,21 +483,27 @@ export function PanelPaco({ datos, trabajo, sinTest = [], abierto, soloLectura, 
           {asuntos.length > 0 && (
             <div className="ppl-asuntos">
               {asuntos.map((a) => (
-                <button key={a} type="button" className={`ppl-a-${a}`} onClick={() => abrir(a)}>
+                <button key={a} type="button" className={`ppl-a-${a}${numero[a] ? '' : ' ppl-cero'}`} disabled={!numero[a]} onClick={() => abrir(a)}>
                   <i><Icono d={DIBUJO[a]} /></i>
-                  <b>{numero[a]}</b>
+                  <b>{!numero[a] && sinLeer[a] ? '–' : numero[a]}</b>
                   <span>{NOMBRE[a]}</span>
                 </button>
               ))}
             </div>
           )}
-          {/* Sin lectura no se puede decir «nada»: sería mentira. */}
           {nadaDeNinos && vistos.length > 0 && <p className="ppl-nada">Nadie cancelado, en espera ni por revisar.</p>}
+          {vistos.length > 0 && (
+            <button type="button" className="ppl-abrir-listado" onClick={() => abrir('listado')}>
+              <Icono d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />
+              <span><b>{abierto ? 'Listado del turno' : 'Listado de cada turno'}</b>Apuntados, espera y cancelados</span>
+              <Icono d="m9 6 6 6-6 6" />
+            </button>
+          )}
         </div>
       )}
 
-      {(paso || asunto || (hoja && mensaje)) && (
-        <Hoja titulo={paso ? `${paso.nombre}: ${paso.cuantos} ${paso.unidad}` : asunto ? NOMBRE[asunto] : 'Hecho'} onCerrar={() => setHoja(null)}>
+      {(paso || asunto || listado || (hoja && mensaje)) && (
+        <Hoja titulo={paso ? `${paso.nombre}: ${paso.cuantos} ${paso.unidad}` : asunto ? NOMBRE[asunto] : listado ? (abierto ? tituloTurno(turnoLista) : 'Listado de cada turno') : 'Hecho'} onCerrar={() => setHoja(null)}>
           {mensaje && <p className={mensaje.mal ? 'ppl-mal' : 'ppl-bien'} role="status">{mensaje.texto}</p>}
           {paso && (
             <ul className="ppl-turnos">
@@ -433,6 +518,7 @@ export function PanelPaco({ datos, trabajo, sinTest = [], abierto, soloLectura, 
             </ul>
           )}
           {asunto && contenido(asunto)}
+          {listado && contenidoListado(turnoLista)}
         </Hoja>
       )}
     </section>

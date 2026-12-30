@@ -52,6 +52,26 @@
 .ppl-a-altas { --color: #6d3fc0; --fondo: #f2ecfc; }
 .ppl-a-repetidos { --color: #475569; --fondo: #eef2f6; }
 .ppl-a-grande { --color: #047857; --fondo: #e5f5ee; }
+/* A cero se quedan en su sitio, apagadas */
+.ppl .ppl-asuntos button.ppl-cero { background: #f4f6f8; color: #526072; opacity: 1; }
+.ppl-cero i { background: #dde4ea; color: #526072; }
+
+/* El listado de AimHarder, turno a turno */
+.ppl button.ppl-abrir-listado { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; margin-top: 12px; padding: 10px 14px; border: 0; border-radius: 18px; background: #083b4d; color: #cfe5e6; font-size: 13px; text-align: left; }
+.ppl-abrir-listado span { flex: 1; min-width: 0; }
+.ppl-abrir-listado b { display: block; color: #fff; font-size: 16px; }
+.ppl-elegir { display: flex; gap: 8px; margin: 0 -14px 12px; padding: 2px 14px; overflow-x: auto; scrollbar-width: none; }
+.ppl-elegir::-webkit-scrollbar { display: none; }
+.ppl-lista .ppl-elegir button { flex: none; min-width: 84px; padding: 8px 12px; border-radius: 16px; background: #fff; }
+.ppl-elegir b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.ppl-lista .ppl-elegir button[aria-pressed='true'] { background: #083b4d; color: #fff; }
+.ppl-elegir button[aria-pressed='true'] small { color: #cfe5e6; }
+.ppl-cuentas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.ppl-cuentas div { display: flex; flex-direction: column-reverse; align-items: center; padding: 10px 2px; border-radius: 16px; background: var(--fondo); }
+.ppl-cuentas dt { font-size: 12px; font-weight: 700; }
+.ppl-cuentas dd { margin: 0; color: var(--color); font-size: 23px; font-weight: 850; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.ppl-c-ok { --color: #047857; --fondo: #e5f5ee; }
+.ppl-lista .ppl-leido { margin: 6px 4px 14px; color: #526072; font-size: 13px; }
 
 /* Dentro de un turno: solo los niños */
 .ppl--turno { margin: 12px 0; }
