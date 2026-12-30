@@ -1,13 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { CanceladosAimHarderAviso } from '../features/agenda/CanceladosAimHarderAviso';
-import { PreparadosGrandeAviso } from '../features/agenda/PreparadosGrandeAviso';
-import { RepetidosSemanaAviso } from '../features/agenda/RepetidosSemanaAviso';
 import { minutosLectura, textoDesde, textoMinutos, trasElCierre, turnosAtrasados, type ListaAutomatica } from '../features/agenda/listaAutomaticaLogic';
 import { etiquetaTurno } from '../features/agenda/canceladosAimHarderLogic';
 import { SessionPlanButton } from '../features/dashboard/SessionPlanTable';
 import { sesionDeClaveAviso } from '../features/dashboard/sessionPlanLogic';
 import { IntensivosNuevosAviso } from '../features/intensivos/IntensivosNuevosAviso';
 import { PacoAjustesAvisos } from '../features/paco/PacoAjustesAvisos';
+import { PacoBajas } from '../features/paco/PacoBajas';
+import { PacoPreparados } from '../features/paco/PacoPreparados';
+import { PacoRepetidos } from '../features/paco/PacoRepetidos';
 import { pedirEncaje } from '../features/paco/encajeEspera';
 import { abrirChatPaco } from '../features/paco/pacoEventos';
 import { quitarAvisosDeLaVista, refrescarPaco, resumenPaco, usePacoPendientes, type PacoPendientes } from '../features/paco/pacoPendientes';
@@ -15,14 +15,12 @@ import { tituloPaco, tituloTurno, type SeccionPaco, type TurnoEspera } from '../
 import { botonesDeAvisoPaco } from '../features/pacoAcciones/pacoAvisosAutomaticosLogic';
 import { marcarAvisosLeidos, type AvisoPaco } from '../lib/avisosPacoClient';
 import type { PacoChoice } from '../lib/pacoClient';
-import { nombreChat } from './WhatsAppBandeja';
-import { WhatsAppParaAprobar } from './WhatsAppParaAprobar';
 import '../features/paco/PacoPantalla.css';
 
 // 30/12/2026 (Jose): Paco tiene su propia pantalla. Una línea por asunto; se abre al
 // tocarla. Los avisos no se dan por leídos hasta que Jose pulsa «Visto».
 
-type Destino = 'agenda' | 'administracion' | 'bandejaWhatsapp' | 'disponibilidad';
+type Destino = 'agenda' | 'administracion' | 'disponibilidad';
 type Props = {
   jefe: boolean;
   soloLectura: boolean;
@@ -198,17 +196,14 @@ export function PacoPantalla({ jefe, soloLectura, semanaInicio, onIr, onAnadirIn
     const t = espera.find((x) => `t:${x.clave}` === abierto);
     titulo = t?.titulo || 'Lista de espera';
     cuerpo = t ? <NinosEnEspera turno={t} soloLectura={soloLectura} onEncajar={(n) => encajar(t, n)} /> : nada;
-  } else if (abierto === 'mensajes') {
-    titulo = 'Mensajes de familias';
-    cuerpo = <WhatsAppParaAprobar chats={p.chats} nombreDe={nombreChat} onVerChat={() => onIr('bandejaWhatsapp')} onCerrar={() => abrir(null)} onContestado={() => void alCambiar()} />;
   } else if (abierto === 'bajas') {
     titulo = 'Bajas y repetidos';
     cuerpo = (
       <>
         {p.cancelados === null && <p className="pp-error">No he podido comprobar las bajas de AimHarder.</p>}
         {p.cancelados === 0 && p.repetidos === 0 && nada}
-        <CanceladosAimHarderAviso hoyIso={hoyMadrid()} soloLectura={soloLectura} onCambios={alCambiar} />
-        <RepetidosSemanaAviso hoyIso={hoyMadrid()} soloLectura={soloLectura} onCambios={alCambiar} />
+        <PacoBajas hoyIso={hoyMadrid()} soloLectura={soloLectura} onCambios={alCambiar} />
+        <PacoRepetidos hoyIso={hoyMadrid()} soloLectura={soloLectura} onCambios={alCambiar} />
       </>
     );
   } else if (abierto === 'altas') {
@@ -231,7 +226,7 @@ export function PacoPantalla({ jefe, soloLectura, semanaInicio, onIr, onAnadirIn
     );
   } else if (abierto === 'grande') {
     titulo = 'Preparados para pista grande';
-    cuerpo = <PreparadosGrandeAviso semanaInicio={semanaInicio} />;
+    cuerpo = <PacoPreparados semanaInicio={semanaInicio} />;
   } else if (abierto === 'ajustes') {
     titulo = 'Ajustes de Paco';
     cuerpo = <PacoAjustesAvisos />;
@@ -289,7 +284,7 @@ export function PacoPantalla({ jefe, soloLectura, semanaInicio, onIr, onAnadirIn
         </div>
       </div>
 
-      <div className={`pp-detalle${abierto === 'mensajes' ? ' pp-detalle--mensajes' : ''}`}>
+      <div className="pp-detalle">
         {abierto ? (
           <>
             <header className="pp-cabecera">

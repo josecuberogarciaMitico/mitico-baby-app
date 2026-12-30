@@ -49,6 +49,15 @@ export function esperaPorTurno(lista: ListaAutomatica | null): TurnoEspera[] {
     .sort((a, b) => a.clave.localeCompare(b.clave));
 }
 
+/** Solo los turnos de la semana que empieza ese lunes. */
+export function esperaDeSemana(espera: TurnoEspera[], lunes: string): TurnoEspera[] {
+  const desde = Date.parse(`${lunes.slice(0, 10)}T12:00:00Z`);
+  return espera.filter((t) => {
+    const dias = (Date.parse(`${t.turno.fecha.slice(0, 10)}T12:00:00Z`) - desde) / 86400000;
+    return dias >= 0 && dias < 7;
+  });
+}
+
 // ---- Avisos de Paco --------------------------------------------------------
 
 export type AvisoBasico = { id: string; tipo: string; titulo: string; cuerpo: string; created_at: string };
@@ -80,13 +89,12 @@ export function repartirAvisos<T extends AvisoBasico>(avisos: T[], bajasALaVista
 
 // ---- Lo que espera ---------------------------------------------------------
 
-export type SeccionPaco = 'espera' | 'mensajes' | 'bajas' | 'altas';
+export type SeccionPaco = 'espera' | 'bajas' | 'altas';
 export type FilaPaco = { id: SeccionPaco; titulo: string; detalle: string; total: number };
 
 export type CuentaPaco = {
   esperan: number;
   turnosEspera: number;
-  mensajes: number;
   cancelados: number;
   repetidos: number;
   altas: number;
@@ -100,7 +108,6 @@ const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno
 export function filasPaco(c: CuentaPaco): FilaPaco[] {
   const filas: FilaPaco[] = [
     { id: 'espera', titulo: 'Lista de espera', detalle: `En ${plural(c.turnosEspera, 'turno', 'turnos')}`, total: c.esperan },
-    { id: 'mensajes', titulo: 'Mensajes de familias', detalle: 'Sin contestar, de los últimos 3 días', total: c.mensajes },
     {
       id: 'bajas',
       titulo: 'Bajas y repetidos',

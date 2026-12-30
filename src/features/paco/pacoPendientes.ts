@@ -3,7 +3,6 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../../config/supabase';
 import { totalPorHacerAltas, type PrepararAltasResultado } from '../../core/enrolment/altasEnvio';
 import { listarAvisosPaco, type AvisoPaco } from '../../lib/avisosPacoClient';
 import { comprobarAltasRespondidasPaco, type PacoAvisoAlta } from '../../lib/pacoClient';
-import { cargarChats, type WaChat } from '../../lib/whatsappBandejaClient';
 import { cargarCanceladosAimHarder, cargarRepetidosSemana } from '../../services/aimharder/canceladosAimHarderService';
 import { cargarIntensivosNuevos, cargarListaAutomatica } from '../../services/aimharder/listaAutomaticaService';
 import { obtenerAccessTokenSupabaseApp } from '../../services/auth/authService';
@@ -12,10 +11,9 @@ import { canceladosPendientes } from '../agenda/canceladosAimHarderLogic';
 import type { ListaAutomatica } from '../agenda/listaAutomaticaLogic';
 import { agruparRepetidos } from '../agenda/repetidosSemanaLogic';
 import type { IntensivoNuevos } from '../intensivos/intensivosNuevosLogic';
-import { chatsParaAprobar } from '../pacoAcciones/paraAprobarLogic';
 import { esperaPorTurno, filasPaco, repartirAvisos } from './pacoPantallaLogic';
 
-// 30/12 (Jose): una sola lectura de lo pendiente para el menú, Entrenamientos y la
+// 30/12 (Jose): una sola lectura de lo pendiente para el menú y la
 // pantalla de Paco. Aquí no se quita, añade ni envía nada. La única llamada que
 // escribe es preparar_altas_test_app, la misma que ya hacía Entrenamientos: deja
 // preparada el alta de los niños nuevos, sin enviarla.
@@ -29,13 +27,12 @@ export type PacoPendientes = {
   repetidos: number;
   altas: PrepararAltasResultado | null;
   intensivos: IntensivoNuevos[];
-  chats: WaChat[];
   respondidas: PacoAvisoAlta[];
   avisos: AvisoPaco[];
 };
 
 const VACIO: PacoPendientes = {
-  cargado: false, lista: null, cancelados: null, repetidos: 0, altas: null, intensivos: [], chats: [], respondidas: [], avisos: [],
+  cargado: false, lista: null, cancelados: null, repetidos: 0, altas: null, intensivos: [], respondidas: [], avisos: [],
 };
 const CADA_MS = 3 * 60 * 1000;
 
@@ -65,7 +62,7 @@ async function leerTodo() {
   const { jefe, soloLectura } = opciones;
   // Cada lectura va por su cuenta: si una falla, las demás se enseñan igual.
   const o = <T,>(p: Promise<T>, siFalla: T) => p.catch(() => siFalla);
-  const [lista, cancelados, repetidos, altas, intensivos, chats, respondidas, avisos] = await Promise.all([
+  const [lista, cancelados, repetidos, altas, intensivos, respondidas, avisos] = await Promise.all([
     sinLectura ? null : cargarListaAutomatica().catch((e: { status?: number }) => {
       sinLectura = e?.status === 404;
       return null;
@@ -74,11 +71,10 @@ async function leerTodo() {
     o(cargarRepetidosSemana(hoy).then((f) => agruparRepetidos(f).length), estado.repetidos),
     soloLectura ? null : o<PrepararAltasResultado | null>(api.rpcJson<PrepararAltasResultado>('preparar_altas_test_app', {}), estado.altas),
     sinLectura ? [] : o(cargarIntensivosNuevos().then((x) => x || []), estado.intensivos),
-    jefe ? o(cargarChats().then((r) => chatsParaAprobar(r.chats)), estado.chats) : [],
     jefe ? o(comprobarAltasRespondidasPaco(), estado.respondidas) : [],
     jefe ? o(listarAvisosPaco(), estado.avisos) : [],
   ]);
-  poner({ cargado: true, lista: lista?.turnos ? lista : null, cancelados, repetidos, altas, intensivos, chats, respondidas, avisos });
+  poner({ cargado: true, lista: lista?.turnos ? lista : null, cancelados, repetidos, altas, intensivos, respondidas, avisos });
 }
 
 /** Vuelve a leer. Si ya había una lectura en marcha, hace otra al terminar. */
@@ -120,7 +116,6 @@ export function resumenPaco(p: PacoPendientes) {
   const filas = filasPaco({
     esperan: conEspera.reduce((n, t) => n + t.esperan, 0),
     turnosEspera: conEspera.length,
-    mensajes: p.chats.length,
     cancelados: p.cancelados || 0,
     repetidos: p.repetidos,
     altas: totalPorHacerAltas(p.altas),

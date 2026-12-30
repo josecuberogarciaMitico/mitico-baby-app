@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { ABRIR_PANTALLA_PACO } from './pacoEventos';
 import { refrescarPaco, resumenPaco, usePacoPendientes, useVigilarPaco } from './pacoPendientes';
-import { tituloPaco } from './pacoPantallaLogic';
+import { esperaDeSemana } from './pacoPantallaLogic';
 import './PacoPantalla.css';
 
 /** «Paco» en el menú lateral, con el número de cosas que esperan. */
@@ -25,10 +25,9 @@ export function PacoNavItem({ activo, jefe, soloLectura, onAbrir }: { activo: bo
   );
 }
 
-/** La única línea que queda en Entrenamientos. Todo lo demás está en la pantalla de Paco. */
-export function PacoLinea({ refresco, onAbrir }: { refresco: string; onAbrir: () => void }) {
-  const p = usePacoPendientes();
-  const { total, filas } = resumenPaco(p);
+/** En Entrenamientos, junto a los demás avisos: lista de espera de la semana abierta. */
+export function EsperaSemana({ refresco, semanaInicio, onAbrir }: { refresco: string; semanaInicio: string; onAbrir: () => void }) {
+  const { espera } = resumenPaco(usePacoPendientes());
   // Al actualizar o pegar un listado se vuelve a mirar (también prepara las altas nuevas).
   const ultimo = useRef(refresco);
   useEffect(() => {
@@ -36,13 +35,13 @@ export function PacoLinea({ refresco, onAbrir }: { refresco: string; onAbrir: ()
     ultimo.current = refresco;
     void refrescarPaco();
   }, [refresco]);
-  if (!p.cargado || total === 0) return null;
-  const espera = filas.find((f) => f.id === 'espera');
+  const turnos = esperaDeSemana(espera, semanaInicio);
+  if (!turnos.length) return null;
   return (
     <button type="button" className="pp-linea" onClick={onAbrir}>
       <span>
-        <strong>Paco: {tituloPaco(total).toLowerCase()}</strong>
-        {espera ? ` · ${espera.total} en lista de espera` : ''}
+        <strong>Lista de espera</strong>
+        {turnos.map((t) => <span key={t.clave} className="pp-linea__turno">{t.titulo}: {t.texto}</span>)}
       </span>
       <span aria-hidden="true">›</span>
     </button>

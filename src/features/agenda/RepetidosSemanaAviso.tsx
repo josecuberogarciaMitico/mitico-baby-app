@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { etiquetaTurno } from './canceladosAimHarderLogic';
-import { agruparRepetidos, consejoRepetido, type NinoRepetido, type TurnoRepetido } from './repetidosSemanaLogic';
+import { agruparRepetidos, consejoRepetido, textoResumenRepetidos, type NinoRepetido, type TurnoRepetido } from './repetidosSemanaLogic';
 import { cargarRepetidosSemana, dejarRepetidoSemana, quitarRepetidoSemana } from '../../services/aimharder/canceladosAimHarderService';
+import { PastillaAviso, botonOcultarAviso, useAvisoPlegado } from './avisoPlegable';
 
-// Niños en varios turnos la misma semana (11/11; desde el 30/12 en la pantalla de Paco). Suele pasar cuando oficina
+// Niños en varios turnos la misma semana (11/11). Suele pasar cuando oficina
 // apunta al niño como invitado el día al que se cambia y no le quita la
 // reserva del día de siempre. A veces es real: «Es correcto» deja de avisar.
 // Si la función aún no existe en Supabase, no enseña nada.
@@ -15,8 +16,22 @@ type Props = {
   onCambios: () => Promise<void> | void;
 };
 
+const boton: React.CSSProperties = {
+  minHeight: 32,
+  padding: '6px 10px',
+  borderRadius: 9,
+  border: '1px solid #cbd5e1',
+  background: '#fff',
+  color: '#0f172a',
+  fontSize: 12,
+  fontWeight: 700,
+  cursor: 'pointer',
+  whiteSpace: 'nowrap',
+};
+
 export function RepetidosSemanaAviso({ hoyIso, refresco, soloLectura, onCambios }: Props) {
   const [ninos, setNinos] = useState<NinoRepetido[]>([]);
+  const [abierto, setAbierto] = useState(false);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [mensaje, setMensaje] = useState<string | null>(null);
 
@@ -38,7 +53,23 @@ export function RepetidosSemanaAviso({ hoyIso, refresco, soloLectura, onCambios 
     if (refresco) void cargar();
   }, [refresco, cargar]);
 
+  // 11/11: se puede quitar de aquí; vuelve solo si aparece un repetido nuevo.
+  const [oculto, setOculto] = useAvisoPlegado(`repetidos:${ninos.map((n) => n.clave).sort().join('|')}`);
+
   if (!ninos.length && !mensaje) return null;
+  if (oculto && !mensaje) {
+    return (
+      <PastillaAviso
+        texto={`🔁 Repetidos · ${ninos.length}`}
+        color="#9a3412"
+        fondo="#fff7ed"
+        onAbrir={() => {
+          setOculto(false);
+          setAbierto(true);
+        }}
+      />
+    );
+  }
 
   async function quitar(n: NinoRepetido, t: TurnoRepetido) {
     if (!window.confirm(`¿Quitar a ${n.alumno} de ${etiquetaTurno(t.fecha, t.hora_inicio, t.modalidad)}${t.grupo ? ` (y de ${t.grupo})` : ''}?\n\nAcuérdate de quitarle también esa reserva en AimHarder: si no, volverá a salir al actualizar el listado.`)) return;
@@ -66,40 +97,82 @@ export function RepetidosSemanaAviso({ hoyIso, refresco, soloLectura, onCambios 
     setOcupado(null);
   }
 
+  const cambios = ninos.filter((n) => n.pareceCambio).length;
+
   return (
-    <>
-      {ninos.map((n) => (
-        <div key={n.clave} className="pp-tarjeta">
-          <strong>{n.alumno}</strong>
-          <p>{consejoRepetido(n)}</p>
-          <ul>
-            {n.turnos.map((t) => (
-              <li key={t.sesion_alumno_id}>
-                <b>{etiquetaTurno(t.fecha, t.hora_inicio, t.modalidad)}</b>
-                <small>
-                  {[
-                    t.grupo ? `${t.grupo}${t.grupo_publicado ? ' (publicado)' : ''}` : 'Sin grupo',
-                    t.invitado ? 'invitado' : '',
-                    t.sobraProbable ? 'parece que sobra' : '',
-                    t.protegido ? 'tiene asistencia o reporte: no se puede quitar' : '',
-                  ].filter(Boolean).join(' · ')}
-                </small>
-                {!soloLectura && !t.protegido && (
-                  <button type="button" className={t.sobraProbable ? 'pp-quitar' : ''} disabled={Boolean(ocupado)} onClick={() => void quitar(n, t)}>
-                    {ocupado === t.sesion_alumno_id ? 'Quitando…' : 'Quitar de este turno'}
+    <div style={{ padding: '10px 12px', borderRadius: 12, background: '#fff7ed', border: '1px solid #fdba74', color: '#7c2d12', fontSize: 13, minWidth: 0, flex: '1 1 100%' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <strong style={{ flex: '1 1 200px', minWidth: 0 }}>
+          {ninos.length ? `🔁 ${textoResumenRepetidos(ninos.length)}` : '✓ Ya no hay niños repetidos'}
+          {cambios > 0 && <span style={{ fontWeight: 700 }}> · {cambios} parece{cambios === 1 ? '' : 'n'} un cambio de día con la reserva antigua sin quitar</span>}
+        </strong>
+        {ninos.length > 0 && (
+          <button type="button" style={boton} onClick={() => setAbierto((x) => !x)}>
+            {abierto ? 'Plegar' : 'Ver'}
+          </button>
+        )}
+        {ninos.length > 0 && (
+          <button type="button" style={{ ...botonOcultarAviso, color: '#9a3412' }} onClick={() => setOculto(true)}>
+            Quitar de aquí
+          </button>
+        )}
+      </div>
+
+      {abierto && ninos.length > 0 && (
+        <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
+          {ninos.map((n) => (
+            <div key={n.clave} style={{ background: '#fff', borderRadius: 10, padding: '8px 10px', border: `1px solid ${n.pareceCambio ? '#fb923c' : '#fed7aa'}` }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <strong style={{ flex: '1 1 180px', minWidth: 0, color: '#0f172a', overflowWrap: 'anywhere' }}>{n.alumno}</strong>
+                {!soloLectura && (
+                  <button type="button" style={boton} disabled={Boolean(ocupado)} title="Viene de verdad varios días: no vuelvo a avisar esta semana" onClick={() => void esCorrecto(n)}>
+                    {ocupado === n.clave ? 'Guardando…' : 'Es correcto, viene varios días'}
                   </button>
                 )}
-              </li>
-            ))}
-          </ul>
-          {!soloLectura && (
-            <button type="button" disabled={Boolean(ocupado)} title="Viene de verdad varios días: no vuelvo a avisar esta semana" onClick={() => void esCorrecto(n)}>
-              {ocupado === n.clave ? 'Guardando…' : 'Es correcto, viene varios días'}
-            </button>
-          )}
+              </div>
+              <p style={{ margin: '4px 0 6px', fontSize: 12, color: '#9a3412' }}>{consejoRepetido(n)}</p>
+              {n.turnos.map((t) => (
+                <div key={t.sesion_alumno_id} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '6px 0', borderTop: '1px solid #f1f5f9' }}>
+                  <div style={{ flex: '1 1 180px', minWidth: 0, color: '#0f172a' }}>
+                    <div style={{ fontWeight: 700 }}>
+                      {etiquetaTurno(t.fecha, t.hora_inicio, t.modalidad)}
+                      {t.invitado && <span style={{ marginLeft: 6, padding: '1px 6px', borderRadius: 6, background: '#dbeafe', color: '#1e40af', fontSize: 11 }}>INVITADO</span>}
+                      {t.sobraProbable && <span style={{ marginLeft: 6, padding: '1px 6px', borderRadius: 6, background: '#fee2e2', color: '#b91c1c', fontSize: 11 }}>¿SOBRA?</span>}
+                    </div>
+                    <div style={{ fontSize: 12, color: '#64748b' }}>
+                      {t.grupo ? `${t.grupo}${t.grupo_publicado ? ' (publicado)' : ''}` : 'Sin grupo'}
+                      {t.protegido ? ' · tiene asistencia o reporte: no se puede quitar' : ''}
+                    </div>
+                  </div>
+                  {!soloLectura && !t.protegido && (
+                    <button
+                      type="button"
+                      style={t.sobraProbable ? { ...boton, background: '#dc2626', borderColor: '#dc2626', color: '#fff' } : boton}
+                      disabled={Boolean(ocupado)}
+                      onClick={() => void quitar(n, t)}
+                    >
+                      {ocupado === t.sesion_alumno_id ? 'Quitando…' : 'Quitar de este turno'}
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          ))}
+          <p style={{ margin: 0, fontSize: 12, color: '#64748b' }}>
+            Solo Baby y Ocio (Intensivos y particulares no cuentan). «Quitar» lo saca del turno y de su grupo en la app; la
+            reserva de AimHarder hay que quitarla allí, o volverá a salir al actualizar el listado.
+          </p>
         </div>
-      ))}
-      {mensaje && <p className="pp-aviso" role="status">{mensaje}</p>}
-    </>
+      )}
+
+      {mensaje && (
+        <p style={{ margin: '8px 0 0', whiteSpace: 'pre-line', color: '#0f172a', fontSize: 12 }}>
+          {mensaje}{' '}
+          <button type="button" style={{ ...boton, minHeight: 24, padding: '2px 8px' }} onClick={() => setMensaje(null)}>
+            OK
+          </button>
+        </p>
+      )}
+    </div>
   );
 }

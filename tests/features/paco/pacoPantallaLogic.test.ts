@@ -1,4 +1,4 @@
-import { esperaPorTurno, filasPaco, repartirAvisos, tituloPaco } from '../../../src/features/paco/pacoPantallaLogic';
+import { esperaDeSemana, esperaPorTurno, filasPaco, repartirAvisos, tituloPaco } from '../../../src/features/paco/pacoPantallaLogic';
 import type { ListaAutomatica } from '../../../src/features/agenda/listaAutomaticaLogic';
 
 function equal(actual: unknown, expected: unknown) {
@@ -16,7 +16,7 @@ const turno = (fecha: string, hora: string, modalidad: string, espera: ReturnTyp
   fecha, hora, modalidad, sesionId: 's', leidoAt: null, error: null, apuntados: 10, espera,
 });
 const lista = (turnos: ReturnType<typeof turno>[]) => ({ modo: 'on', ultimoCambio: 0, turnos, cambios: [] }) as unknown as ListaAutomatica;
-const NADA = { esperan: 0, turnosEspera: 0, mensajes: 0, cancelados: 0, repetidos: 0, altas: 0, intensivos: 0, testsContestados: 0 };
+const NADA = { esperan: 0, turnosEspera: 0, cancelados: 0, repetidos: 0, altas: 0, intensivos: 0, testsContestados: 0 };
 
 test('la lista de espera sale por día y turno, el más próximo primero', () => {
   const r = esperaPorTurno(lista([
@@ -25,6 +25,12 @@ test('la lista de espera sale por día y turno, el más próximo primero', () =>
     turno('2027-01-02', '11:45', 'BABY', []),
   ]));
   equal(r.map((t) => `${t.titulo}: ${t.texto}`), ['Sábado 2/1 · 09:45 · Baby: 1 en espera', 'Domingo 3/1 · 11:45 · Ocio: 2 en espera']);
+});
+
+test('en Entrenamientos solo la lista de espera de la semana abierta', () => {
+  const r = esperaPorTurno(lista([turno('2027-01-03', '11:45', 'OCIO', [nino('A')]), turno('2027-01-04', '17:00', 'BABY', [nino('B')])]));
+  equal(esperaDeSemana(r, '2026-12-28').map((t) => t.turno.fecha), ['2027-01-03']);
+  equal(esperaDeSemana(r, ''), []);
 });
 
 test('a quien ya ha puesto Jose no se le cuenta como en espera', () => {
