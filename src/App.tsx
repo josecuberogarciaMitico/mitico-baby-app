@@ -622,6 +622,7 @@ import type {
   ReportePendiente,
   ResumenInicio,
 } from './core/sessions/operationalTypes';
+import { PacoNavItem } from './features/paco/PacoEntradas';
 import {
   buildDailyWorkStudentContext,
   recentDailyWorkForGroup,
@@ -633,6 +634,7 @@ import type {
 } from './core/daily-work/dailyWorkTypes';
 
 // Tanda 5: pantallas de coordinación que se descargan solo al abrirlas.
+const PacoPantalla = pantallaDiferida(() => import('./screens/PacoPantalla').then((m) => m.PacoPantalla));
 const PantallaIntensivos = pantallaDiferida(() => import('./screens/IntensivosScreen').then((m) => m.PantallaIntensivos));
 const AdminEnrolmentScreen = pantallaDiferida(() => import('./features/admin/AdminEnrolmentScreen').then((m) => m.AdminEnrolmentScreen));
 const StudentRecordsScreen = pantallaDiferida(() => import('./features/students/StudentRecordsScreen').then((m) => m.StudentRecordsScreen));
@@ -1325,6 +1327,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
     | 'mensajes'
     | 'bandejaWhatsapp'
     | 'saludApp'
+    | 'paco'
   >(esEntrenadorApp ? 'entrenador' : 'inicio');
 
   const contenidoPantallaRef = useRef<HTMLDivElement | null>(null);
@@ -20074,6 +20077,12 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
                     <IconoNavegacionApp tipo="inicio" />
                     <span>Inicio</span>
                   </button>
+                  <PacoNavItem
+                    activo={pantalla === 'paco'}
+                    jefe={perfilUsuario?.rol === 'coordinador_jefe'}
+                    soloLectura={esSoloConsultaUsuarioApp}
+                    onAbrir={() => abrirPantallaConScroll('paco')}
+                  />
                   <button
                     className={`mitico-nav-item ${pantalla === 'resumenDia' ? 'is-active' : ''}`}
                     onClick={() => abrirPantallaConScroll('resumenDia')}
@@ -21680,6 +21689,16 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
         />
       )}
       {pantalla === 'mensajes' && <PantallaMensajesInternos entrenadores={entrenadores} soloLectura={esSoloConsultaUsuarioApp} />}
+      {pantalla === 'paco' && esCoordinadorApp && !esAdministracionApp && (
+        <PacoPantalla
+          jefe={perfilUsuario?.rol === 'coordinador_jefe'}
+          soloLectura={esSoloConsultaUsuarioApp}
+          semanaInicio={semanaAgendaActiva || ''}
+          onIr={setPantalla}
+          onAgendaCambia={cargarAgendaOperativaDirecta}
+          onAnadirIntensivo={(intensivoId, alumnoId) => ejecutarFuncion('añadir_alumno_intensivo_app', { p_intensivo_id: intensivoId, p_alumno_id: alumnoId })}
+        />
+      )}
       {pantalla === 'bandejaWhatsapp' && perfilUsuario?.rol === 'coordinador_jefe' && <WhatsAppBandeja />}
       {pantalla === 'saludApp' && perfilUsuario?.rol === 'coordinador_jefe' && <SaludAppScreen />}
       {pantalla === 'reportes' && (

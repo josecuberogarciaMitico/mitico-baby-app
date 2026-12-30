@@ -25,7 +25,9 @@ import {
 } from '../lib/respuestasClient';
 import { WhatsAppPaco, type WaPacoVista } from './WhatsAppPaco';
 import { WhatsAppAuto } from './WhatsAppAuto';
+import { WhatsAppParaAprobar } from './WhatsAppParaAprobar';
 import { nombreBonito } from '../features/pacoAcciones/pacoAccionesLogic';
+import { chatsParaAprobar } from '../features/pacoAcciones/paraAprobarLogic';
 import './WhatsAppBandeja.css';
 
 // 04/12/2026 (Jose): bandeja de WhatsApp del club, con aspecto de WhatsApp.
@@ -95,7 +97,7 @@ function seccionBonita(seccion: string) {
 // Nombre del chat: el que Jose le ha puesto («Mamá de Lucas»); si no, el entrenador;
 // si es familia, «Familia de Lucas». Las fichas no dicen si escribe la madre o el
 // padre, así que eso se elige con un toque en el menú ⋮ y queda guardado.
-function nombreChat(c: { tipo?: WaTipoChat; entrenador?: string | null; telefono: string; nombre_perfil?: string | null; nombre_guardado?: string | null; ninos: WaNino[] }) {
+export function nombreChat(c: { tipo?: WaTipoChat; entrenador?: string | null; telefono: string; nombre_perfil?: string | null; nombre_guardado?: string | null; ninos: WaNino[] }) {
   if (c.nombre_guardado) return c.nombre_guardado;
   if (c.tipo === 'entrenador' && c.entrenador) return nombreBonito(c.entrenador);
   if (c.ninos.length) return `Familia de ${nombresNinos(c.ninos)}`;
@@ -282,6 +284,8 @@ export function WhatsAppBandeja() {
   const [busqueda, setBusqueda] = useState('');
   const [ayuda, setAyuda] = useState(false);
   const [verAuto, setVerAuto] = useState(false);
+  // 28/12: «Para aprobar» (Paco deja preparados el cambio y la respuesta).
+  const [verAprobar, setVerAprobar] = useState(false);
   const [renombrar, setRenombrar] = useState<{ telefono: string; nombre: string } | null>(null);
   // Herramientas que antes estaban en Paco → Respuestas (avisos desde notas, pegar mensaje, lo aprendido).
   const [panelPaco, setPanelPaco] = useState<WaPacoVista | null>(null);
@@ -381,7 +385,7 @@ export function WhatsAppBandeja() {
 
   // En el móvil, con un chat abierto, que la página de detrás no se desplace.
   useEffect(() => {
-    if (!esMovil || !seleccionado) return;
+    if (!esMovil || (!seleccionado && !verAprobar)) return;
     const previo = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     document.body.classList.add('wa-chat-abierto');
@@ -389,7 +393,7 @@ export function WhatsAppBandeja() {
       document.body.style.overflow = previo;
       document.body.classList.remove('wa-chat-abierto');
     };
-  }, [esMovil, seleccionado]);
+  }, [esMovil, seleccionado, verAprobar]);
 
   const limpiarBorrador = () => {
     setRedaccion(null);
@@ -627,7 +631,8 @@ export function WhatsAppBandeja() {
   }, [hilo?.mensajes]);
 
   const verLista = !esMovil || !seleccionado;
-  const verHilo = !esMovil || Boolean(seleccionado);
+  const verHilo = !esMovil || Boolean(seleccionado) || verAprobar;
+  const porAprobar = chatsParaAprobar(chats).length;
 
   return (
     <section className={`wa-app${esMovil ? ' wa-app--movil' : ''}`}>
@@ -660,6 +665,17 @@ export function WhatsAppBandeja() {
               );
             })}
           </nav>
+          <button
+            type="button"
+            className="wpa-entrada"
+            onClick={() => {
+              cerrarChat();
+              setVerAprobar(true);
+            }}
+          >
+            ✨ Para aprobar
+            <span>{porAprobar ? `${porAprobar} sin contestar` : 'al día'}</span>
+          </button>
           {!configurado && <p className="wa-aviso">Falta terminar de conectar el envío en el servidor. Puedes leer, pero aún no enviar desde aquí.</p>}
           <div className="wa-lista__chats">
             {cargandoChats && <p className="wa-vacio">Cargando chats…</p>}
@@ -705,7 +721,16 @@ export function WhatsAppBandeja() {
 
       {verHilo && enCapa(esMovil,
         <div className={`wa-hilo${esMovil ? ' wa-hilo--movil' : ''}`}>
-          {!seleccionado && (
+          {!seleccionado && verAprobar && (
+            <WhatsAppParaAprobar
+              chats={chats}
+              nombreDe={nombreChat}
+              onVerChat={(telefono) => void abrir(telefono)}
+              onCerrar={() => setVerAprobar(false)}
+              onContestado={() => void refrescarChats()}
+            />
+          )}
+          {!seleccionado && !verAprobar && (
             <div className="wa-hilo__vacio">
               <span className="wa-hilo__logo" aria-hidden="true">💬</span>
               <h3>Bandeja WhatsApp de Mítico</h3>
@@ -868,6 +893,7 @@ export function WhatsAppBandeja() {
               <li>
                 <strong>Familias:</strong> pulsa ✨ y Paco propone la respuesta con tu estilo y los datos del niño. Corrígela a mano o con los botones («Más corto», «Dile que sí»…).
               </li>
+              <li><strong>✨ Para aprobar:</strong> Paco lee lo que piden las familias, busca hueco y te deja preparados el cambio y la respuesta. No hace nada hasta que pulsas «Aprobar y contestar».</li>
               <li>Pulsa enviar: sale por WhatsApp desde el número del club. Paco aprende solo de lo que contestas, aquí o desde el móvil (lo ves en el menú ⋮ → «Lo que sabe Paco»).</li>
               <li>
                 <strong>Entrenadores y otros:</strong> también puedes pulsar ✨ (Paco escribe con tu estilo, sin datos de niño) o escribir tú directamente.

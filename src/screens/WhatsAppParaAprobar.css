@@ -1,0 +1,294 @@
+/* «Para aprobar» (WhatsAppParaAprobar.tsx). Prefijo wpa: solo afecta a esa pantalla. */
+.wpa-entrada {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 48px;
+  margin: 2px 12px 6px;
+  padding: 8px 14px;
+  border: 1px solid #008069;
+  border-radius: 12px;
+  background: #f0faf7;
+  color: #005c4b;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wpa-entrada span {
+  color: #54656f;
+  font-size: 13.5px;
+  font-weight: 400;
+}
+
+.wpa {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  background: #f0f2f5;
+}
+
+.wpa button {
+  font: inherit;
+  cursor: pointer;
+}
+
+.wpa button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.wpa__cabecera {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px;
+  background: #008069;
+  color: #fff;
+}
+
+.wpa__cabecera h3 {
+  margin: 0;
+  color: inherit;
+  font-size: 19px;
+}
+
+.wpa__cabecera span {
+  font-size: 13px;
+}
+
+.wpa__volver {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #fff;
+  font-size: 22px;
+}
+
+.wpa__cuerpo {
+  flex: 1;
+  min-height: 0;
+  padding: 14px 14px calc(28px + env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.wpa__cuerpo > * {
+  max-width: 640px;
+  margin-right: auto;
+  margin-left: auto;
+}
+
+.wpa__cuerpo h4 {
+  margin-top: 6px;
+  margin-bottom: 10px;
+  font-size: 16px;
+}
+
+.wpa__tarjeta {
+  margin-bottom: 14px;
+  padding: 16px;
+  border: 1px solid #dfe5e8;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.wpa__tarjeta p {
+  margin: 0 0 10px;
+}
+
+.wpa__tarjeta .wpa__origen {
+  margin-bottom: 2px;
+  color: #54656f;
+  font-size: 13.5px;
+}
+
+.wpa__tarjeta h5 {
+  margin: 0 0 10px;
+  font-size: 18px;
+  line-height: 1.3;
+}
+
+.wpa__tarjeta blockquote {
+  margin: 0 0 12px;
+  padding: 9px 12px;
+  border-radius: 4px 12px 12px 12px;
+  background: #f0f2f5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.wpa__hara strong,
+.wpa__tarjeta label {
+  display: block;
+  margin-bottom: 4px;
+  color: #54656f;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.wpa__hara ul {
+  margin: 0 0 12px;
+  padding-left: 20px;
+  line-height: 1.5;
+}
+
+.wpa__tarjeta .wpa__aviso {
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: #fff4e5;
+  color: #7a4a00;
+  font-size: 14.5px;
+}
+
+.wpa .wpa__error {
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: #fdecea;
+  color: #a1261b;
+  font-size: 14.5px;
+}
+
+.wpa__tarjeta .wpa__nota {
+  color: #54656f;
+  font-size: 13.5px;
+}
+
+.wpa__chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.wpa__chips span {
+  color: #54656f;
+  font-size: 14px;
+}
+
+.wpa__chips button {
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 1px solid #008069;
+  border-radius: 999px;
+  background: #fff;
+  color: #005c4b;
+  text-transform: capitalize;
+}
+
+.wpa__tarjeta textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border: 1px solid #c4cdd2;
+  border-radius: 10px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.wpa__si {
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  border-radius: 12px;
+  background: #008069;
+  color: #fff;
+  font-weight: 700;
+}
+
+.wpa__otros {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.wpa__otros button {
+  flex: 1;
+  min-height: 44px;
+  padding: 6px 4px;
+  border: 1px solid #c4cdd2;
+  border-radius: 12px;
+  background: #fff;
+  color: #111b21;
+}
+
+.wpa__enlace {
+  display: block;
+  margin-bottom: 14px;
+  padding: 13px 16px;
+  border-radius: 12px;
+  background: #d9fdd3;
+  color: #005c4b;
+  font-weight: 600;
+}
+
+.wpa__vacio {
+  color: #54656f;
+}
+
+.wpa__hoy {
+  padding: 0;
+  list-style: none;
+}
+
+.wpa__hoy li {
+  padding: 9px 0;
+  border-top: 1px solid #dfe5e8;
+}
+
+.wpa__hoy time {
+  margin-right: 6px;
+  color: #54656f;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Solo en modo prueba */
+.wpa__ensayo {
+  margin-bottom: 18px;
+  padding: 14px;
+  border: 2px dashed #b45309;
+  border-radius: 14px;
+  background: #fffbeb;
+}
+
+.wpa__ensayo label {
+  display: block;
+  margin-bottom: 6px;
+}
+
+.wpa__ensayo select,
+.wpa__ensayo textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border: 1px solid #c4cdd2;
+  border-radius: 10px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+}
+
+.wpa__examen summary {
+  min-height: 44px;
+  padding: 8px 0;
+  line-height: 1.5;
+}
+
+.wpa__examen {
+  margin-top: 10px;
+}

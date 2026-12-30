@@ -368,7 +368,7 @@ type FiltroTurno = { dia: number | null; fecha: string | null; hora: string | nu
 
 // Filtra turnos por fecha exacta, o por día de la semana, y después por hora
 // (con 45 min de margen; si dos turnos empatan, no adivina).
-export function filtrarTurnos<T extends { sesion: AgendaSesionDirectaApp }>(
+export function filtrarTurnos<T extends { sesion: Pick<AgendaSesionDirectaApp, 'fecha' | 'hora_inicio'> }>(
   turnos: T[],
   filtro: FiltroTurno
 ): T[] {

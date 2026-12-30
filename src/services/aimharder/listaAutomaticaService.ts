@@ -1,0 +1,28 @@
+import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../../config/supabase';
+import { obtenerAccessTokenSupabaseApp } from '../auth/authService';
+import { createSupabaseRestClient } from '../supabase/restClient';
+import type { ListaAutomatica } from '../../features/agenda/listaAutomaticaLogic';
+import type { IntensivoNuevos, ResultadoAltas } from '../../features/intensivos/intensivosNuevosLogic';
+
+// Lista automática de AimHarder (29/12): solo lectura del estado.
+// Los niños los mete y saca el servidor (supabase/migrations/20261229_…).
+
+const api = createSupabaseRestClient({
+  supabaseUrl: SUPABASE_URL,
+  publishableKey: SUPABASE_ANON_KEY,
+  getAccessToken: obtenerAccessTokenSupabaseApp,
+});
+
+export function cargarListaAutomatica() {
+  return api.rpcJson<ListaAutomatica>('lista_automatica_app', {});
+}
+
+/** Solo lectura: apuntados en AimHarder que no están en su intensivo. */
+export function cargarIntensivosNuevos() {
+  return api.rpcJson<IntensivoNuevos[]>('intensivos_nuevos_app', {});
+}
+
+/** La misma función que usa «Volcar listado»: deja el Alta/Test preparada, no la envía. */
+export function prepararAltasIntensivo(intensivoId: string, nombres: string[]) {
+  return api.rpcJson<ResultadoAltas>('preparar_altas_test_app', { p_intensivo_id: intensivoId, p_nombres: nombres });
+}

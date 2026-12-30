@@ -165,7 +165,7 @@ export function CoordinationLauncher() {
 
   const herramientas: Herramienta[] = [];
   if (estado.paco) {
-    herramientas.push({ selector: '.paco-fab', titulo: 'Paco', detalle: 'Asistente de coordinación', icono: <IconoPaco /> });
+    herramientas.push({ selector: '.paco-fab', titulo: 'Paco', detalle: 'Lo que te espera, ordenado', icono: <IconoPaco /> });
   }
   if (estado.respuestas) {
     herramientas.push({ selector: '.respuestas-fab', titulo: 'Respuestas', detalle: 'Mensajes a familias y entrenadores', icono: <IconoRespuestas /> });

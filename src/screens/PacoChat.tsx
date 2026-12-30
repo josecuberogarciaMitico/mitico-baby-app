@@ -1,28 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   comprobarAccesoPaco,
-  comprobarAltasRespondidasPaco,
   continuarPaco,
   preguntarPaco,
   tokenSesionPacoActual,
   urlWhatsappTestNivel,
   type PacoAccion,
-  type PacoAvisoAlta,
   type PacoChoice,
   type PacoContinuation,
 } from '../lib/pacoClient';
-import {
-  activarAvisosPush,
-  estadoAvisosPush,
-  listarAvisosPaco,
-  marcarAvisosLeidos,
-  probarAvisoPush,
-  type AvisoPaco,
-  type EstadoAvisosPush,
-} from '../lib/avisosPacoClient';
-import { botonesDeAvisoPaco } from '../features/pacoAcciones/pacoAvisosAutomaticosLogic';
-import { SessionPlanButton } from '../features/dashboard/SessionPlanTable';
-import { sesionDeClaveAviso } from '../features/dashboard/sessionPlanLogic';
+import { ABRIR_CHAT_PACO, abrirPantallaPaco } from '../features/paco/pacoEventos';
 import { PacoVoz } from './PacoVoz';
 import './PacoChat.css';
 
@@ -34,8 +21,6 @@ type MensajePaco = {
   acciones?: PacoAccion[];
   // Respuesta redactada para una familia (se muestra aparte, con boton Copiar).
   borrador?: string;
-  // Aviso «resumen de sesión»: botón que abre la tabla de grupos y objetivos.
-  planSesion?: { fecha: string; hora: string } | null;
   escribir?: boolean;
 };
 
@@ -87,33 +72,8 @@ const ATAJOS_PACO = [
   '¿Qué reportes están pendientes esta semana?',
   '¿Qué grupos tengo mañana?',
   '¿Hay cambios de nivel que tenga que revisar?',
-  '¿Qué tengo pendiente en Secretaría?',
-  'Apunta una tarea en Secretaría',
   '¿Es viable la semana que viene?',
 ];
-
-const CLAVE_ALTAS_AVISADAS = 'mitico_paco_altas_avisadas_v1';
-
-function leerAltasAvisadas(): Set<string> {
-  try {
-    const raw = window.localStorage.getItem(CLAVE_ALTAS_AVISADAS);
-    const lista = raw ? JSON.parse(raw) : [];
-    return new Set(Array.isArray(lista) ? lista.map(String) : []);
-  } catch {
-    return new Set();
-  }
-}
-
-function guardarAltasAvisadas(ids: Set<string>) {
-  try {
-    window.localStorage.setItem(
-      CLAVE_ALTAS_AVISADAS,
-      JSON.stringify(Array.from(ids).slice(-200))
-    );
-  } catch {
-    // Sin almacenamiento (modo privado): como mucho se repetira el aviso.
-  }
-}
 
 function crearIdPaco() {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -173,23 +133,16 @@ export function PacoChat() {
   const [vozActiva, setVozActiva] = useState(false);
   const [llamadaActiva, setLlamadaActiva] = useState(false);
   const [etapa, setEtapa] = useState(0);
-  const [avisosAltas, setAvisosAltas] = useState<PacoAvisoAlta[]>([]);
-  const [avisosResumen, setAvisosResumen] = useState<AvisoPaco[]>([]);
-  const [pushEstado, setPushEstado] = useState<EstadoAvisosPush | null>(null);
-  const [pushOcupado, setPushOcupado] = useState(false);
-  const [pushNota, setPushNota] = useState('');
   const [copiadoId, setCopiadoId] = useState<string | null>(null);
   const [mensajes, setMensajes] = useState<MensajePaco[]>([
     {
       id: 'paco-bienvenida',
       autor: 'paco',
-      texto:
-        'A sus órdenes, señor Cubero. Soy Paco: puedo consultar Mítico, repasarle la semana y llevarle la Secretaría y las altas de test (siempre con confirmación). Usted manda, yo me encargo de que parezca fácil.',
+      texto: '¿Qué necesita, señor Cubero? Puedo consultar la app, preparar cambios y apuntar tareas. Nada se cambia sin que usted lo confirme.',
     },
   ]);
 
   const ultimoTokenComprobado = useRef('');
-  const altasAvisadasRef = useRef<Set<string> | null>(null);
   const finalMensajesRef = useRef<HTMLDivElement | null>(null);
   const reconocimientoRef = useRef<SpeechRecognitionLike | null>(null);
 
@@ -303,196 +256,17 @@ export function PacoChat() {
     };
   }, [soportaHabla]);
 
-  // Avisos de Paco: cuando una familia responde un test de nivel, Paco lo
-  // detecta (cada minuto y al volver a la ventana) y propone validar el nivel
-  // y añadirla a los listados. Nada se escribe hasta que el usuario confirma.
+  // La pantalla de Paco abre el chat, a veces con un botón ya pulsado.
+  const continuarRef = useRef<(choice: PacoChoice) => void>(() => undefined);
   useEffect(() => {
-    if (!autorizado) return;
-    if (!altasAvisadasRef.current) altasAvisadasRef.current = leerAltasAvisadas();
-    let cancelado = false;
-    let enCurso = false;
-
-    const revisar = async () => {
-      if (enCurso || document.visibilityState !== 'visible') return;
-      enCurso = true;
-      try {
-        const items = await comprobarAltasRespondidasPaco();
-        if (cancelado) return;
-        const vistas = altasAvisadasRef.current ?? new Set<string>();
-        const nuevos = items.filter((item) => !vistas.has(item.id));
-        if (nuevos.length > 0) {
-          setAvisosAltas((actuales) => {
-            const ya = new Set(actuales.map((a) => a.id));
-            const anadir = nuevos.filter((n) => !ya.has(n.id));
-            return anadir.length > 0 ? [...actuales, ...anadir] : actuales;
-          });
-        }
-      } catch {
-        // Sin conexion o sin permiso: simplemente no hay aviso esta vez.
-      } finally {
-        enCurso = false;
-      }
+    const abrir = (e: Event) => {
+      setAbierto(true);
+      const choice = (e as CustomEvent<PacoChoice | null>).detail;
+      if (choice) continuarRef.current(choice);
     };
-
-    void revisar();
-    const intervalo = window.setInterval(() => void revisar(), 60_000);
-    const alVolver = () => {
-      if (document.visibilityState === 'visible') void revisar();
-    };
-    document.addEventListener('visibilitychange', alVolver);
-    window.addEventListener('focus', alVolver);
-
-    return () => {
-      cancelado = true;
-      window.clearInterval(intervalo);
-      document.removeEventListener('visibilitychange', alVolver);
-      window.removeEventListener('focus', alVolver);
-    };
-  }, [autorizado]);
-
-  // Al abrir el panel, los avisos pendientes pasan a la conversacion.
-  useEffect(() => {
-    if (!abierto || avisosAltas.length === 0) return;
-    const pendientes = avisosAltas;
-    setAvisosAltas([]);
-    setMensajes((actuales) => [
-      ...actuales,
-      ...pendientes.map((p) => ({
-        id: crearIdPaco(),
-        autor: 'paco' as const,
-        texto: p.answer,
-        choices: p.choices,
-        escribir: true,
-      })),
-    ]);
-    const vistas = altasAvisadasRef.current ?? leerAltasAvisadas();
-    pendientes.forEach((p) => vistas.add(p.id));
-    altasAvisadasRef.current = vistas;
-    guardarAltasAvisadas(vistas);
-  }, [abierto, avisosAltas]);
-
-  // Avisos de Paco (p.ej. resumen de disponibilidad del martes a las 13:00).
-  // El servidor los genera solo; aqui se recogen al abrir la app, al volver a
-  // la ventana y cada minuto. Al abrir Paco pasan a la conversacion.
-  useEffect(() => {
-    if (!autorizado) return;
-    let cancelado = false;
-    let enCurso = false;
-
-    const revisar = async () => {
-      if (enCurso || document.visibilityState !== 'visible') return;
-      enCurso = true;
-      try {
-        const items = await listarAvisosPaco();
-        if (cancelado || items.length === 0) return;
-        setAvisosResumen((actuales) => {
-          const ya = new Set(actuales.map((a) => a.id));
-          const nuevos = items.filter((i) => !ya.has(i.id));
-          return nuevos.length > 0 ? [...actuales, ...nuevos] : actuales;
-        });
-      } catch {
-        // Sin conexion o sin permiso: no hay aviso esta vez.
-      } finally {
-        enCurso = false;
-      }
-    };
-
-    void revisar();
-    const intervalo = window.setInterval(() => void revisar(), 60_000);
-    const alVolver = () => {
-      if (document.visibilityState === 'visible') void revisar();
-    };
-    document.addEventListener('visibilitychange', alVolver);
-    window.addEventListener('focus', alVolver);
-    return () => {
-      cancelado = true;
-      window.clearInterval(intervalo);
-      document.removeEventListener('visibilitychange', alVolver);
-      window.removeEventListener('focus', alVolver);
-    };
-  }, [autorizado]);
-
-  useEffect(() => {
-    if (!abierto || avisosResumen.length === 0) return;
-    const pendientes = avisosResumen;
-    setAvisosResumen([]);
-    setMensajes((actuales) => [
-      ...actuales,
-      ...pendientes.map((p) => ({
-        id: crearIdPaco(),
-        autor: 'paco' as const,
-        texto: p.cuerpo,
-        choices: botonesDeAvisoPaco(p) as PacoChoice[],
-        planSesion: sesionDeClaveAviso(p.dedupe_key),
-        escribir: true,
-      })),
-    ]);
-    void marcarAvisosLeidos(pendientes.map((p) => p.id)).catch(() => undefined);
-  }, [abierto, avisosResumen]);
-
-  // Estado de los avisos push en ESTE movil (solo al abrir Paco).
-  useEffect(() => {
-    if (!abierto || !autorizado) return;
-    let cancelado = false;
-    estadoAvisosPush()
-      .then((e) => {
-        if (!cancelado) setPushEstado(e);
-      })
-      .catch((err) => {
-        if (cancelado) return;
-        setPushEstado('error');
-        setPushNota(err instanceof Error ? err.message : 'No se ha podido comprobar los avisos.');
-      });
-    return () => {
-      cancelado = true;
-    };
-  }, [abierto, autorizado]);
-
-  const reintentarEstadoAvisos = async () => {
-    setPushOcupado(true);
-    setPushNota('');
-    try {
-      setPushEstado(await estadoAvisosPush());
-    } catch (err) {
-      setPushEstado('error');
-      setPushNota(err instanceof Error ? err.message : 'No se ha podido comprobar los avisos.');
-    } finally {
-      setPushOcupado(false);
-    }
-  };
-
-  const activarAvisos = async () => {
-    setPushOcupado(true);
-    setPushNota('');
-    try {
-      const e = await activarAvisosPush();
-      setPushEstado(e);
-      setPushNota(
-        e === 'activo'
-          ? 'Listo: este móvil recibirá los avisos de Paco.'
-          : e === 'bloqueado'
-            ? 'El móvil tiene bloqueadas las notificaciones para esta app. Actívalas en Ajustes.'
-            : 'No se ha podido activar. Inténtalo de nuevo.'
-      );
-    } catch (err) {
-      setPushNota(err instanceof Error ? err.message : 'No se ha podido activar.');
-    } finally {
-      setPushOcupado(false);
-    }
-  };
-
-  const probarAvisos = async () => {
-    setPushOcupado(true);
-    setPushNota('');
-    try {
-      const ok = await probarAvisoPush();
-      setPushNota(ok ? 'Aviso de prueba enviado: debería llegarle en unos segundos.' : 'No se pudo enviar la prueba.');
-    } catch (err) {
-      setPushNota(err instanceof Error ? err.message : 'No se pudo enviar la prueba.');
-    } finally {
-      setPushOcupado(false);
-    }
-  };
+    window.addEventListener(ABRIR_CHAT_PACO, abrir);
+    return () => window.removeEventListener(ABRIR_CHAT_PACO, abrir);
+  }, []);
 
   if (!autorizado) return null;
 
@@ -676,6 +450,8 @@ export function PacoChat() {
     }
   };
 
+  continuarRef.current = (choice) => void enviarContinuacion(choice);
+
   const alternarEscucha = () => {
     if (!ConstructorReconocimiento) return;
 
@@ -717,9 +493,8 @@ export function PacoChat() {
       <button
         type="button"
         className="paco-fab"
-        onClick={() => setAbierto((valor) => !valor)}
-        aria-label={abierto ? 'Cerrar Paco Mitiquín' : 'Abrir Paco Mitiquín'}
-        aria-expanded={abierto}
+        onClick={abrirPantallaPaco}
+        aria-label="Abrir la pantalla de Paco"
       >
         <span className="paco-fab__icon" aria-hidden="true">
           P
@@ -727,52 +502,13 @@ export function PacoChat() {
         <span className="paco-fab__label">Paco</span>
       </button>
 
-      {!abierto && avisosAltas.length > 0 && (
-        <button
-          type="button"
-          className="paco-aviso"
-          onClick={() => setAbierto(true)}
-          aria-label="Abrir Paco para revisar el test respondido"
-        >
-          <span className="paco-aviso__orbe" aria-hidden="true" />
-          <span className="paco-aviso__texto">
-            <strong>Paco</strong>
-            <span>
-              {avisosAltas.length === 1
-                ? `${avisosAltas[0].nombre} ha respondido el test`
-                : `${avisosAltas.length} tests respondidos`}
-            </span>
-          </span>
-          <span className="paco-aviso__ver">Ver</span>
-        </button>
-      )}
-
-      {!abierto && avisosAltas.length === 0 && avisosResumen.length > 0 && (
-        <button
-          type="button"
-          className="paco-aviso"
-          onClick={() => setAbierto(true)}
-          aria-label="Abrir Paco para ver el aviso"
-        >
-          <span className="paco-aviso__orbe" aria-hidden="true" />
-          <span className="paco-aviso__texto">
-            <strong>Paco</strong>
-            <span>
-              {avisosResumen.length === 1 ? avisosResumen[0].titulo : `${avisosResumen.length} avisos nuevos`}
-            </span>
-          </span>
-          <span className="paco-aviso__ver">Ver</span>
-        </button>
-      )}
-
       {abierto && (
         <section className="paco-panel" aria-label="Paco Mitiquín">
           <header className="paco-panel__header">
             <div className="paco-panel__titulo">
-              <span className="paco-orbe" aria-hidden="true" />
               <div className="paco-panel__textos">
-                <strong>Paco Mitiquín</strong>
-                <span>Sistema activo</span>
+                <strong>Pregunta a Paco</strong>
+                <span>Puede consultar toda la app</span>
               </div>
             </div>
             <div className="paco-panel__acciones">
@@ -819,42 +555,6 @@ export function PacoChat() {
             </div>
           </header>
 
-          <div className="paco-pushzona">
-          {pushEstado === 'error' && (
-            <div className="paco-push">
-              <span>No he podido comprobar los avisos en este móvil.</span>
-              <button type="button" disabled={pushOcupado} onClick={() => void reintentarEstadoAvisos()}>
-                Reintentar
-              </button>
-            </div>
-          )}
-          {pushEstado && pushEstado !== 'activo' && pushEstado !== 'error' && (
-            <div className="paco-push">
-              <span>
-                {pushEstado === 'no_soportado'
-                  ? 'Para recibir avisos de Paco en el móvil, instala Mítico Baby en la pantalla de inicio y ábrela desde su icono.'
-                  : pushEstado === 'bloqueado'
-                    ? 'Las notificaciones están bloqueadas para esta app. Actívalas en los Ajustes del móvil.'
-                    : 'Active los avisos para que Paco le escriba al móvil (p. ej. el resumen de disponibilidad del martes).'}
-              </span>
-              {pushEstado === 'inactivo' && (
-                <button type="button" disabled={pushOcupado} onClick={() => void activarAvisos()}>
-                  {pushOcupado ? 'Activando…' : 'Activar avisos en este móvil'}
-                </button>
-              )}
-            </div>
-          )}
-          {pushEstado === 'activo' && (
-            <div className="paco-push paco-push--ok">
-              <span>Avisos de Paco activados en este móvil.</span>
-              <button type="button" disabled={pushOcupado} onClick={() => void probarAvisos()}>
-                {pushOcupado ? 'Enviando…' : 'Enviar prueba'}
-              </button>
-            </div>
-          )}
-          {pushNota && <p className="paco-push__nota">{pushNota}</p>}
-          </div>
-
           <div className="paco-atajos" aria-label="Consultas rápidas">
             {ATAJOS_PACO.map((atajo) => (
               <button
@@ -897,11 +597,6 @@ export function PacoChat() {
                   </div>
                 )}
 
-                {mensaje.planSesion && (
-                  <div className="paco-mensaje__choices">
-                    <SessionPlanButton fecha={mensaje.planSesion.fecha} hora={mensaje.planSesion.hora} />
-                  </div>
-                )}
                 {mensaje.choices && mensaje.choices.length > 0 && (
                   <div className="paco-mensaje__choices">
                     {mensaje.choices.map((choice) => (

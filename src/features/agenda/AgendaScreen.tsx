@@ -35,14 +35,13 @@ import './AgendaTablero.css';
 import './AgendaCabecera.css';
 import { mesesTemporadaAgenda } from './agendaCalendar';
 import { pedagogicalBandForLevel } from '../../core/recommendations/baseRecommendation';
-import { AltasTestAviso } from './AltasTestAviso';
+import { PacoLinea } from '../paco/PacoEntradas';
+import { tomarEncaje } from '../paco/encajeEspera';
 import { PacoNotasSesion } from '../pacoAcciones/PacoNotasSesion';
 import { pendingAgendaStudents, studentsWithoutGroupMates } from './agendaSessions';
 import { SinColocarPanel } from './SinColocarPanel';
 import { NinosGrupoPropuesto } from './NinosGrupoPropuesto';
 import { ReportSplitPanel } from '../dashboard/ReportSplitPanel';
-import { CanceladosAimHarderAviso } from './CanceladosAimHarderAviso';
-import { RepetidosSemanaAviso } from './RepetidosSemanaAviso';
 import { avisoRatioGrupoBaby, nivelesDe } from './dividirGrupoLogic';
 import { CifrasSesionAgenda, GruposTableroAgenda, PublicarListaAgenda, VentanaAjustesTablero, nombreTablero, type GrupoPublicarFila, type GrupoTablero, type ControlesGrupoTablero, type SelectTablero, type AccionGrupoTablero } from './GruposTableroAgenda';
 import { PreparadosGrandeAviso } from './PreparadosGrandeAviso';
@@ -1321,6 +1320,95 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
     });
   }
 
+  // 30/12: niño en lista de espera. Abre su sesión (en su semana) y lanza el mismo
+  // recomendador de «Alumno fuera de plazo». Aquí no se añade a nadie: confirma Jose.
+  const [encajePendiente, setEncajePendiente] = useState<{
+    sesionId: string;
+    nombre: string;
+    nivel: string;
+    alumnoId: string;
+    abierta?: boolean;
+  } | null>(null);
+
+  async function buscarEncajeListaEspera(nino: { sesionId: string; fecha: string; nombre: string }) {
+    setError('');
+    try {
+      const fichas = (await consultarSupabase('v_resumen_alumno_v2', 'select=*&order=alumno.asc')) as AlumnoResumen[];
+      setAlumnos(fichas);
+      const clave = normalizarNombreFueraPlazoAgenda(nino.nombre);
+      const ficha = fichas.find((a) => normalizarNombreFueraPlazoAgenda(a.alumno) === clave);
+      const vecina = ([1, -1] as const).find((d) => {
+        const v = semanaVecinaAgenda(d);
+        return v && nino.fecha >= v.semana && nino.fecha <= addIsoDays(v.semana, 6);
+      });
+      if (vecina) irSemanaVecinaAgenda(vecina);
+      setEncajePendiente({
+        sesionId: nino.sesionId,
+        nombre: ficha?.alumno || nino.nombre,
+        nivel: ficha ? buildMasterStudentProfile(ficha).level.level || '' : '',
+        alumnoId: ficha?.alumno_id || '',
+      });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo buscar hueco para este niño.');
+    }
+  }
+
+  // Viene de «Ver dónde encaja» en la pantalla de Paco: se busca cuando la semana ya está cargada.
+  useEffect(() => {
+    if (!firmaSesionesSemanaTablero || ctx.esSoloConsultaUsuarioApp) return;
+    const nino = tomarEncaje();
+    if (nino) void buscarEncajeListaEspera(nino);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [firmaSesionesSemanaTablero]);
+
+  useEffect(() => {
+    if (!encajePendiente) return;
+    const limite = window.setTimeout(() => {
+      setEncajePendiente(null);
+      setError(`No he podido abrir el turno de ${encajePendiente.nombre}. Ábrelo desde el calendario y búscalo en «Alumno fuera de plazo».`);
+    }, 10000);
+    return () => window.clearTimeout(limite);
+  }, [encajePendiente]);
+
+  useEffect(() => {
+    if (!encajePendiente) return;
+    const { sesionId, nombre, nivel, alumnoId, abierta } = encajePendiente;
+    const dia = diasTableroSemana.find((d: { sesiones: SesionAgendaOperativa[] }) => d.sesiones.some((s) => idSesionDbTablero(s) === sesionId));
+    const sesion = dia?.sesiones.find((s: SesionAgendaOperativa) => idSesionDbTablero(s) === sesionId);
+    if (!sesion) return;
+    if (!abierta) {
+      setEncajePendiente({ ...encajePendiente, abierta: true });
+      abrirSesionAgenda(sesion, 'alumnos');
+      return;
+    }
+    if (agendaSesionActivaId !== sesionId) return;
+    setEncajePendiente(null);
+    setAvisoFueraPlazoSesion(null);
+    if (nivel) {
+      abrirBusquedaGrupoParaAlumnoPendiente({ alumno: nombre, nivel_usado: nivel, alumno_id: alumnoId });
+      if (sesion.totalGrupos <= 0) {
+        setAvisoFueraPlazoSesion({ ok: false, texto: 'Este turno todavía no tiene grupos. Puedes añadirlo a la sesión sin grupo y entrará cuando los hagas.' });
+      }
+      return;
+    }
+    setAgendaPestanaProceso('crear');
+    setMostrarAlumnoFueraPlazo(true);
+    setAlumnoFueraPlazoNombre(nombre);
+    setAlumnoFueraPlazoNivel('');
+    setAlumnoFueraPlazoAlumnoId(alumnoId);
+    setRecomendacionesFueraPlazo([]);
+    setAvisoFueraPlazoSesion({
+      ok: false,
+      texto: alumnoId
+        ? `${nombre} tiene ficha pero no nivel. Ponle nivel antes de buscarle grupo.`
+        : `${nombre} no tiene ficha: primero necesita su Alta / Test para saber su nivel.`,
+    });
+    requestAnimationFrame(() =>
+      document.getElementById('agenda-alumno-fuera-plazo')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [encajePendiente, agendaSesionActivaId, firmaSesionesSemanaTablero]);
+
   // «Colocar» desde la ventana de la semana: abre la sesión y, en cuanto su
   // listado está cargado, lanza la misma acción que el botón de dentro.
   useEffect(() => {
@@ -1572,44 +1660,15 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                           {babyAimHarderError}
                         </div>
                       )}
-                {/* 11/11: avisos en fila; los plegados quedan como pastillas pequeñas. */}
+                {/* 30/12 (Jose): lo pendiente se ve y se resuelve en la pantalla de Paco. */}
                 {esCoordinadorApp && (
-                  <div className="agenda-avisos-fila" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'flex-start', minWidth: 0 }}>
-                  {esCoordinadorApp && (
-                    <CanceladosAimHarderAviso
-                      hoyIso={hoyTableroSemana}
-                      refresco={refrescoAgenda}
-                      soloLectura={Boolean(ctx.esSoloConsultaUsuarioApp)}
-                      onCambios={async () => {
-                        await cargarAgendaOperativaDirecta();
-                      }}
-                    />
-                  )}
-
-                  {/* 11/11: A+ preparados para la pista grande (también alimenta el recomendador). */}
-                  {<PreparadosGrandeAviso refresco={refrescoAgenda} semanaInicio={semanaAgendaActiva || ''} />}
-
-                  {/* 11/11: niño en varios turnos la misma semana (invitado sin quitar la reserva antigua). */}
-                  {esCoordinadorApp && (
-                    <RepetidosSemanaAviso
-                      hoyIso={hoyTableroSemana}
-                      refresco={refrescoAgenda}
-                      soloLectura={Boolean(ctx.esSoloConsultaUsuarioApp)}
-                      onCambios={async () => {
-                        await cargarAgendaOperativaDirecta();
-                      }}
-                    />
-                  )}
-                  </div>
-                )}
-                {/* 16/12 (Jose): un solo aviso; crear y enviar se hace en Altas / Test. */}
-                {esCoordinadorApp && (
-                  <AltasTestAviso
-                    ejecutarFuncionAuthJson={ejecutarFuncionAuthJson}
-                    refrescoClave={`${refrescoAgenda}|${altasPaco?.titulo || ''}|${altasPaco?.resumen || ''}`}
-                    onIr={() => setPantalla('administracion')}
+                  <PacoLinea
+                    refresco={`${refrescoAgenda}|${altasPaco?.titulo || ''}|${altasPaco?.resumen || ''}`}
+                    onAbrir={() => setPantalla('paco')}
                   />
                 )}
+                {/* Alimenta el recomendador de grupos: por eso se queda aquí, sin enseñar nada. */}
+                {esCoordinadorApp && <PreparadosGrandeAviso oculto refresco={refrescoAgenda} semanaInicio={semanaAgendaActiva || ''} />}
             </div>
           </article>
 

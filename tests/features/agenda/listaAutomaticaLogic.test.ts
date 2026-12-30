@@ -1,0 +1,42 @@
+import {
+  minutosLectura, sesionesConAltaPendiente, textoDesde, textoMinutos, trasElCierre, turnosAtrasados, type TurnoLista,
+} from '../../../src/features/agenda/listaAutomaticaLogic';
+
+function equal<T>(actual: T, expected: T, label: string) {
+  if (actual !== expected) throw new Error(`${label}: esperado ${String(expected)}, recibido ${String(actual)}`);
+}
+function test(name: string, run: () => void) { run(); console.log(`OK  ${name}`); }
+const t = (leidoAt: string | null): TurnoLista => ({ fecha: '2026-12-30', hora: '09:30', modalidad: 'BABY', leidoAt, error: null, apuntados: 1, espera: [] });
+
+test('de día avisa si pasa más de una hora sin leer', () => {
+  const ahora = Date.parse('2026-12-29T12:00:00Z');
+  equal(turnosAtrasados([t('2026-12-29T11:30:00Z')], ahora).length, 0, '30 min');
+  equal(turnosAtrasados([t('2026-12-29T10:30:00Z')], ahora).length, 1, '90 min');
+  equal(turnosAtrasados([t(null)], ahora).length, 1, 'nunca');
+});
+test('de noche se lee cada 3 h: no avisa antes de 4', () => {
+  const ahora = Date.parse('2026-12-30T04:00:00Z');
+  equal(turnosAtrasados([t('2026-12-30T01:00:00Z')], ahora).length, 0, '3 h');
+  equal(turnosAtrasados([t('2026-12-29T23:00:00Z')], ahora).length, 1, '5 h');
+});
+test('cuenta desde la lectura más antigua', () => {
+  const ahora = Date.parse('2026-12-29T12:00:00Z');
+  equal(minutosLectura([t('2026-12-29T11:58:00Z'), t('2026-12-29T11:46:00Z')], ahora), 14, 'minutos');
+  equal(minutosLectura([t(null)], ahora), null, 'sin leer');
+  equal(textoMinutos(14), 'hace 14 min', 'texto');
+  equal(textoMinutos(180), 'hace 3 h', 'horas');
+});
+test('cierre: martes a las 13:00 de la semana del turno', () => {
+  equal(trasElCierre('2027-01-03', '2026-12-29T12:59'), false, 'martes 12:59');
+  equal(trasElCierre('2027-01-03', '2026-12-29T13:00'), true, 'martes 13:00');
+  equal(trasElCierre('2026-12-30', '2026-12-28T18:00'), false, 'lunes');
+  equal(trasElCierre('2027-01-10', '2027-01-03T18:00'), false, 'domingo anterior');
+  equal(trasElCierre('2027-01-10', null), false, 'invitado sin hora');
+  equal(textoDesde('2026-12-29T09:36'), 'desde el 29/12 a las 09:36', 'texto');
+});
+test('altas: solo Baby, desde hoy y con niños nuevos', () => {
+  const s = (fecha: string, modalidad: string, sinFicha: number) => ({ fecha, modalidad, hora_inicio: '09:30:00', hora_fin: '11:30:00', agendaDirecta: { sesion_id: 'x', total_alumnos: 5, total_conocidos: 5 - sinFicha } });
+  const r = sesionesConAltaPendiente([s('2026-12-30', 'Baby', 1), s('2026-12-30', 'Ocio', 1), s('2026-12-28', 'Baby', 1), s('2026-12-30', 'Baby', 0)], '2026-12-29');
+  equal(r.length, 1, 'turnos');
+  equal(r[0].fin, '11:30', 'hora');
+});
