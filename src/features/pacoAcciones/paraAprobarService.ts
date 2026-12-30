@@ -18,7 +18,7 @@ import type { TurnoBaby } from './pacoAccionesLogic';
 import type { OcioAlumnoApp, OcioGrupoApp } from '../ocio/ocioTypes';
 import type { OcioCambioPuntualApp } from '../ocio/ocioRelocation';
 import { limpiarLectura, type CambioNino, type DatosOcio, type DiaIntensivoNino, type LecturaWa } from './paraAprobarLogic';
-import { hoyMadrid, registrarAccion } from './pacoAccionesService';
+import { estaEnGrupo, hoyMadrid, registrarAccion } from './pacoAccionesService';
 
 const supabase = createSupabaseRestClient({
   supabaseUrl: SUPABASE_URL,
@@ -84,18 +84,14 @@ export async function cargarDiasIntensivo(alumnoIds: string[]): Promise<DiaInten
 export async function cargarNiveles(alumnoIds: string[]): Promise<Record<string, string>> {
   const ids = [...new Set(alumnoIds)];
   if (!ids.length) return {};
-  const [niveles, fichas] = await Promise.all([
-    supabase.query<{ id: string; codigo: string }>('niveles', 'select=id,codigo'),
-    supabase.query<{ id: string; nivel_actual_id: string | null; nivel_estimado_id: string | null }>(
-      'alumnos',
-      `select=id,nivel_actual_id,nivel_estimado_id&id=${filtroIn(ids)}`
-    ),
-  ]);
-  const codigo = new Map(niveles.map((n) => [n.id, n.codigo]));
+  const fichas = await supabase.query<{ alumno_id: string; nivel_actual: string | null; nivel_estimado: string | null }>(
+    'v_alumnos_resumen_para_volcado_app',
+    `select=alumno_id,nivel_actual,nivel_estimado&alumno_id=${filtroIn(ids)}`
+  );
   const out: Record<string, string> = {};
   for (const f of fichas) {
-    const c = codigo.get(f.nivel_actual_id || f.nivel_estimado_id || '');
-    if (c) out[f.id] = c;
+    const nivel = f.nivel_actual || f.nivel_estimado;
+    if (nivel) out[f.alumno_id] = nivel;
   }
   return out;
 }
@@ -135,14 +131,6 @@ async function estaEnTurno(alumnoId: string, sesionId: string) {
   const filas = await supabase.query<{ sesion_alumno_id: string }>(
     'v_sesion_alumnos_operativa_app',
     `select=sesion_alumno_id&alumno_id=eq.${encodeURIComponent(alumnoId)}&sesion_id=eq.${encodeURIComponent(sesionId)}`
-  );
-  return filas.length > 0;
-}
-
-async function estaEnGrupo(alumnoId: string, grupoId: string) {
-  const filas = await supabase.query<{ grupo_id: string }>(
-    'grupo_alumnos',
-    `select=grupo_id&alumno_id=eq.${encodeURIComponent(alumnoId)}&grupo_id=eq.${encodeURIComponent(grupoId)}`
   );
   return filas.length > 0;
 }

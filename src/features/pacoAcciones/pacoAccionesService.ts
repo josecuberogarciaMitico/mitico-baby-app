@@ -14,7 +14,7 @@ import type {
   AgendaSesionDirectaApp,
 } from '../agenda/agendaTypes';
 import { addIsoDays, isBabyAgendaSession } from '../agenda/agendaRelocation';
-import { normalizarNombreAlumno, type TurnoBaby } from './pacoAccionesLogic';
+import { nombreEnLista, normalizarNombreAlumno, type TurnoBaby } from './pacoAccionesLogic';
 
 const supabase = createSupabaseRestClient({
   supabaseUrl: SUPABASE_URL,
@@ -33,6 +33,16 @@ export function hoyMadrid() {
 
 function filtroIn(ids: string[]) {
   return encodeURIComponent(`in.(${ids.join(',')})`);
+}
+
+// Las tablas de niños están cerradas a propósito para las pantallas: se lee con las vistas.
+/** ¿Está el niño en el grupo? Vuelve a leerlo, aunque el grupo no esté publicado. */
+export async function estaEnGrupo(alumnoId: string, grupoId: string): Promise<boolean> {
+  const [fichas, grupos] = await Promise.all([
+    supabase.query<{ alumno: string }>('v_alumnos_resumen_para_volcado_app', `select=alumno&alumno_id=eq.${encodeURIComponent(alumnoId)}`),
+    supabase.query<{ alumnos_lista: string | null }>('v_grupos_sesion_operativa_app', `select=alumnos_lista&grupo_id=eq.${encodeURIComponent(grupoId)}`),
+  ]);
+  return !!fichas[0] && grupos.some((g) => nombreEnLista(g.alumnos_lista, fichas[0].alumno));
 }
 
 // Turnos Baby desde hoy hasta dentro de `dias` días, con su lista y sus grupos.

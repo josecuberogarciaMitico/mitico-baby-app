@@ -49,7 +49,7 @@ function estadoLista(lista: ListaAutomatica | null): { texto: string; ojo: boole
   if (atrasados.length) return { texto: `AimHarder sin leer en ${atrasados.length === 1 ? '1 turno' : `${atrasados.length} turnos`}: la lista puede no estar completa.`, ojo: true };
   const min = minutosLectura(lista.turnos, ahora);
   const leida = min === null ? 'AimHarder al día' : `AimHarder leído ${textoMinutos(min)}`;
-  return lista.modo === 'on' ? { texto: leida, ojo: false } : { texto: `${leida}. En prueba: todavía no mete a nadie en los turnos.`, ojo: false };
+  return lista.modo === 'on' ? { texto: leida, ojo: false } : { texto: `${leida}. Solo lee: los niños los añades tú.`, ojo: false };
 }
 
 function Fila({ titulo, detalle, total, activa, urgente, onAbrir }: { titulo: string; detalle?: string; total?: number; activa: boolean; urgente?: boolean; onAbrir: () => void }) {

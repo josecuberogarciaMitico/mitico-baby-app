@@ -7,6 +7,7 @@ import {
   limpiarHora,
   limpiarIntent,
   nombreBonito,
+  nombreEnLista,
   normalizarNombreAlumno,
   parecePeticionListadoPendientes,
   parecePeticionMover,
@@ -217,3 +218,9 @@ test('tarjeta de confirmación: con grupo, sin grupo y siempre con Cancelar', ()
 });
 
 console.log('pacoAccionesLogic: todas las pruebas OK');
+
+// El niño se busca entero en la lista del grupo, no por un trozo del nombre.
+{
+  const lista = 'ANA RUIZ GIL · B · Pequeña || LUIS PAZ · SIN NIVEL · SIN PISTA';
+  equal([nombreEnLista(lista, 'LUIS PAZ'), nombreEnLista(lista, 'ANA RUIZ'), nombreEnLista(null, 'LUIS PAZ')], [true, false, false], 'nombreEnLista');
+}

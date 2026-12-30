@@ -506,3 +506,8 @@ export function tarjetaMovimiento(
   choices.push({ label: 'Cancelar', continuation: { kind: 'accion_cancelar' } });
   return { answer: lineas.join('\n'), choices };
 }
+
+/** `lista` es la de la vista de grupos: «NOMBRE · nivel · pista || NOMBRE · nivel · pista». */
+export function nombreEnLista(lista: string | null, nombre: string) {
+  return (lista || '').split(' || ').some((x) => x.startsWith(`${nombre} · `));
+}

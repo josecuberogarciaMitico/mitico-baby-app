@@ -7,7 +7,7 @@
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../../config/supabase';
 import { obtenerAccessTokenSupabaseApp } from '../../services/auth/authService';
 import { createSupabaseRestClient } from '../../services/supabase/restClient';
-import { registrarAccion } from './pacoAccionesService';
+import { estaEnGrupo, registrarAccion } from './pacoAccionesService';
 import {
   esPropuestaAgente,
   esPropuestaGestion,
@@ -34,14 +34,6 @@ const supabase = createSupabaseRestClient({
 
 function estadoHttp(error: unknown) {
   return (error as Error & { status?: number })?.status;
-}
-
-async function comprobar(alumnoId: string, grupoId: string) {
-  const filas = await supabase.query<{ grupo_id: string }>(
-    'grupo_alumnos',
-    `select=grupo_id&alumno_id=eq.${encodeURIComponent(alumnoId)}&grupo_id=eq.${encodeURIComponent(grupoId)}`
-  );
-  return filas.length > 0;
 }
 
 export async function ejecutarPropuestaAgente(propuesta: unknown): Promise<{ answer: string }> {
@@ -84,7 +76,7 @@ export async function ejecutarPropuestaAgente(propuesta: unknown): Promise<{ ans
       alumnoId = fila.alumno_id;
     }
 
-    const comprobado = alumnoId ? await comprobar(alumnoId, p.grupo_id).catch(() => false) : false;
+    const comprobado = alumnoId ? await estaEnGrupo(alumnoId, p.grupo_id).catch(() => false) : false;
     void registrarAccion({
       accion: 'paco_meter_en_grupo',
       estado: 'ok',
@@ -152,10 +144,10 @@ async function ejecutarPublicar(p: Extract<PropuestaGestion, { tipo: 'publicar_g
   // Comprobación: se vuelve a leer si de verdad quedaron publicados.
   const comprobados = hechos.length
     ? await supabase
-        .query<{ id: string; publicado: boolean | null }>('grupos', `select=id,publicado&id=in.(${hechos.join(',')})`)
+        .query<{ grupo_id: string; publicado: boolean | null }>('v_grupos_sesion_operativa_app', `select=grupo_id,publicado&grupo_id=in.(${hechos.join(',')})`)
         .catch(() => [])
     : [];
-  const ok = p.grupos.filter((g) => comprobados.some((c) => c.id === g.grupo_id && c.publicado));
+  const ok = p.grupos.filter((g) => comprobados.some((c) => c.grupo_id === g.grupo_id && c.publicado));
   const lineas = [
     ok.length
       ? `Publicado${ok.length === 1 ? '' : 's'}: ${ok.map((g) => `«${g.nombre}» (${g.turno}) a ${g.entrenador.split(' ')[0] || 'su entrenador'}`).join('; ')}. Les llega el aviso.`

@@ -622,6 +622,7 @@ import type {
   ReportePendiente,
   ResumenInicio,
 } from './core/sessions/operationalTypes';
+import { AvisoError } from './features/shell/AvisoError';
 import { PacoNavItem } from './features/paco/PacoEntradas';
 import {
   buildDailyWorkStudentContext,
@@ -20674,10 +20675,7 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
       <div ref={contenidoPantallaRef} style={{ scrollMarginTop: 24 }} />
 
       {error && (
-        <div style={errorCaja}>
-          <strong>Error:</strong>
-          <pre style={{ whiteSpace: 'pre-wrap' }}>{error}</pre>
-        </div>
+        <AvisoError texto={error} estilo={errorCaja} onCerrar={() => setError('')} />
       )}
 
       {pantalla === 'resumenDia' && (

@@ -63,11 +63,19 @@ export function createSupabaseRestClient(options: SupabaseRestClientOptions) {
     };
   }
 
+  /** Solo para leer: si se corta la conexión (iPhone: «Load failed»), se prueba otra vez. Las escrituras no se repiten. */
+  async function leer(url: string): Promise<Response> {
+    try {
+      return await fetcher(url, { headers: await authenticatedHeaders() });
+    } catch (e) {
+      if (!(e instanceof TypeError)) throw e;
+      await new Promise((listo) => setTimeout(listo, 1500));
+      return fetcher(url, { headers: await authenticatedHeaders() });
+    }
+  }
+
   async function query<T>(tableOrView: string, queryString: string): Promise<T[]> {
-    const response = await fetcher(
-      `${baseUrl}/rest/v1/${tableOrView}?${queryString}`,
-      { headers: await authenticatedHeaders() }
-    );
+    const response = await leer(`${baseUrl}/rest/v1/${tableOrView}?${queryString}`);
     const filas = await readResponse<T[]>(response, `No se pudo consultar ${tableOrView}.`);
     // 02/12: Supabase devuelve como máximo 1000 filas por consulta. Si llegan
     // justo 1000 (y no se pidió un límite), se piden las siguientes páginas
@@ -77,9 +85,8 @@ export function createSupabaseRestClient(options: SupabaseRestClientOptions) {
     }
     const todas = [...filas];
     for (let offset = PAGINA_SUPABASE; offset < PAGINA_SUPABASE * 50; offset += PAGINA_SUPABASE) {
-      const siguiente = await fetcher(
-        `${baseUrl}/rest/v1/${tableOrView}?${queryString}&limit=${PAGINA_SUPABASE}&offset=${offset}`,
-        { headers: await authenticatedHeaders() }
+      const siguiente = await leer(
+        `${baseUrl}/rest/v1/${tableOrView}?${queryString}&limit=${PAGINA_SUPABASE}&offset=${offset}`
       );
       const pagina = await readResponse<T[]>(siguiente, `No se pudo consultar ${tableOrView}.`);
       todas.push(...pagina);
