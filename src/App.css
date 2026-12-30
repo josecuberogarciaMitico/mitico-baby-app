@@ -4827,3 +4827,8 @@ section:has(input[placeholder^='Buscar entrenador, teléfono, email o especialid
   color: #64748b;
   font-weight: 600;
 }
+
+/* Versión de estilos: 297 */
+:root {
+  --mitico-estilos: 297;
+}

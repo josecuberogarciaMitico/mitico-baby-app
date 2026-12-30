@@ -138,13 +138,26 @@ async function redPrimeroConCacheRequest(request) {
   }
 }
 
+// Si un archivo de /assets/ aún no está en el servidor (recién publicada una versión),
+// Cloudflare contesta con la página principal y un 200. Guardarla como si fuera el
+// CSS dejaba la app sin estilos hasta la siguiente versión (30/12).
+function esPaginaEnVezDeArchivo(respuesta) {
+  return (respuesta.headers.get('content-type') || '').includes('text/html')
+}
+
 async function cachePrimero(request) {
   const cache = await caches.open(CACHE_ACTUAL)
   const existente = await cache.match(request)
 
-  if (existente) return existente
+  if (existente && !esPaginaEnVezDeArchivo(existente)) return existente
 
-  const respuesta = await fetch(request)
+  let respuesta = await fetch(request, existente ? { cache: 'reload' } : undefined)
+
+  if (respuesta && esPaginaEnVezDeArchivo(respuesta)) {
+    await new Promise((listo) => setTimeout(listo, 1500))
+    respuesta = await fetch(request, { cache: 'reload' })
+    if (esPaginaEnVezDeArchivo(respuesta)) return Response.error()
+  }
 
   if (respuesta && respuesta.ok) {
     await cache.put(request, respuesta.clone())
