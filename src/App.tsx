@@ -12946,7 +12946,14 @@ async function abrirGestionOperativaIntensivoDia(
       // Trabajo diario/Observaciones del motor nuevo. Si está vacío, se genera
       // automáticamente con la composición real de ESE día y el historial
       // disponible hasta ese momento. No se copia el texto del día anterior.
-      if (diaIntensivoActual && gruposData.length > 0) {
+      // 30/12: también los grupos fijos de Ocio que monta la lectura de AimHarder,
+      // que llegan sin Trabajo diario. Si ya lo tienen, no se tocan.
+      const esOcio = agendaSesionesDirectas.some(
+        (sesion) =>
+          sesion.sesion_id === sesionId &&
+          String(sesion.modalidad_codigo || sesion.modalidad || '').toUpperCase().includes('OCIO')
+      );
+      if ((diaIntensivoActual || esOcio) && gruposData.length > 0) {
         let huboGeneracionAutomatica = false;
 
         for (const grupo of gruposData) {
@@ -12955,7 +12962,7 @@ async function abrirGestionOperativaIntensivoDia(
             grupo.observaciones_importantes || ''
           ).trim();
 
-          if (!sinTrabajo && !sinObservaciones) continue;
+          if (!sinTrabajo && (esOcio || !sinObservaciones)) continue;
 
           const alumnosGrupo = alumnosDelGrupoCreadoAgenda(
             grupo,
