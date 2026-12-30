@@ -6,6 +6,8 @@ export type EsperaTurno = {
   desde: string | null;
   /** Dónde lo ha puesto ya Jose: en ese mismo turno o en otro de la semana. */
   puestoEn?: { fecha: string; hora: string; modalidad: string; mismo: boolean } | null;
+  /** Por qué es invitado, deducido de sus reservas. Falta si el servidor no lo manda; null = no se ha encontrado. */
+  motivo?: string | null;
 };
 export type TurnoLista = {
   fecha: string;
@@ -17,9 +19,11 @@ export type TurnoLista = {
   error: string | null;
   apuntados: number;
   /** Quiénes son. Falta si el servidor aún no lo manda. */
-  ninos?: { nombre: string; invitado: boolean; nuevo: boolean; /** Ya está en el turno de la app. */ dentro?: boolean }[];
+  ninos?: { nombre: string; invitado: boolean; nuevo: boolean; /** Ya está en el turno de la app. */ dentro?: boolean; motivo?: string | null }[];
   /** Cancelaron y no han vuelto a reservar. `cuando` ya viene en hora de Madrid. */
-  cancelados?: { nombre: string; invitado: boolean; cuando: string | null }[];
+  cancelados?: { nombre: string; invitado: boolean; cuando: string | null; /** Sigue en el turno de la app. */ dentro?: boolean }[];
+  /** Mensajes que el centro apunta como si fueran un invitado. */
+  avisos?: string[];
   espera: EsperaTurno[];
 };
 export type CambioLista = {

@@ -49,15 +49,6 @@ export function esperaPorTurno(lista: ListaAutomatica | null): TurnoEspera[] {
     .sort((a, b) => a.clave.localeCompare(b.clave));
 }
 
-/** Solo los turnos de la semana que empieza ese lunes. */
-export function esperaDeSemana(espera: TurnoEspera[], lunes: string): TurnoEspera[] {
-  const desde = Date.parse(`${lunes.slice(0, 10)}T12:00:00Z`);
-  return espera.filter((t) => {
-    const dias = (Date.parse(`${t.turno.fecha.slice(0, 10)}T12:00:00Z`) - desde) / 86400000;
-    return dias >= 0 && dias < 7;
-  });
-}
-
 // ---- Avisos de Paco --------------------------------------------------------
 
 export type AvisoBasico = { id: string; tipo: string; titulo: string; cuerpo: string; created_at: string };

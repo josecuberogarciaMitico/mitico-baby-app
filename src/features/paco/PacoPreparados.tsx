@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { cargarPreparadosGrandeSemana } from '../../services/agenda/pistaGrandeService';
 import type { PreparadoGrande } from '../baby/pistaGrandeCache';
 
-// A+ preparados para la pista grande, dentro de la pantalla de Paco. El aviso de
-// Entrenamientos es PreparadosGrandeAviso.
+// A+ preparados para la pista grande, dentro de la pantalla de Paco. En
+// Entrenamientos sale en PanelPaco.
 
 type Props = { semanaInicio: string };
 

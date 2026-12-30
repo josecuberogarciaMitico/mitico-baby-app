@@ -35,8 +35,8 @@ import './AgendaTablero.css';
 import './AgendaCabecera.css';
 import { mesesTemporadaAgenda } from './agendaCalendar';
 import { pedagogicalBandForLevel } from '../../core/recommendations/baseRecommendation';
-import { AltasTestAviso } from './AltasTestAviso';
-import { EsperaSemana } from '../paco/PacoEntradas';
+import { PanelPaco } from '../paco/PanelPaco';
+import { usePanelPaco } from '../paco/usePanelPaco';
 import { refrescarPaco } from '../paco/pacoPendientes';
 import { tomarEncaje } from '../paco/encajeEspera';
 import { PacoNotasSesion } from '../pacoAcciones/PacoNotasSesion';
@@ -44,12 +44,9 @@ import { pendingAgendaStudents, studentsWithoutGroupMates } from './agendaSessio
 import { SinColocarPanel } from './SinColocarPanel';
 import { NinosGrupoPropuesto } from './NinosGrupoPropuesto';
 import { ReportSplitPanel } from '../dashboard/ReportSplitPanel';
-import { CanceladosAimHarderAviso } from './CanceladosAimHarderAviso';
-import { RepetidosSemanaAviso } from './RepetidosSemanaAviso';
 import { avisoRatioGrupoBaby, nivelesDe } from './dividirGrupoLogic';
 import { CifrasSesionAgenda, GruposTableroAgenda, PublicarListaAgenda, VentanaAjustesTablero, nombreTablero, type GrupoPublicarFila, type GrupoTablero, type ControlesGrupoTablero, type SelectTablero, type AccionGrupoTablero } from './GruposTableroAgenda';
-import { PreparadosGrandeAviso } from './PreparadosGrandeAviso';
-import { ApuntadosAimHarder, EsperaYCancelados, useApuntadosSemana } from './ApuntadosAimHarder';
+import { ApuntadosAimHarder, useApuntadosSemana } from './ApuntadosAimHarder';
 import { apuntadosDelDia } from './listaAutomaticaLogic';
 import { PacoAimHarderResumen } from './PacoAimHarderResumen';
 import { avisoCompartirPunto, opcionesPuntoEncuentro, textoOpcionPunto } from './puntosEncuentroLogic';
@@ -535,6 +532,15 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
     fecha: dia.fecha,
     sesiones: sesionesDelDiaAgenda(dia.fecha) as SesionAgendaOperativa[],
   }));
+  // 30/12: turno abierto, para que el panel de Paco enseñe solo lo suyo.
+  const turnoAbiertoPaco = (() => {
+    if (!agendaSesionActivaId) return null;
+    for (const d of diasTableroSemana as { fecha: string; sesiones: SesionAgendaOperativa[] }[]) {
+      const s = d.sesiones.find((x) => idSesionDbTablero(x) === agendaSesionActivaId);
+      if (s) return { sesionId: String(agendaSesionActivaId), fecha: d.fecha, hora: String(s.hora_inicio || ''), modalidad: String(s.modalidad || '') };
+    }
+    return null;
+  })();
   const idsSesionesSemanaTablero = Array.from(
     new Set(
       diasTableroSemana
@@ -590,6 +596,26 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
     refrescoAgenda,
     () => void cargarAgendaOperativaDirecta()
   );
+  // 30/12 (Jose): un solo panel de Paco, con la semana y dentro del turno abierto.
+  const datosPanelPaco = usePanelPaco({
+    activo: pantalla === 'agenda' && Boolean(esCoordinadorApp),
+    semana: semanaAgendaActiva || '',
+    domingo: semanaAgendaActiva ? addIsoDays(semanaAgendaActiva, 6) : '',
+    hoyIso: hoyTableroSemana,
+    turnos: apuntadosSemana,
+    refresco: refrescoAgenda,
+    refrescoAltas: `${altasPaco?.titulo || ''}|${altasPaco?.resumen || ''}`,
+  });
+  const panelPaco = {
+    datos: datosPanelPaco,
+    soloLectura: Boolean(ctx.esSoloConsultaUsuarioApp),
+    onCambios: async () => {
+      await cargarAgendaOperativaDirecta();
+      void refrescarPaco();
+    },
+    onEncajar: (nino: { sesionId: string; fecha: string; nombre: string }) => void buscarEncajeListaEspera(nino),
+    onIrAltas: () => setPantalla('administracion'),
+  };
   const [disponibilidadTablero, setDisponibilidadTablero] = useState<FilaDisponibilidad[]>([]);
   // Niños sin colocar: el contador sale aquí y la tabla en SinColocarPanel.
   const [verSinColocarSemana, setVerSinColocarSemana] = useState(false);
@@ -1674,56 +1700,10 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                           {babyAimHarderError}
                         </div>
                       )}
-                {/* 30/12 (Jose): los avisos se ven aquí al hacer los grupos, además de en Paco. */}
-                {/* 11/11: avisos en fila; los plegados quedan como pastillas pequeñas. */}
-                {esCoordinadorApp && (
-                  <div className="agenda-avisos-fila" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'flex-start', minWidth: 0 }}>
-                  {esCoordinadorApp && (
-                    <CanceladosAimHarderAviso
-                      hoyIso={hoyTableroSemana}
-                      refresco={refrescoAgenda}
-                      soloLectura={Boolean(ctx.esSoloConsultaUsuarioApp)}
-                      onCambios={async () => {
-                        await cargarAgendaOperativaDirecta();
-                        void refrescarPaco();
-                      }}
-                    />
-                  )}
-
-                  {/* 11/11: A+ preparados para la pista grande (también alimenta el recomendador). */}
-                  {<PreparadosGrandeAviso refresco={refrescoAgenda} semanaInicio={semanaAgendaActiva || ''} />}
-
-                  {/* 11/11: niño en varios turnos la misma semana (invitado sin quitar la reserva antigua). */}
-                  {esCoordinadorApp && (
-                    <RepetidosSemanaAviso
-                      hoyIso={hoyTableroSemana}
-                      refresco={refrescoAgenda}
-                      soloLectura={Boolean(ctx.esSoloConsultaUsuarioApp)}
-                      onCambios={async () => {
-                        await cargarAgendaOperativaDirecta();
-                        void refrescarPaco();
-                      }}
-                    />
-                  )}
-                  </div>
-                )}
-                {/* 16/12 (Jose): un solo aviso; crear y enviar se hace en Altas / Test. */}
-                {esCoordinadorApp && (
-                  <AltasTestAviso
-                    ejecutarFuncionAuthJson={ejecutarFuncionAuthJson}
-                    refrescoClave={`${refrescoAgenda}|${altasPaco?.titulo || ''}|${altasPaco?.resumen || ''}`}
-                    onIr={() => setPantalla('administracion')}
-                  />
-                )}
-                {esCoordinadorApp && (
-                  <EsperaSemana
-                    refresco={`${refrescoAgenda}|${altasPaco?.titulo || ''}|${altasPaco?.resumen || ''}`}
-                    semanaInicio={semanaAgendaActiva || ''}
-                    onAbrir={() => setPantalla('paco')}
-                  />
-                )}
             </div>
           </article>
+
+          {esCoordinadorApp && <PanelPaco {...panelPaco} />}
 
           <section
             style={{
@@ -2095,8 +2075,6 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                           </div>
                         );
                       })()}
-
-                      <EsperaYCancelados turnos={apuntadosSemana} fecha={diaActivo.fecha} />
                     </article>
                   </div>
                 );
@@ -2406,6 +2384,10 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                     ];
                     return <CifrasSesionAgenda cifras={cifras} />;
                   })()}
+
+                  {esCoordinadorApp && turnoAbiertoPaco && (
+                    <PanelPaco key={agendaSesionActivaId} {...panelPaco} abierto={turnoAbiertoPaco} />
+                  )}
 
                   {esCoordinadorApp && (
                     <PacoNotasSesion

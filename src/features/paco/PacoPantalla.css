@@ -1,5 +1,5 @@
-/* Pantalla de Paco (30/12). Prefijo pp: solo afecta a esa pantalla, su línea en
-   Entrenamientos y su número en el menú. */
+/* Pantalla de Paco (30/12). Prefijo pp: solo afecta a esa pantalla y su número en el
+   menú. */
 .pp { scroll-margin-top: 90px; display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: 20px; align-items: start; color: #0f172a; font-size: 15px; line-height: 1.4; }
 .pp-inicio, .pp-detalle { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .pp h2 { margin: 0; color: inherit; font-size: 23px; line-height: 1.2; font-weight: 800; letter-spacing: -0.02em; overflow-wrap: anywhere; }
@@ -7,7 +7,7 @@
 .pp p { margin: 0; color: #526072; font-size: 14px; }
 .pp button { min-height: 44px; padding: 8px 14px; border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; color: #0f172a; font: inherit; font-weight: 700; cursor: pointer; }
 .pp button:disabled { opacity: 0.55; cursor: default; }
-.pp button:focus-visible, .pp-linea:focus-visible { outline: 3px solid #15803d; outline-offset: 2px; }
+.pp button:focus-visible { outline: 3px solid #15803d; outline-offset: 2px; }
 .pp button.pp-si { border-color: #15803d; background: #15803d; color: #fff; }
 
 .pp button.pp-quitar { border-color: #b42318; background: #b42318; color: #fff; }
@@ -43,7 +43,6 @@
 /* Lo que ya existía, dentro de Paco: sin su cabecera propia ni letra pequeña. */
 .pp .inv { margin: 0; border-color: #e2e8f0; background: #fff; }
 
-.pp-linea { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 46px; padding: 8px 14px; border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; color: #0f172a; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
 
 @media (min-width: 901px) {
   /* La lista se desplaza y el detalle se queda a la vista, bajo la cabecera de la app. */
@@ -55,5 +54,3 @@
   .pp:not(.is-abierto) .pp-detalle, .pp.is-abierto .pp-inicio { display: none; }
   .pp-detalle .pp-cabecera { flex-direction: column; justify-content: flex-start; }
 }
-
-.pp-linea__turno { display: block; }

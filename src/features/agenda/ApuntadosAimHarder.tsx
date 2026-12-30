@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { cargarListaAutomatica } from '../../services/aimharder/listaAutomaticaService';
-import { apuntadosDelDia, fueraDelTurno, textoCuando, textoLeido, type TurnoLista } from './listaAutomaticaLogic';
+import { apuntadosDelDia, textoLeido, type TurnoLista } from './listaAutomaticaLogic';
 import './ApuntadosAimHarder.css';
 
-// 30/12 (Jose): Entrenamientos como espejo de AimHarder: apuntados, invitados,
-// lista de espera y cancelados de cada turno, sin pulsar nada.
+// 30/12 (Jose): Entrenamientos como espejo de AimHarder, sin pulsar nada. La lista
+// de espera, los invitados y los cancelados van en el panel de Paco (PanelPaco).
 // Solo enseña: a los niños los mete en su turno el servidor (aplicar_turno).
 
 const NOMBRE: Record<string, string> = { BABY: 'Baby', OCIO: 'Ocio', INTENSIVOS: 'Intensivo' };
@@ -88,34 +88,6 @@ export function ApuntadosAimHarder({ turnos, fecha }: Props) {
           <Lista titulo="Apuntados" tono="ok" filas={(t.ninos || []).map((n) => ({ nombre: n.nombre, marcas: marcas(n) }))} />
         </details>
       ))}
-    </section>
-  );
-}
-
-/** Lo que no va dentro del turno: lista de espera, cancelados y quien esté apuntado pero fuera. */
-export function EsperaYCancelados({ turnos, fecha }: Props) {
-  const delDia = apuntadosDelDia(turnos, fecha);
-  if (!delDia.length) return null;
-  return (
-    <section className="ah-ap" aria-label="Lista de espera y cancelados">
-      <h4>Lista de espera y cancelados</h4>
-      {delDia.map((t) => {
-        const fuera = fueraDelTurno(t);
-        const cancelados = t.cancelados || [];
-        const vacio = !t.espera.length && !cancelados.length && !fuera.length;
-        return (
-          <article key={`${t.hora}${t.modalidad}`}>
-            <header>
-              <strong>{NOMBRE[t.modalidad] || t.modalidad} {t.hora}</strong>
-              <small>{textoLeido(t.leidoAt, Date.now())}</small>
-            </header>
-            <Lista titulo="Apuntados fuera de este turno" tono="fuera" filas={fuera.map((n) => ({ nombre: n.nombre, marcas: marcas(n) }))} />
-            <Lista titulo="Lista de espera" tono="espera" filas={t.espera.map((n) => ({ nombre: n.nombre, marcas: marcas(n), cuando: textoCuando(n.desde) }))} />
-            <Lista titulo="Cancelados" tono="cancelado" filas={cancelados.map((n) => ({ nombre: n.nombre, marcas: marcas(n), cuando: textoCuando(n.cuando) }))} />
-            {vacio && <p>Nadie en espera ni cancelado.</p>}
-          </article>
-        );
-      })}
     </section>
   );
 }
