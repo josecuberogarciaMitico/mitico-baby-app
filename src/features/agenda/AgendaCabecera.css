@@ -45,23 +45,18 @@
 /* Avisos de la semana: una fila de etiquetas, sin cajas dentro de cajas. */
 .ag-cab-avisos { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; min-width: 0; }
 .ag-cab-avisos > * { min-width: 0; }
-.ag-cab .ag-pendientes { padding: 0; background: none; border: 0; gap: 6px; }
-.ag-cab .ag-pendientes.is-al-dia { background: none; border: 0; }
-.ag-cab .ag-pendientes-titulo { display: none; }
-.ag-cab .ag-pendientes-ok {
-  display: inline-flex; align-items: center; padding: 6px 12px; border-radius: 999px; font-size: 13px;
-  background: rgba(74, 222, 128, .14); color: #bbf7d0; border: 1px solid rgba(74, 222, 128, .3);
-}
-.ag-cab .ag-chip { min-height: 0; background: #fef3c7; border-color: #fde68a; color: #92400e; font-weight: 850; padding: 6px 12px; }
-.ag-cab .ag-chip:hover { background: #fde68a; }
-.ag-cab .ag-chip--sin_confirmar { background: #dbeafe; border-color: #bfdbfe; color: #1e40af; }
-.ag-cab .ag-chip--revisar { background: #ede9fe; border-color: #ddd6fe; color: #5b21b6; }
-.ag-cab .ag-siguiente { margin-left: 0; min-height: 0; padding: 6px 13px; border-radius: 999px; font-size: 13px; }
-.ag-cab .agenda-avisos-fila { display: contents !important; }
 
 @media (max-width: 760px) {
   .ag-cab { padding: 12px; border-radius: 18px; gap: 10px; }
+  .ag-cab-tit small { display: none; }
   .ag-cab-tit b { font-size: 19px; }
+  .ag-cab-tit { flex-basis: 100%; }
+  .ag-cab-acc { width: 100%; }
+  .ag-cab .ag-cab-btn { flex: 1 1 90px; height: 42px; }
+  /* La ayuda se queda en su «?» para que todo quepa en una fila. */
+  .ag-cab-acc details:not([open]) > summary > span:last-child { display: none; }
+  .ag-cab-acc details { margin: 0 !important; }
+  .ag-cab-acc details[open] { flex: 1 0 100%; }
   .ag-cab-sem { order: 3; width: 100%; justify-content: space-between; }
   .ag-cab-menu { right: auto; left: 0; }
 }

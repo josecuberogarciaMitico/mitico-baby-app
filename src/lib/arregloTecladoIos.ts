@@ -35,6 +35,12 @@ function recolocarPantalla() {
 export function instalarArregloTecladoIos() {
   if (typeof window === 'undefined' || !esIos()) return
 
+  // 30/12: al escribir en un campo con letra de menos de 16 px, el iPhone amplía la
+  // página y ya no la devuelve: todo se sale por la derecha. Con esto no la amplía
+  // solo; ampliar con los dedos sigue funcionando.
+  const vista = document.querySelector<HTMLMetaElement>('meta[name="viewport"]')
+  if (vista && !/maximum-scale/.test(vista.content)) vista.content += ', maximum-scale=1'
+
   let pendiente: number | undefined
   const alCerrarTeclado = () => {
     window.clearTimeout(pendiente)

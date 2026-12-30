@@ -46,7 +46,9 @@ export function turnosAtrasados(turnos: TurnoLista[], ahoraMs: number): TurnoLis
   );
   // A las 8 y a las 9 todavía puede valer la última lectura de la noche.
   const margen = hora >= 9 && hora < 22 ? 60 * MIN : 240 * MIN;
-  return turnos.filter((t) => !t.leidoAt || ahoraMs - Date.parse(t.leidoAt) > margen);
+  // Los turnos de más allá de 7 días se leen cada 3 h también de día.
+  const limite = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' }).format(new Date(ahoraMs + 7 * 24 * 60 * MIN));
+  return turnos.filter((t) => !t.leidoAt || ahoraMs - Date.parse(t.leidoAt) > (t.fecha.slice(0, 10) > limite ? 240 * MIN : margen));
 }
 
 /** Minutos desde la lectura más antigua de todos los turnos; null si alguno no se ha leído nunca. */

@@ -115,7 +115,9 @@
 
 @media (max-width: 719px) {
   .ag-dias { grid-auto-columns: minmax(104px, 1fr); }
-  .ag-dia { padding: 8px 10px; }
+  .ag-dia { position: relative; padding: 8px 10px; }
+  .ag-dia-nombre { font-size: 14px; }
+  .ag-dia-hoy { position: absolute; top: 29px; right: 8px; }
   .ag-dia.is-activo { padding: 7px 9px; }
   .ag-dia-cabecera { padding: 10px 12px; }
   .ag-dia-cabecera h3 { font-size: 18px; }
@@ -167,22 +169,6 @@
 .ag-sesion.is-abierta { outline: 3px solid #1d4ed8; outline-offset: 1px; }
 
 /* --- Ayudas de la semana (27/10) --- */
-.ag-pendientes {
-  display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap;
-  padding: 10px 12px; border-radius: 14px; background: #fffbeb; border: 1px solid #fde68a;
-}
-.ag-pendientes.is-al-dia { background: #f0fdf4; border-color: #bbf7d0; }
-.ag-pendientes-ok { color: #166534; font-weight: 850; font-size: 14px; }
-.ag-pendientes-titulo { font-weight: 900; color: #92400e; font-size: 14px; }
-.ag-chip {
-  border: 1px solid #fcd34d; background: #fff; color: #78350f; border-radius: 999px;
-  padding: 5px 11px; font-size: 13px; font-weight: 750; cursor: pointer; font-family: inherit;
-}
-.ag-chip:hover { background: #fef3c7; }
-.ag-chip--sin_confirmar { border-color: #bfdbfe; color: #1e40af; }
-.ag-chip--revisar { border-color: #c4b5fd; color: #5b21b6; }
-.ag-siguiente { margin-left: auto; }
-
 .ag-turno-hora { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 10px; flex-wrap: wrap; }
 .ag-turno-dispo { font-size: 12px; font-weight: 750; color: #475569; }
 .ag-turno-dispo.is-corto { color: #b45309; }
@@ -197,13 +183,7 @@
   border: 1px solid #1d4ed8; background: #1d4ed8; color: #fff; border-radius: 10px;
   padding: 8px 12px; font-weight: 850; font-size: 14px; cursor: pointer; font-family: inherit;
 }
-@media (max-width: 719px) {
-  .ag-siguiente { margin-left: 0; width: 100%; }
-}
-
 /* Niños sin colocar de la semana (27/10): aviso, chip y ventana */
-.ag-chip--sin_colocar { border-color: #fb923c; background: #ffedd5; color: #9a3412; }
-.ag-chip--sin_colocar:hover { background: #fed7aa; }
 .ag-aviso--colocar { background: #ffedd5; border-color: #fb923c; color: #9a3412; cursor: pointer; font-family: inherit; }
 .ag-colocar-fondo {
   position: fixed; inset: 0; z-index: 1300; background: rgba(15, 23, 42, .45);
@@ -325,3 +305,8 @@
 .ag-pistas { font-size: 12px; font-weight: 750; color: #0f766e; }
 .ag-dia-cabecera .ag-pistas--dia { margin-top: 2px; color: #0f766e; font-size: 13px; }
 .ag-pistas--sesion { margin-top: 2px; }
+
+/* En el móvil, aire al final para que el orbe no tape la última fila. */
+@media (max-width: 719px) {
+  .ag-shell { padding-bottom: 96px !important; }
+}

@@ -1,9 +1,11 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { dejarCanceladoAimHarder, dejarRepetidoSemana, quitarCanceladoAimHarder, quitarRepetidoSemana } from '../../services/aimharder/canceladosAimHarderService';
 import type { CanceladoAimHarder } from '../agenda/canceladosAimHarderLogic';
 import { minutosLectura, textoCuando, textoMinutos, trasElCierre, turnosAtrasados, type TurnoLista } from '../agenda/listaAutomaticaLogic';
 import { consejoRepetido, type NinoRepetido, type TurnoRepetido } from '../agenda/repetidosSemanaLogic';
 import {
+  altasDeLaSemana,
   canceladosDelPanel,
   cuantos,
   esperaDelPanel,
@@ -14,16 +16,42 @@ import {
   tituloTurno,
   turnosDelPanel,
   type BloqueTurno,
+  type SinTest,
   type TurnoAbierto,
 } from './panelPacoLogic';
 import type { DatosPanelPaco } from './usePanelPaco';
 import './PanelPaco.css';
 
-// 30/12 (Jose): lo que Paco ha visto, en una sola línea de Entrenamientos: solo lo que
-// hay, sin ceros. Al tocarla se abre. Dentro de un turno enseña lo de ese turno.
+// 30/12 (Jose): un solo panel para la semana. Arriba, el camino de cada semana (grupos,
+// colocar, entrenador, publicar, confirmar) y lo siguiente que toca; debajo, los niños
+// (cancelados, espera, invitados, altas…). Al tocar cualquier cosa se abre su hoja, y
+// desde ahí se resuelve. Dentro de un turno enseña solo los niños de ese turno.
+
+export type PasoSemana = {
+  clave: string;
+  nombre: string;
+  cuantos: number;
+  /** «8 turnos», «5 grupos». */
+  unidad: string;
+  /** Turnos donde falta este paso. */
+  turnos: { id: string; titulo: string; detalle: string; abrir: () => void }[];
+  /** Si el paso ya tiene su propia tabla, se abre esa. */
+  abrir?: () => void;
+};
+export type TrabajoSemana = {
+  total: number;
+  listos: number;
+  pasos: PasoSemana[];
+  siguiente: { titulo: string; detalle: string; abrir: () => void } | null;
+};
 
 type Props = {
-  datos: DatosPanelPaco;
+  /** Sin datos (quien no es coordinación) solo sale el trabajo de la semana. */
+  datos: DatosPanelPaco | null;
+  /** Solo en la semana. */
+  trabajo?: TrabajoSemana;
+  /** Niños de la semana sin el test de nivel. */
+  sinTest?: SinTest[];
   /** Turno abierto: el panel enseña solo lo suyo. */
   abierto?: TurnoAbierto | null;
   soloLectura: boolean;
@@ -32,14 +60,28 @@ type Props = {
   onIrAltas: () => void;
 };
 
-type Asunto = 'cancelados' | 'espera' | 'invitados' | 'repetidos' | 'grande';
-/** Uno, varios. En ese orden salen. */
-const NOMBRE: Record<Asunto, [string, string]> = {
-  cancelados: ['cancelado', 'cancelados'],
-  espera: ['en espera', 'en espera'],
-  invitados: ['invitado', 'invitados'],
-  repetidos: ['repetido', 'repetidos'],
-  grande: ['para la pista grande', 'para la pista grande'],
+type Asunto = 'cancelados' | 'espera' | 'invitados' | 'altas' | 'repetidos' | 'grande';
+const NOMBRE: Record<Asunto, string> = {
+  cancelados: 'Cancelados',
+  espera: 'En espera',
+  invitados: 'Invitados',
+  altas: 'Altas test',
+  repetidos: 'Repetidos',
+  grande: 'Pista grande',
+};
+
+const DIBUJO: Record<string, string> = {
+  sin_grupos: 'M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z',
+  sin_colocar: 'M12 21s-6.5-5.6-6.5-10.5a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21zM12 8.2v4.6M9.7 10.5h4.6',
+  sin_entrenador: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M5 20c.6-3.6 3.3-5.5 7-5.5s6.4 1.9 7 5.5',
+  sin_publicar: 'M4 12 20 5l-5 15-3.5-6.5zM11.5 13.5 20 5',
+  sin_confirmar: 'M5 5h14v11H11l-4 4v-4H5zM9 10.5l2 2 4-4',
+  cancelados: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M9 9l6 6M15 9l-6 6',
+  espera: 'M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9',
+  invitados: 'M10 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M3.5 20c.5-3.6 3-5.5 6.5-5.5 1.4 0 2.7.3 3.7.9M18 14v6M15 17h6',
+  altas: 'M7 4h10v16H7zM10 9h4M10 13h4',
+  repetidos: 'M4 9h12l-3-3M20 15H8l3 3',
+  grande: 'M3 19 10 6l4 7 2-3 5 9z',
 };
 
 /** El motivo se deduce de sus reservas: AimHarder no da la nota. */
@@ -72,37 +114,43 @@ function lectura(turnos: TurnoLista[] | null, vistos: TurnoLista[]): { texto: st
   return { texto: min === null ? 'AimHarder al día' : `AimHarder leído ${textoMinutos(min)}`, ojo: false };
 }
 
-export function PanelPaco({ datos, abierto, soloLectura, onCambios, onEncajar, onIrAltas }: Props) {
-  const [desplegado, setDesplegado] = useState(false);
-  const [elegida, setElegida] = useState<Asunto | null>(null);
+export function PanelPaco({ datos, trabajo, sinTest = [], abierto, soloLectura, onCambios, onEncajar, onIrAltas }: Props) {
+  const [hoja, setHoja] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [mensaje, setMensaje] = useState<{ texto: string; mal: boolean } | null>(null);
 
-  const vistos = turnosDelPanel(datos.turnos, datos.hoyIso, abierto);
-  const cancelados = canceladosDelPanel(vistos, datos.siguen || [], abierto);
+  const vistos = datos ? turnosDelPanel(datos.turnos, datos.hoyIso, abierto) : [];
+  const cancelados = canceladosDelPanel(vistos, datos?.siguen || [], abierto);
   const espera = esperaDelPanel(vistos);
   const invitados = invitadosDelPanel(vistos);
-  const repetidos = repetidosDelPanel(datos.repetidos || [], abierto);
-  const preparados = preparadosDelPanel(datos.preparados || [], abierto);
+  const repetidos = repetidosDelPanel(datos?.repetidos || [], abierto);
+  const preparados = preparadosDelPanel(datos?.preparados || [], abierto);
+  const altas = datos ? altasDeLaSemana(sinTest, datos.altasDetalle) : [];
   const mensajes = mensajesDelPanel(vistos);
-  const altas = abierto ? 0 : datos.altas;
   const quitables = cancelados.flatMap((b) => b.filas).flatMap((f) => (f.fila && !f.fila.protegido ? [f.fila] : []));
-  const porDecidir = cancelados.flatMap((b) => b.filas).filter((f) => f.fila).length;
 
   const numero: Record<Asunto, number> = {
     cancelados: cuantos(cancelados),
     espera: cuantos(espera),
     invitados: cuantos(invitados),
+    altas: altas.length,
     repetidos: repetidos.length,
     grande: preparados.length,
   };
   const asuntos = (Object.keys(NOMBRE) as Asunto[]).filter((a) => numero[a] > 0);
-  const resumen = [
-    ...asuntos.map((a) => `${numero[a]} ${NOMBRE[a][numero[a] === 1 ? 0 : 1]}`),
-    mensajes.length ? `${mensajes.length} ${mensajes.length === 1 ? 'mensaje' : 'mensajes'} del centro` : '',
-    altas ? `${altas} ${altas === 1 ? 'alta' : 'altas'} test` : '',
-  ].filter(Boolean);
-  const estado = lectura(datos.turnos, vistos);
+  const estado = lectura(datos?.turnos || null, vistos);
+  const paso = trabajo?.pasos.find((p) => p.clave === hoja);
+  const asunto = asuntos.find((a) => a === hoja);
+
+  const abrir = (clave: string) => {
+    setMensaje(null);
+    setHoja(clave);
+  };
+  /** Lo que lleva a otro sitio cierra antes la hoja. */
+  const salir = (ir: () => void) => {
+    setHoja(null);
+    ir();
+  };
 
   async function hacer(accion: () => Promise<string>, cambia = true) {
     setOcupado(true);
@@ -112,7 +160,7 @@ export function PanelPaco({ datos, abierto, soloLectura, onCambios, onEncajar, o
     } catch (e) {
       setMensaje({ texto: e instanceof Error ? e.message : 'No se ha podido guardar.', mal: true });
     }
-    await Promise.allSettled([datos.recargar(), cambia ? onCambios() : undefined]);
+    await Promise.allSettled([datos?.recargar(), cambia ? onCambios() : undefined]);
     setOcupado(false);
   }
 
@@ -213,7 +261,7 @@ export function PanelPaco({ datos, abierto, soloLectura, onCambios, onEncajar, o
               ) : (
                 b.sesionId && !soloLectura && (
                   <div className="ppl-botones">
-                    <button type="button" className="ppl-si" onClick={() => onEncajar({ sesionId: b.sesionId as string, fecha: b.turno.fecha, nombre: n.nombre })}>Ver dónde encaja</button>
+                    <button type="button" className="ppl-si" onClick={() => salir(() => onEncajar({ sesionId: b.sesionId as string, fecha: b.turno.fecha, nombre: n.nombre }))}>Ver dónde encaja</button>
                   </div>
                 )
               )}
@@ -234,6 +282,21 @@ export function PanelPaco({ datos, abierto, soloLectura, onCambios, onEncajar, o
             </>
           )}
         />
+      );
+    if (p === 'altas')
+      return (
+        <>
+          {!soloLectura && <button type="button" className="ppl-si ppl-todos" onClick={() => salir(onIrAltas)}>Abrir Altas / Test</button>}
+          <ul>
+            {altas.map((n) => (
+              <li key={n.nombre}>
+                <b>{n.nombre}</b>
+                <small className={n.hacer ? 'ppl-ojo' : ''}>{n.estado}</small>
+                {n.titulos.map((x) => <small key={x}>{x}</small>)}
+              </li>
+            ))}
+          </ul>
+        </>
       );
     if (p === 'repetidos')
       return repetidos.map((n) => (
@@ -283,57 +346,131 @@ export function PanelPaco({ datos, abierto, soloLectura, onCambios, onEncajar, o
       );
   }
 
-  // Con todo a cero no ocupa más que una línea.
-  if (!resumen.length && !mensaje) {
-    // Sin lectura no se puede decir «nada»: sería mentira.
-    if (!datos.turnos) return <p className="ppl ppl-nada">Paco: {estado.texto.toLowerCase().replace('aimharder', 'AimHarder')}.</p>;
-    return <p className="ppl ppl-nada">Paco: nada que mirar {abierto ? 'en este turno' : 'esta semana'}. <small className={estado.ojo ? 'ppl-ojo' : ''}>{estado.texto}</small></p>;
-  }
+  const parte = trabajo?.total ? trabajo.listos / trabajo.total : 0;
+  const nadaDeNinos = !asuntos.length && !mensajes.length;
 
   return (
-    <section className={`ppl${abierto ? ' ppl--turno' : ''}`} aria-label={abierto ? 'Paco, este turno' : 'Paco, esta semana'}>
-      <button type="button" className="ppl-linea" aria-expanded={desplegado} onClick={() => setDesplegado((x) => !x)}>
-        <span>
-          <strong>Paco {abierto ? 'en este turno' : 'esta semana'}</strong>
-          <span className="ppl-resumen">{resumen.map((r) => <span key={r}>{r}</span>)}</span>
-        </span>
-        <Flecha />
-      </button>
-      {desplegado && (
-        <div className="ppl-dentro">
-          <p className={estado.ojo ? 'ppl-ojo' : ''}>{estado.texto}</p>
-          {mensaje && <p className={mensaje.mal ? 'ppl-mal' : 'ppl-bien'} role="status">{mensaje.texto}</p>}
+    <section className={`ppl${abierto ? ' ppl--turno' : ''}`} aria-label={abierto ? 'Niños de este turno' : 'La semana'}>
+      {trabajo && !trabajo.total && <p className="ppl-vacia">Esta semana no queda ningún turno por hacer.</p>}
+      {trabajo && trabajo.total > 0 && (
+        <>
+          <button type="button" className="ppl-sigue" disabled={!trabajo.siguiente} onClick={trabajo.siguiente?.abrir}>
+            <span className="ppl-aro" role="img" aria-label={`${trabajo.listos} de ${trabajo.total} turnos listos`}>
+              <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
+                <circle cx="32" cy="32" r="27" />
+                {parte > 0 && <circle cx="32" cy="32" r="27" pathLength={100} strokeDasharray={`${parte * 100} 100`} transform="rotate(-90 32 32)" />}
+              </svg>
+              <span aria-hidden="true"><b>{trabajo.listos}/{trabajo.total}</b>listos</span>
+            </span>
+            {trabajo.siguiente ? (
+              <>
+                <span className="ppl-que"><small>Lo siguiente</small><strong>{trabajo.siguiente.detalle}</strong>{trabajo.siguiente.titulo}</span>
+                <span className="ppl-ir"><Icono d="M5 12h14M13 6l6 6-6 6" /></span>
+              </>
+            ) : (
+              <span className="ppl-que"><strong>Semana lista</strong>Todo colocado, publicado y confirmado</span>
+            )}
+          </button>
+          <ol className="ppl-camino">
+            {trabajo.pasos.map((p) => (
+              <li key={p.clave} className={p.cuantos ? 'ppl-falta' : 'ppl-listo'}>
+                <button
+                  type="button"
+                  disabled={!p.cuantos}
+                  aria-label={p.cuantos ? `${p.nombre}: faltan ${p.cuantos} ${p.unidad}` : `${p.nombre}: hecho`}
+                  onClick={() => (p.abrir ? p.abrir() : p.turnos.length === 1 ? p.turnos[0].abrir() : abrir(p.clave))}
+                >
+                  <i><Icono d={p.cuantos ? DIBUJO[p.clave] : 'm6 12.5 4 4 8-9'} />{p.cuantos > 0 && <b>{p.cuantos}</b>}</i>
+                  <span>{p.nombre}</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+
+      {datos && (
+        <div className="ppl-ninos">
+          <h4>
+            {abierto ? 'Niños de este turno' : 'Niños de esta semana'}
+            <small className={estado.ojo ? 'ppl-ojo' : ''}>{estado.texto}</small>
+          </h4>
           {mensajes.map((m, i) => (
             <p key={`${m.clave}|${i}`} className="ppl-mensaje">
-              <strong>Mensaje en AimHarder{abierto ? '' : ` · ${m.titulo}`}</strong>
+              <strong>{abierto ? 'Mensaje del centro' : m.titulo}</strong>
               {m.texto}
             </p>
           ))}
-          {asuntos.map((a) => (
-            <div key={a} className="ppl-asunto">
-              <button type="button" aria-expanded={elegida === a} onClick={() => setElegida(elegida === a ? null : a)}>
-                <b>{numero[a]}</b>
-                <span>{NOMBRE[a][numero[a] === 1 ? 0 : 1]}{a === 'cancelados' && porDecidir > 0 && <small>{porDecidir === 1 ? '1 sigue en su turno' : `${porDecidir} siguen en su turno`}</small>}</span>
-                <Flecha />
-              </button>
-              {elegida === a && <div className="ppl-lista">{contenido(a)}</div>}
-            </div>
-          ))}
-          {altas > 0 && (
-            <div className="ppl-asunto">
-              <button type="button" onClick={onIrAltas}>
-                <b>{altas}</b>
-                <span>{altas === 1 ? 'alta test por hacer' : 'altas test por hacer'}</span>
-                <small>Abrir</small>
-              </button>
+          {asuntos.length > 0 && (
+            <div className="ppl-asuntos">
+              {asuntos.map((a) => (
+                <button key={a} type="button" className={`ppl-a-${a}`} onClick={() => abrir(a)}>
+                  <i><Icono d={DIBUJO[a]} /></i>
+                  <b>{numero[a]}</b>
+                  <span>{NOMBRE[a]}</span>
+                </button>
+              ))}
             </div>
           )}
+          {/* Sin lectura no se puede decir «nada»: sería mentira. */}
+          {nadaDeNinos && vistos.length > 0 && <p className="ppl-nada">Nadie cancelado, en espera ni por revisar.</p>}
         </div>
+      )}
+
+      {(paso || asunto || (hoja && mensaje)) && (
+        <Hoja titulo={paso ? `${paso.nombre}: ${paso.cuantos} ${paso.unidad}` : asunto ? NOMBRE[asunto] : 'Hecho'} onCerrar={() => setHoja(null)}>
+          {mensaje && <p className={mensaje.mal ? 'ppl-mal' : 'ppl-bien'} role="status">{mensaje.texto}</p>}
+          {paso && (
+            <ul className="ppl-turnos">
+              {paso.turnos.map((t) => (
+                <li key={t.id}>
+                  <button type="button" onClick={() => salir(t.abrir)}>
+                    <span><b>{t.titulo}</b><small>{t.detalle}</small></span>
+                    <Icono d="m9 6 6 6-6 6" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {asunto && contenido(asunto)}
+        </Hoja>
       )}
     </section>
   );
 }
 
-function Flecha() {
-  return <svg className="ppl-flecha" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>;
+/** Hoja que sube desde abajo en el móvil; en el ordenador, centrada. */
+function Hoja({ titulo, onCerrar, children }: { titulo: string; onCerrar: () => void; children: ReactNode }) {
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      onCerrar();
+    };
+    window.addEventListener('keydown', tecla, true);
+    const antes = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', tecla, true);
+      document.body.style.overflow = antes;
+    };
+    // Solo al abrir y al cerrar.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return createPortal(
+    <div className="ppl-fondo" onClick={onCerrar}>
+      <section className="ppl-hoja" role="dialog" aria-modal="true" aria-label={titulo} onClick={(e) => e.stopPropagation()}>
+        <header>
+          <h3>{titulo}</h3>
+          <button type="button" onClick={onCerrar} aria-label="Cerrar"><Icono d="M6 6l12 12M18 6 6 18" /></button>
+        </header>
+        <div className="ppl-lista">{children}</div>
+      </section>
+    </div>,
+    document.body
+  );
+}
+
+function Icono({ d }: { d: string }) {
+  return <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
 }

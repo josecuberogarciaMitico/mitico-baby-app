@@ -108,6 +108,34 @@ export function CoordinationLauncher() {
       document.removeEventListener('focusout', sale);
     };
   }, []);
+  // Móvil: al bajar por la página el orbe se aparta para no tapar lo que se lee ni sus
+  // botones; al subir un poco, o arriba del todo, vuelve.
+  const [apartado, setApartado] = useState(false);
+  useEffect(() => {
+    // También dentro del turno abierto, que se mueve por su cuenta.
+    const antes = new WeakMap<EventTarget, number>();
+    // Solo cuando se baja con el dedo: si es la app la que cambia de sitio, el orbe sale.
+    let arrastre = 0;
+    const alTocar = () => { arrastre = 0; };
+    const alArrastrar = () => { arrastre = Date.now(); };
+    const alMover = (e: Event) => {
+      const zona = e.target;
+      if (!zona) return;
+      const y = zona instanceof HTMLElement ? zona.scrollTop : window.scrollY;
+      const previo = antes.get(zona) ?? 0;
+      if (Math.abs(y - previo) <= 8) return;
+      antes.set(zona, y);
+      setApartado(window.innerWidth < 720 && Date.now() - arrastre < 3000 && y >= 40 && y > previo);
+    };
+    document.addEventListener('touchstart', alTocar, { passive: true, capture: true });
+    document.addEventListener('touchmove', alArrastrar, { passive: true, capture: true });
+    document.addEventListener('scroll', alMover, { passive: true, capture: true });
+    return () => {
+      document.removeEventListener('touchstart', alTocar, true);
+      document.removeEventListener('touchmove', alArrastrar, true);
+      document.removeEventListener('scroll', alMover, true);
+    };
+  }, []);
   const contenedorRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -180,7 +208,7 @@ export function CoordinationLauncher() {
   }
 
   return (
-    <div className={`mitico-tools${escribiendo ? ' mitico-tools--oculto' : ''}`} ref={contenedorRef}>
+    <div className={`mitico-tools${escribiendo ? ' mitico-tools--oculto' : ''}${apartado && !abierto ? ' mitico-tools--apartado' : ''}`} ref={contenedorRef}>
       {abierto && (
         <div className="mitico-tools__menu" role="menu" aria-label="Herramientas">
           <span className="mitico-tools__titulo">Herramientas</span>

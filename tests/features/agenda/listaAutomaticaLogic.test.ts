@@ -19,6 +19,13 @@ test('de noche se lee cada 3 h: no avisa antes de 4', () => {
   equal(turnosAtrasados([t('2026-12-30T01:00:00Z')], ahora).length, 0, '3 h');
   equal(turnosAtrasados([t('2026-12-29T23:00:00Z')], ahora).length, 1, '5 h');
 });
+test('a más de 7 días se lee cada 3 h también de día', () => {
+  const ahora = Date.parse('2026-12-29T12:00:00Z');
+  const lejos = (leidoAt: string) => ({ ...t(leidoAt), fecha: '2027-01-06' });
+  equal(turnosAtrasados([lejos('2026-12-29T10:30:00Z')], ahora).length, 0, '90 min');
+  equal(turnosAtrasados([lejos('2026-12-29T07:00:00Z')], ahora).length, 1, '5 h');
+  equal(turnosAtrasados([{ ...lejos('2026-12-29T10:30:00Z'), fecha: '2027-01-05' }], ahora).length, 1, 'a 7 días, una hora');
+});
 test('cuenta desde la lectura más antigua', () => {
   const ahora = Date.parse('2026-12-29T12:00:00Z');
   equal(minutosLectura([t('2026-12-29T11:58:00Z'), t('2026-12-29T11:46:00Z')], ahora), 14, 'minutos');

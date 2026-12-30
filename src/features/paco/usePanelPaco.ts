@@ -21,8 +21,10 @@ export type DatosPanelPaco = {
   siguen: CanceladoAimHarder[] | null;
   repetidos: NinoRepetido[] | null;
   preparados: PreparadoGrande[] | null;
-  /** Altas / Test por hacer. */
+  /** Altas / Test por hacer, en total (no solo las de la semana). */
   altas: number;
+  /** Quiénes son: de aquí salen las de la semana. */
+  altasDetalle: PrepararAltasResultado | null;
   recargar: () => Promise<void>;
 };
 
@@ -80,14 +82,14 @@ export function usePanelPaco({ activo, semana, domingo, hoyIso, turnos, refresco
 
   // La misma llamada que ya hacía el aviso de Altas test: el servidor deja preparada
   // el alta de los niños nuevos de los listados. No envía nada.
-  const [altas, setAltas] = useState(0);
+  const [altasDetalle, setAltasDetalle] = useState<PrepararAltasResultado | null>(null);
   useEffect(() => {
     if (!activo || soloLectura) return;
     let vigente = true;
     const mirar = () => {
       if (document.visibilityState !== 'visible') return;
       api.rpcJson<PrepararAltasResultado>('preparar_altas_test_app', {})
-        .then((r) => void (vigente && setAltas(totalPorHacerAltas(r))))
+        .then((r) => void (vigente && setAltasDetalle(r)))
         .catch(() => undefined);
     };
     mirar();
@@ -104,7 +106,7 @@ export function usePanelPaco({ activo, semana, domingo, hoyIso, turnos, refresco
 
   const vale = datos.semana === semana;
   return {
-    semana, hoyIso, turnos, altas, recargar,
+    semana, hoyIso, turnos, altas: totalPorHacerAltas(altasDetalle), altasDetalle, recargar,
     siguen: vale ? datos.siguen : null,
     repetidos: vale ? datos.repetidos : null,
     preparados: vale ? datos.preparados : null,

@@ -1,4 +1,5 @@
 // Panel de Paco en Entrenamientos (30/12, Jose): todo lo de la semana, por turno. Lógica pura.
+import type { PrepararAltasResultado } from '../../core/enrolment/altasEnvio';
 import type { CanceladoAimHarder } from '../agenda/canceladosAimHarderLogic';
 import { fueraDelTurno, type TurnoLista } from '../agenda/listaAutomaticaLogic';
 import type { NinoRepetido } from '../agenda/repetidosSemanaLogic';
@@ -109,3 +110,28 @@ export function mensajesDelPanel(turnos: TurnoLista[]) {
 }
 
 export const cuantos = (b: { filas: unknown[] }[]) => b.reduce((n, x) => n + x.filas.length, 0);
+
+export type SinTest = { nombre: string; sesionId: string; turno: Turno };
+export type AltaSemana = { nombre: string; titulos: string[]; estado: string; hacer: boolean };
+
+/**
+ * Altas test de la semana: solo los niños apuntados en ella que no tienen el nivel hecho,
+ * una vez cada uno. Lo que falta por hacer con cada uno sale de Altas / Test.
+ */
+export function altasDeLaSemana(sinTest: SinTest[], r: PrepararAltasResultado | null): AltaSemana[] {
+  const estados = new Map<string, { estado: string; hacer: boolean }>();
+  const pon = (lista: { nombre: string; motivo?: string }[] | undefined, estado: (m?: string) => string) =>
+    (lista || []).forEach((n) => estados.set(clavePersona(n.nombre), { estado: estado(n.motivo), hacer: true }));
+  pon(r?.para_recordar, () => 'Sin contestar: toca recordárselo');
+  pon(r?.falta_dato, (m) => `Falta un dato${m ? `: ${m}` : ''}`);
+  pon(r?.revisar, (m) => `Por revisar${m ? `: ${m}` : ''}`);
+  pon(r?.para_enviar, () => 'Test por enviar');
+  const salida = new Map<string, AltaSemana>();
+  for (const n of [...sinTest].sort((a, b) => claveTurno(a.turno).localeCompare(claveTurno(b.turno)))) {
+    const clave = clavePersona(n.nombre);
+    const ya = salida.get(clave);
+    if (ya) ya.titulos.push(tituloTurno(n.turno));
+    else salida.set(clave, { nombre: n.nombre, titulos: [tituloTurno(n.turno)], ...(estados.get(clave) || { estado: 'Test enviado o contestado', hacer: false }) });
+  }
+  return [...salida.values()].sort((a, b) => Number(b.hacer) - Number(a.hacer));
+}

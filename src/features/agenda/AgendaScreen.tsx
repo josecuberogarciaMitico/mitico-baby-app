@@ -35,7 +35,8 @@ import './AgendaTablero.css';
 import './AgendaCabecera.css';
 import { mesesTemporadaAgenda } from './agendaCalendar';
 import { pedagogicalBandForLevel } from '../../core/recommendations/baseRecommendation';
-import { PanelPaco } from '../paco/PanelPaco';
+import { PanelPaco, type TrabajoSemana } from '../paco/PanelPaco';
+import { tituloTurno, type SinTest } from '../paco/panelPacoLogic';
 import { usePanelPaco } from '../paco/usePanelPaco';
 import { PacoNotasSesion } from '../pacoAcciones/PacoNotasSesion';
 import { pendingAgendaStudents, studentsWithoutGroupMates } from './agendaSessions';
@@ -615,6 +616,8 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
   const [disponibilidadTablero, setDisponibilidadTablero] = useState<FilaDisponibilidad[]>([]);
   // Niños sin colocar: el contador sale aquí y la tabla en SinColocarPanel.
   const [verSinColocarSemana, setVerSinColocarSemana] = useState(false);
+  /** Apuntados de la semana sin el test de nivel, con su sesión. */
+  const [sinTestTablero, setSinTestTablero] = useState<{ nombre: string; sesionId: string }[]>([]);
   const [accionSinColocarPendiente, setAccionSinColocarPendiente] = useState<{
     sesionId: string;
     sesionAlumnoId: string;
@@ -732,6 +735,11 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
       const ficha = String(f.estado_ficha || '').toLowerCase();
       if (listado === 'PENDIENTE_TEST' || (ficha && ficha !== 'completa')) ex.revisar += 1;
     });
+    setSinTestTablero(
+      filasRoster
+        .filter((f) => String(f.estado_en_listado || '').toUpperCase() === 'PENDIENTE_TEST')
+        .map((f) => ({ nombre: String(f.alumno || ''), sesionId: String(f.sesion_id) }))
+    );
     if (grupos.status === 'fulfilled' && Array.isArray(grupos.value)) {
       (grupos.value as Array<{ sesion_id: string; publicado?: boolean; estado_confirmacion?: string | null; entrenador_id?: string | null }>).forEach((g) => {
         const ex = nuevos[String(g.sesion_id)];
@@ -817,6 +825,59 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
       motivo === 'revisar' || p.sesion.totalGrupos <= 0 ? 'alumnos' : 'grupos'
     );
   }
+
+  // 30/12 (Jose): el camino de la semana para el panel único. Mismas cuentas que antes.
+  const sesionesDesdeHoy = (diasTableroSemana as { fecha: string; sesiones: SesionAgendaOperativa[] }[])
+    .filter((d) => d.fecha >= hoyTableroSemana)
+    .flatMap((d) => d.sesiones.map((sesion) => ({ sesion, fecha: d.fecha })));
+  const tituloSesion = (sesion: SesionAgendaOperativa, fecha: string) =>
+    tituloTurno({ fecha, hora: String(sesion.hora_inicio || ''), modalidad: String(sesion.modalidad || '') });
+  const PASOS_SEMANA: [MotivoPendiente, string, string, string][] = [
+    ['sin_grupos', 'Grupos', 'turno', 'turnos'],
+    ['sin_colocar', 'Colocar', 'niño', 'niños'],
+    ['sin_entrenador', 'Entrenador', 'grupo', 'grupos'],
+    ['sin_publicar', 'Publicar', 'grupo', 'grupos'],
+    ['sin_confirmar', 'Confirmar', 'grupo', 'grupos'],
+  ];
+  /** Qué falta en un turno, dicho para él: «Hacer los grupos», «3 niños sin colocar». */
+  const faltaEnSesion = (sesion: SesionAgendaOperativa, m: MotivoPendiente) => {
+    if (m === 'sin_grupos') return `Hacer los grupos de ${sesion.totalAlumnos} ${Number(sesion.totalAlumnos) === 1 ? 'niño' : 'niños'}`;
+    const ex = extrasTablero[idSesionDbTablero(sesion)];
+    const n =
+      m === 'sin_colocar' ? Number(ex?.sinColocar || 0)
+      : m === 'sin_confirmar' ? Number(ex?.sinConfirmar || 0)
+      : m === 'sin_entrenador' ? Number(sessionTrainerCoverage(sesion, agendaTrainerAssignmentRows)?.pendingGroups || 0)
+      : Number(sesion.totalGrupos || 0) - Number(sesion.publicados || 0);
+    return `${n} ${ETIQUETA_MOTIVO[m][n === 1 ? 0 : 1]}`;
+  };
+  const siguienteSemana = siguientePendienteTablero || pendientesTablero.pendientes[0] || null;
+  const motivoSiguiente = siguienteSemana && PASOS_SEMANA.map(([m]) => m).find((m) => siguienteSemana.motivos.includes(m));
+  const totalTurnosSemana = sesionesDesdeHoy.filter(({ sesion }) => Number(sesion.totalAlumnos || 0) > 0 || Number(sesion.totalGrupos || 0) > 0).length;
+  const trabajoSemana: TrabajoSemana = {
+    total: totalTurnosSemana,
+    listos: Math.max(0, totalTurnosSemana - pendientesTablero.total),
+    siguiente: siguienteSemana && motivoSiguiente
+      ? {
+          titulo: tituloSesion(siguienteSemana.sesion, siguienteSemana.fecha),
+          detalle: faltaEnSesion(siguienteSemana.sesion, motivoSiguiente),
+          abrir: () => abrirPendienteTablero(siguienteSemana, motivoSiguiente),
+        }
+      : null,
+    pasos: PASOS_SEMANA.map(([m, nombre, uno, varios]) => ({
+      clave: m,
+      nombre,
+      cuantos: pendientesTablero.contadores[m],
+      unidad: pendientesTablero.contadores[m] === 1 ? uno : varios,
+      abrir: m === 'sin_colocar' ? () => setVerSinColocarSemana(true) : undefined,
+      turnos: pendientesTablero.pendientes
+        .filter((p) => p.motivos.includes(m))
+        .map((p) => ({ id: p.sesion.id, titulo: tituloSesion(p.sesion, p.fecha), detalle: faltaEnSesion(p.sesion, m), abrir: () => abrirPendienteTablero(p, m) })),
+    })),
+  };
+  const sinTestSemana: SinTest[] = sinTestTablero.flatMap((n) => {
+    const t = sesionesDesdeHoy.find(({ sesion }) => idSesionDbTablero(sesion) === n.sesionId);
+    return t ? [{ ...n, turno: { fecha: t.fecha, hora: String(t.sesion.hora_inicio || ''), modalidad: String(t.sesion.modalidad || '') } }] : [];
+  });
 
   // Fase 2: la sesión y «Pegar listado» se abren en un panel lateral
   // (pantalla completa en móvil). Cerrar hace lo mismo que el antiguo botón.
@@ -1627,49 +1688,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
               </div>
             </div>
 
-            <div className="ag-cab-avisos">
-                    <div
-                      className={`ag-pendientes${pendientesTablero.total === 0 ? ' is-al-dia' : ''}`}
-                      aria-label="Lo que falta esta semana"
-                    >
-                      {pendientesTablero.total === 0 ? (
-                        <span className="ag-pendientes-ok">✓ Semana al día: no falta nada desde hoy.</span>
-                      ) : (
-                        <>
-                          <span className="ag-pendientes-titulo">Falta esta semana:</span>
-                          {(Object.keys(ETIQUETA_MOTIVO) as MotivoPendiente[])
-                            .filter((m) => pendientesTablero.contadores[m] > 0)
-                            .map((m) => (
-                              <button
-                                key={m}
-                                type="button"
-                                className={`ag-chip ag-chip--${m}`}
-                                onClick={() => {
-                                  if (m === 'sin_colocar') {
-                                    setVerSinColocarSemana(true);
-                                    return;
-                                  }
-                                  abrirPendienteTablero(
-                                    siguientePendiente(pendientesTablero.pendientes, '', m),
-                                    m
-                                  );
-                                }}
-                              >
-                                <strong>{pendientesTablero.contadores[m]}</strong>{' '}
-                                {ETIQUETA_MOTIVO[m][pendientesTablero.contadores[m] === 1 ? 0 : 1]}
-                              </button>
-                            ))}
-                          <button
-                            type="button"
-                            className="ag-boton ag-boton--principal ag-siguiente"
-                            onClick={() => abrirPendienteTablero(siguientePendienteTablero || pendientesTablero.pendientes[0])}
-                          >
-                            Siguiente pendiente →
-                          </button>
-                        </>
-                      )}
-                    </div>
-
+            {esCoordinadorApp && (babyAimHarderMensaje || babyAimHarderError) && <div className="ag-cab-avisos">
                   {esCoordinadorApp && babyAimHarderMensaje && <PacoAimHarderResumen mensaje={babyAimHarderMensaje} />}
                       {esCoordinadorApp && babyAimHarderError && (
                         <div
@@ -1688,10 +1707,9 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                           {babyAimHarderError}
                         </div>
                       )}
-            </div>
+            </div>}
+            <PanelPaco {...panelPaco} datos={esCoordinadorApp ? datosPanelPaco : null} trabajo={trabajoSemana} sinTest={sinTestSemana} />
           </article>
-
-          {esCoordinadorApp && <PanelPaco {...panelPaco} />}
 
           <section
             style={{

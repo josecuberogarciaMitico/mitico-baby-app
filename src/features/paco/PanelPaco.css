@@ -1,50 +1,104 @@
-/* Paco en Entrenamientos (30/12). Prefijo ppl: no afecta a nada más. */
-.ppl { min-width: 0; margin: 0 0 14px; border: 1px solid #dbe3ec; border-radius: 16px; background: #fff; color: #0f172a; font-size: 15px; line-height: 1.4; overflow: hidden; }
+/* Panel único de la semana en Entrenamientos (30/12). Prefijo ppl: no afecta a nada más.
+   Arriba (sobre el verde de la cabecera), el trabajo; abajo, en blanco, los niños. */
+.ppl { min-width: 0; font-size: 15px; line-height: 1.35; }
+.ppl button, .ppl-hoja button { font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ppl button:disabled, .ppl-hoja button:disabled { cursor: default; }
+.ppl button:focus-visible, .ppl-hoja button:focus-visible { outline: 3px solid #34d399; outline-offset: 2px; }
+.ppl svg, .ppl-hoja svg { flex: none; display: block; }
+
+/* Lo siguiente, con cuánto llevas */
+.ppl button.ppl-sigue { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 88px; padding: 12px; border: 0; border-radius: 20px; background: #fff; color: #0f172a; text-align: left; box-shadow: 0 10px 24px rgba(2, 20, 28, .28); opacity: 1; }
+.ppl-aro { position: relative; flex: none; width: 64px; height: 64px; }
+.ppl-aro circle { fill: none; stroke: #e2e8f0; stroke-width: 7; }
+.ppl-aro circle + circle { stroke: #10b981; stroke-linecap: round; }
+.ppl-aro > span { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; color: #526072; font-size: 10.5px; font-weight: 700; line-height: 1.1; }
+.ppl-aro b { color: #0f172a; font-size: 17px; font-weight: 850; font-variant-numeric: tabular-nums; }
+.ppl-que { flex: 1; min-width: 0; color: #526072; font-size: 13.5px; overflow-wrap: anywhere; }
+.ppl-que small { display: block; color: #047857; font-size: 12.5px; font-weight: 750; }
+.ppl-que strong { display: block; margin: 1px 0 2px; color: #0f172a; font-size: 17px; font-weight: 800; line-height: 1.2; }
+.ppl-ir { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; background: #059669; color: #fff; }
+
+.ppl-vacia { margin: 0; color: #d3e8e4; font-size: 15px; font-weight: 600; }
+
+/* El camino de la semana */
+.ppl-camino { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 16px 0 4px; padding: 0; list-style: none; }
+.ppl-camino li { position: relative; min-width: 0; }
+.ppl-camino li + li::before { content: ''; position: absolute; top: 23px; right: 50%; width: 100%; height: 2px; background: rgba(255, 255, 255, .22); }
+.ppl .ppl-camino button { position: relative; display: grid; justify-items: center; gap: 7px; width: 100%; min-height: 76px; padding: 0; border: 0; background: none; color: #e6f4f1; opacity: 1; }
+.ppl-camino i { position: relative; z-index: 1; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; }
+.ppl-falta i { background: #fbbf24; color: #3b2300; }
+.ppl-camino .ppl-listo i { background: #0f766e; color: #a7f3d0; box-shadow: inset 0 0 0 2px #34d399; }
+.ppl-camino i b { position: absolute; top: -6px; right: -8px; min-width: 24px; height: 24px; padding: 0 6px; border: 2px solid #083b4d; border-radius: 999px; background: #fff; color: #0f172a; font-size: 13px; font-style: normal; font-weight: 850; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; }
+.ppl-camino span { font-size: 12.5px; font-weight: 700; }
+.ppl-camino .ppl-listo span { color: #a7c9c4; font-weight: 600; }
+
+/* Los niños */
+.ppl-ninos { margin: 14px -16px -14px; padding: 14px 16px 16px; border-radius: 22px 22px 21px 21px; background: #fff; color: #0f172a; }
+.ppl-ninos h4 { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; margin: 0; font-size: 16px; font-weight: 800; }
+.ppl-ninos h4 small { color: #526072; font-size: 12.5px; font-weight: 500; }
+.ppl .ppl-ojo, .ppl-hoja .ppl-ojo { color: #8a4b00; font-weight: 650; }
+.ppl-nada { margin: 6px 0 0; color: #526072; font-size: 14px; }
+.ppl-mensaje { margin: 10px 0 0; padding: 10px 12px; border-radius: 14px; background: #e8f1fd; overflow-wrap: anywhere; }
+.ppl-mensaje strong { display: block; color: #1e4f91; font-size: 12.5px; }
+.ppl-asuntos { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 10px; margin-top: 12px; }
+.ppl .ppl-asuntos button { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 5px 8px; min-height: 78px; padding: 10px; border: 0; border-radius: 18px; background: var(--fondo); color: #0f172a; text-align: left; }
+.ppl-asuntos i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 12px; background: var(--color); color: #fff; }
+.ppl-asuntos i svg { width: 20px; height: 20px; }
+.ppl-asuntos b { font-size: 23px; font-weight: 850; line-height: 1; font-variant-numeric: tabular-nums; }
+.ppl-asuntos span { grid-column: 1 / -1; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.ppl-a-cancelados { --color: #c2341d; --fondo: #fdeeea; }
+.ppl-a-espera { --color: #b45309; --fondo: #fef4e2; }
+.ppl-a-invitados { --color: #1d5fb8; --fondo: #e9f1fc; }
+.ppl-a-altas { --color: #6d3fc0; --fondo: #f2ecfc; }
+.ppl-a-repetidos { --color: #475569; --fondo: #eef2f6; }
+.ppl-a-grande { --color: #047857; --fondo: #e5f5ee; }
+
+/* Dentro de un turno: solo los niños */
 .ppl--turno { margin: 12px 0; }
-.ppl.ppl-nada { padding: 10px 16px; color: #526072; font-size: 14px; }
-.ppl small { color: #526072; font-size: 13px; font-weight: 400; }
-.ppl .ppl-ojo { color: #8a4b00; font-weight: 600; }
+.ppl--turno .ppl-ninos { margin: 0; border: 1px solid #dbe3ec; border-radius: 20px; }
 
-.ppl button { min-height: 44px; padding: 8px 14px; border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; color: #0f172a; font: inherit; font-weight: 700; cursor: pointer; }
-.ppl button:disabled { opacity: .5; cursor: default; }
-.ppl button:focus-visible { outline: 3px solid #15803d; outline-offset: -3px; }
-.ppl button.ppl-si { border-color: #15803d; background: #15803d; color: #fff; }
-.ppl button.ppl-quitar { border-color: #b42318; background: #b42318; color: #fff; }
-
-.ppl button.ppl-linea, .ppl .ppl-asunto > button { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; border-radius: 0; background: none; text-align: left; font-weight: 400; }
-.ppl button.ppl-linea { min-height: 58px; padding: 10px 16px; }
-.ppl-linea > span { flex: 1; min-width: 0; }
-.ppl-linea strong { display: block; font-size: 16px; }
-.ppl-linea span span { color: #334155; font-size: 14px; }
-.ppl-resumen { display: flex; flex-wrap: wrap; gap: 0 14px; }
-.ppl-resumen span { white-space: nowrap; }
-.ppl-flecha { flex: none; color: #526072; transition: transform .15s; }
-[aria-expanded='true'] > .ppl-flecha { transform: rotate(180deg); }
-
-.ppl-dentro { border-top: 1px solid #e2e8f0; }
-.ppl-dentro p { margin: 0; padding: 8px 16px; color: #526072; font-size: 14px; }
-.ppl-asunto { border-top: 1px solid #edf1f5; }
-.ppl .ppl-asunto > button { min-height: 50px; padding: 8px 16px; }
-.ppl-asunto > button b { flex: none; min-width: 24px; font-size: 18px; font-variant-numeric: tabular-nums; }
-.ppl-asunto > button > span { flex: 1; min-width: 0; }
-.ppl-asunto > button span small { display: block; color: #a01c12; font-weight: 600; }
-
-.ppl-lista { padding: 0 16px 14px; background: #f8fafc; }
-.ppl-lista p { padding: 6px 0; }
-.ppl-lista h5 { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0; padding: 12px 0 2px; color: #0f172a; font-size: 15px; font-weight: 800; overflow-wrap: anywhere; }
-.ppl-lista h5 span { color: #526072; font-size: 13px; }
-.ppl-lista ul { margin: 0; padding: 0; list-style: none; }
-.ppl-lista li { padding: 9px 0; border-top: 1px solid #e2e8f0; overflow-wrap: anywhere; }
-.ppl-lista li b { font-weight: 650; }
+/* La hoja */
+.ppl-fondo { position: fixed; inset: 0; z-index: 1800; display: flex; align-items: flex-end; justify-content: center; background: rgba(4, 22, 32, .55); }
+.ppl-hoja { display: flex; flex-direction: column; box-sizing: border-box; width: min(560px, 100%); max-height: min(86dvh, 760px); border-radius: 24px 24px 0 0; background: #f4f7f9; color: #0f172a; font-size: 15px; line-height: 1.4; overflow: hidden; animation: ppl-sube .22s ease-out; }
+.ppl-hoja header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 12px 10px 18px; }
+.ppl-hoja h3 { margin: 0; font-size: 20px; font-weight: 850; }
+.ppl-hoja header button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: #e2e8ee; color: #0f172a; }
+.ppl-lista { padding: 0 14px max(22px, env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; }
+.ppl-lista p { margin: 0 0 8px; }
+.ppl-lista small { display: block; color: #526072; font-size: 13px; }
+.ppl-lista small.ppl-hecho { color: #166534; font-weight: 600; }
+.ppl-lista section { margin-bottom: 16px; }
+.ppl-lista h5 { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 4px 6px; font-size: 14px; font-weight: 800; overflow-wrap: anywhere; }
+.ppl-lista h5 span { color: #526072; }
+.ppl-lista ul { margin: 0; padding: 0; border-radius: 18px; background: #fff; list-style: none; overflow: hidden; }
+.ppl-lista li { padding: 12px 14px; overflow-wrap: anywhere; }
+.ppl-lista li + li { border-top: 1px solid #e8edf2; }
+.ppl-lista li b { font-weight: 700; }
 .ppl-lista li b.ppl-tachado { color: #526072; text-decoration: line-through; }
-.ppl-lista li small { display: block; }
-.ppl-lista li small.ppl-hecho { color: #166534; font-weight: 600; }
-.ppl-lista em { margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: #fff3dc; color: #7a4300; font-size: 12px; font-style: normal; font-weight: 700; }
-.ppl-lista em.ppl-listo { background: #e6f4eb; color: #14532d; }
-.ppl-botones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.ppl button.ppl-todos { margin-top: 12px; }
+.ppl-lista em { margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: #e9f1fc; color: #1e4f91; font-size: 12px; font-style: normal; font-weight: 700; }
+.ppl-lista em.ppl-listo { background: #e5f5ee; color: #065f46; }
+.ppl-lista button { min-height: 44px; padding: 8px 16px; border: 0; border-radius: 999px; background: #e8edf2; color: #0f172a; font-weight: 700; }
+.ppl-lista button:disabled { opacity: .5; }
+.ppl-lista button.ppl-si { background: #047857; color: #fff; }
+.ppl-lista button.ppl-quitar { background: #b42318; color: #fff; }
+.ppl-lista button.ppl-todos { width: 100%; margin: 0 0 12px; }
+.ppl-lista section > button.ppl-todos { margin: 8px 0 0; }
+.ppl-botones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.ppl-lista .ppl-turnos li { padding: 0; }
+.ppl-lista .ppl-turnos button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 62px; border-radius: 0; background: none; text-align: left; font-weight: 400; }
+.ppl-turnos button span { flex: 1; min-width: 0; }
+.ppl-turnos svg { color: #047857; }
+.ppl-lista .ppl-bien, .ppl-lista .ppl-mal { padding: 11px 14px; border-radius: 14px; background: #dcf3e6; color: #14532d; font-weight: 600; white-space: pre-line; }
+.ppl-lista .ppl-mal { background: #fdecea; color: #8f1a10; }
+@keyframes ppl-sube { from { transform: translateY(40px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ppl-hoja { animation: none; } }
 
-.ppl-dentro p.ppl-mensaje { margin: 0 12px 10px; padding: 9px 12px; border-radius: 12px; background: #e8f1fd; color: #0f172a; overflow-wrap: anywhere; }
-.ppl-mensaje strong { display: block; color: #1e4f91; font-size: 13px; }
-.ppl-dentro p.ppl-bien, .ppl-dentro p.ppl-mal { margin: 0 12px 10px; padding: 10px 12px; border-radius: 12px; background: #e6f4eb; color: #14532d; white-space: pre-line; }
-.ppl-dentro p.ppl-mal { background: #fdecea; color: #8f1a10; }
+@media (max-width: 760px) {
+  .ppl-ninos { margin: 14px -12px -12px; padding: 14px 14px 16px; border-radius: 20px 20px 17px 17px; }
+}
+@media (min-width: 761px) {
+  .ppl-camino { max-width: 640px; }
+  .ppl-asuntos { grid-template-columns: repeat(auto-fit, minmax(110px, 150px)); }
+  .ppl-fondo { align-items: center; }
+  .ppl-hoja { border-radius: 24px; }
+}
