@@ -6,19 +6,16 @@ import './IntensivosNuevosAviso.css';
 // 30/12 (Jose): decir quién es nuevo en Intensivos sin pegar el listado. Deja preparada
 // su Alta/Test (como en Baby y Ocio); enviarla y añadir a un niño lo hace siempre Jose.
 type Props = {
-  /** En Entrenamientos no enseña nada: solo prepara las altas. */
-  oculto?: boolean;
   soloLectura?: boolean;
   onAltas?: () => void;
   onAnadir?: (intensivoId: string, alumnoId: string) => Promise<void>;
-  onIrAltas?: () => void;
 };
 
 const CADA_MS = 5 * 60 * 1000;
 const hechos = new Set<string>();
 const motivos = new Map<string, string>();
 
-export function IntensivosNuevosAviso({ oculto, soloLectura, onAltas, onAnadir, onIrAltas }: Props) {
+export function IntensivosNuevosAviso({ soloLectura, onAltas, onAnadir }: Props) {
   const [lista, setLista] = useState<IntensivoNuevos[]>([]);
   const [ocupado, setOcupado] = useState('');
   const [error, setError] = useState('');
@@ -56,7 +53,7 @@ export function IntensivosNuevosAviso({ oculto, soloLectura, onAltas, onAnadir, 
   }, [cargar]);
 
   const conNuevos = lista.filter((i) => i.nuevos.length > 0);
-  if (oculto || !conNuevos.length) return null;
+  if (!conNuevos.length) return null;
 
   async function anadir(intensivo: IntensivoNuevos, alumnoId: string, nombre: string) {
     if (!onAnadir || !window.confirm(`¿Añadir a ${nombre} a ${intensivo.intensivo}?`)) return;
@@ -91,9 +88,6 @@ export function IntensivosNuevosAviso({ oculto, soloLectura, onAltas, onAnadir, 
                   <button type="button" disabled={Boolean(ocupado)} onClick={() => void anadir(i, n.alumnoId as string, n.nombre)}>
                     {ocupado === n.alumnoId ? 'Añadiendo…' : 'Añadir al intensivo'}
                   </button>
-                )}
-                {!soloLectura && !n.alumnoId && onIrAltas && (
-                  <button type="button" onClick={onIrAltas}>Ir a Altas / Test</button>
                 )}
               </li>
             ))}

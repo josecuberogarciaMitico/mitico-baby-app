@@ -1,5 +1,5 @@
 import {
-  apuntadosDelDia, minutosLectura, fueraDelTurno, sesionesConAltaPendiente, textoCuando, textoDesde, textoLeido, textoMinutos, trasElCierre, turnosAtrasados, type TurnoLista,
+  apuntadosDelDia, minutosLectura, fueraDelTurno, sesionesConAltaPendiente, textoCuando, textoLeido, textoMinutos, trasElCierre, turnosAtrasados, type TurnoLista,
 } from '../../../src/features/agenda/listaAutomaticaLogic';
 
 function equal<T>(actual: T, expected: T, label: string) {
@@ -32,7 +32,6 @@ test('cierre: martes a las 13:00 de la semana del turno', () => {
   equal(trasElCierre('2026-12-30', '2026-12-28T18:00'), false, 'lunes');
   equal(trasElCierre('2027-01-10', '2027-01-03T18:00'), false, 'domingo anterior');
   equal(trasElCierre('2027-01-10', null), false, 'invitado sin hora');
-  equal(textoDesde('2026-12-29T09:36'), 'desde el 29/12 a las 09:36', 'texto');
 });
 test('altas: solo Baby, desde hoy y con niños nuevos', () => {
   const s = (fecha: string, modalidad: string, sinFicha: number) => ({ fecha, modalidad, hora_inicio: '09:30:00', hora_fin: '11:30:00', agendaDirecta: { sesion_id: 'x', total_alumnos: 5, total_conocidos: 5 - sinFicha } });

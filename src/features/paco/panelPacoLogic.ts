@@ -3,12 +3,20 @@ import type { CanceladoAimHarder } from '../agenda/canceladosAimHarderLogic';
 import { fueraDelTurno, type TurnoLista } from '../agenda/listaAutomaticaLogic';
 import type { NinoRepetido } from '../agenda/repetidosSemanaLogic';
 import type { PreparadoGrande } from '../baby/pistaGrandeCache';
-import { tituloTurno } from './pacoPantallaLogic';
 
 /** El turno abierto. Sin él, el panel enseña la semana entera. */
 export type TurnoAbierto = { sesionId: string; fecha: string; hora: string; modalidad: string };
 
 type Turno = { fecha: string; hora: string; modalidad: string };
+const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+
+/** «Domingo 3/1 · 11:45 · Ocio». */
+export function tituloTurno(t: Turno) {
+  const f = t.fecha.slice(0, 10);
+  const m = t.modalidad.trim().toLowerCase();
+  return `${DIAS[new Date(`${f}T12:00:00Z`).getUTCDay()]} ${Number(f.slice(8, 10))}/${Number(f.slice(5, 7))} · ${t.hora.slice(0, 5)} · ${m.charAt(0).toUpperCase()}${m.slice(1)}`;
+}
+
 export type FilaCancelado = {
   nombre: string;
   invitado: boolean;

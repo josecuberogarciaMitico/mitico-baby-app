@@ -5,7 +5,10 @@ import { agruparRepetidos, type NinoRepetido } from '../agenda/repetidosSemanaLo
 import type { PreparadoGrande } from '../baby/pistaGrandeCache';
 import { cargarPreparadosGrandeSemana } from '../../services/agenda/pistaGrandeService';
 import { cargarCanceladosAimHarder, cargarRepetidosSemana } from '../../services/aimharder/canceladosAimHarderService';
-import { refrescarPaco } from './pacoPendientes';
+import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../../config/supabase';
+import { totalPorHacerAltas, type PrepararAltasResultado } from '../../core/enrolment/altasEnvio';
+import { obtenerAccessTokenSupabaseApp } from '../../services/auth/authService';
+import { createSupabaseRestClient } from '../../services/supabase/restClient';
 
 // Datos del panel de Paco: se leen una vez por semana abierta y los usan las dos
 // vistas (la semana y el turno abierto).
@@ -18,8 +21,16 @@ export type DatosPanelPaco = {
   siguen: CanceladoAimHarder[] | null;
   repetidos: NinoRepetido[] | null;
   preparados: PreparadoGrande[] | null;
+  /** Altas / Test por hacer. */
+  altas: number;
   recargar: () => Promise<void>;
 };
+
+const api = createSupabaseRestClient({
+  supabaseUrl: SUPABASE_URL,
+  publishableKey: SUPABASE_ANON_KEY,
+  getAccessToken: obtenerAccessTokenSupabaseApp,
+});
 
 const CADA_MS = 5 * 60 * 1000;
 
@@ -31,11 +42,12 @@ type Opciones = {
   hoyIso: string;
   turnos: TurnoLista[] | null;
   refresco: number;
+  soloLectura: boolean;
   /** Cambia al preparar altas: se vuelve a mirar lo de Altas / Test. */
   refrescoAltas: string;
 };
 
-export function usePanelPaco({ activo, semana, domingo, hoyIso, turnos, refresco, refrescoAltas }: Opciones): DatosPanelPaco {
+export function usePanelPaco({ activo, semana, domingo, hoyIso, turnos, refresco, soloLectura, refrescoAltas }: Opciones): DatosPanelPaco {
   const [datos, setDatos] = useState<Pick<DatosPanelPaco, 'semana' | 'siguen' | 'repetidos' | 'preparados'>>({ semana: '', siguen: null, repetidos: null, preparados: null });
   const vuelta = useRef(0);
 
@@ -66,18 +78,33 @@ export function usePanelPaco({ activo, semana, domingo, hoyIso, turnos, refresco
     };
   }, [recargar, refresco]);
 
-  // Al actualizar o pegar un listado se vuelve a mirar (también prepara las altas nuevas).
-  const ultimo = useRef(`${refresco}|${refrescoAltas}`);
+  // La misma llamada que ya hacía el aviso de Altas test: el servidor deja preparada
+  // el alta de los niños nuevos de los listados. No envía nada.
+  const [altas, setAltas] = useState(0);
   useEffect(() => {
-    const ahora = `${refresco}|${refrescoAltas}`;
-    if (ultimo.current === ahora) return;
-    ultimo.current = ahora;
-    void refrescarPaco();
-  }, [refresco, refrescoAltas]);
+    if (!activo || soloLectura) return;
+    let vigente = true;
+    const mirar = () => {
+      if (document.visibilityState !== 'visible') return;
+      api.rpcJson<PrepararAltasResultado>('preparar_altas_test_app', {})
+        .then((r) => void (vigente && setAltas(totalPorHacerAltas(r))))
+        .catch(() => undefined);
+    };
+    mirar();
+    const t = window.setInterval(mirar, 3 * 60 * 1000);
+    document.addEventListener('visibilitychange', mirar);
+    window.addEventListener('mitico:altas-updated', mirar);
+    return () => {
+      vigente = false;
+      window.clearInterval(t);
+      document.removeEventListener('visibilitychange', mirar);
+      window.removeEventListener('mitico:altas-updated', mirar);
+    };
+  }, [activo, soloLectura, refresco, refrescoAltas]);
 
   const vale = datos.semana === semana;
   return {
-    semana, hoyIso, turnos, recargar,
+    semana, hoyIso, turnos, altas, recargar,
     siguen: vale ? datos.siguen : null,
     repetidos: vale ? datos.repetidos : null,
     preparados: vale ? datos.preparados : null,

@@ -2,6 +2,7 @@ import React from 'react';
 import { InformesFamiliaIntensivo } from '../features/informesFamilia/InformesFamiliaIntensivo';
 import { GruposFijosIntensivo } from '../features/intensivos/GruposFijosIntensivo';
 import { composicionDesdeFilas, copiarComposicionADia, diaEditable, mismaComposicion, type FilaGrupoDia } from '../features/intensivos/copiarComposicionDias';
+import { IntensivosNuevosAviso } from '../features/intensivos/IntensivosNuevosAviso';
 import { CampoSelect } from '../lib/appHelpers';
 import { IntensivePendingPlacementPanel } from '../features/intensivos/IntensivePendingPlacementPanel';
 import { moverAlumnoPropuestaIntensivo } from '../features/intensivos/intensiveProposalSync';
@@ -542,6 +543,14 @@ export function PantallaIntensivos(ctx: any) {
               </details>
             </div>
           </div>
+          <IntensivosNuevosAviso
+            soloLectura={Boolean(ctx.esSoloConsultaUsuarioApp)}
+            onAltas={() => window.dispatchEvent(new Event('mitico:altas-updated'))}
+            onAnadir={async (intensivoId, alumnoId) => {
+              await ejecutarFuncionConRespuesta('añadir_alumno_intensivo_app', { p_intensivo_id: intensivoId, p_alumno_id: alumnoId });
+              await cargarIntensivos();
+            }}
+          />
 
           {mostrarFormularioIntensivo && (
             <article style={{ ...tarjeta, border: '2px solid #111', marginBottom: 16 }}>

@@ -1,0 +1,32 @@
+/* Portada de Paco (30/12): se ve al tocar el orbe. Usa los colores de .paco-panel. */
+.paco-inicio { padding: 4px 0 20px; }
+.paco-inicio h3 { margin: 18px 2px 8px; color: var(--j-acento); font-size: 13px; font-weight: 800; }
+.paco-inicio h3:first-child { margin-top: 4px; }
+.paco-inicio button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.paco-inicio button:disabled { opacity: 0.5; cursor: default; }
+.paco-inicio button:focus-visible { outline: 2px solid var(--j-acento); outline-offset: 2px; }
+.paco-inicio strong { display: block; color: #fff; font-size: 15px; font-weight: 700; line-height: 1.25; }
+.paco-inicio small { display: block; margin-top: 2px; color: var(--j-suave); font-size: 12.5px; line-height: 1.3; }
+.paco-inicio__nada { margin: 0 2px; color: var(--j-suave); font-size: 14px; }
+
+.paco-inicio__lista { margin: 0; padding: 0; overflow: hidden; list-style: none; border: 1px solid var(--j-linea); border-radius: 16px; background: var(--j-vidrio); }
+.paco-inicio__lista li + li { border-top: 1px solid rgba(34, 211, 238, 0.14); }
+.paco-inicio__lista button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; padding: 7px 12px 7px 14px; border: 0; background: transparent; text-align: left; }
+.paco-inicio__lista span { min-width: 0; overflow-wrap: anywhere; }
+.paco-inicio__lista button:hover:not(:disabled) { background: rgba(34, 211, 238, 0.1); }
+.paco-inicio__lista--pendiente { border-color: rgba(251, 191, 36, 0.45); }
+.paco-inicio__lista--pendiente .paco-inicio__flecha { color: #fbbf24; }
+.paco-inicio__flecha { flex: 0 0 auto; color: var(--j-acento); }
+
+.paco-inicio__temas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.paco-inicio__temas button { display: flex; align-items: center; gap: 11px; min-height: 58px; padding: 8px 11px; border: 1px solid var(--j-linea); border-radius: 16px; background: var(--j-vidrio); text-align: left; }
+.paco-inicio__temas button:hover { background: rgba(34, 211, 238, 0.16); }
+.paco-inicio__temas svg { flex: 0 0 auto; color: var(--j-acento); }
+.paco-inicio__temas span { min-width: 0; }
+.paco-inicio__temas strong { font-size: 14.5px; }
+.paco-inicio__temas small { font-size: 12px; }
+
+.paco-inicio__volver { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--j-acento) !important; font-size: 14px !important; font-weight: 700 !important; }
+.paco-inicio__volver .paco-inicio__flecha { transform: rotate(180deg); }
+.paco-inicio--tema h3 { margin-top: 4px; color: #fff; font-size: 19px; }
+.paco-inicio--tema + .paco-pushzona { display: none; }

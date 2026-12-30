@@ -5,6 +5,8 @@ type ToolAvailability = {
   paco: boolean;
   respuestas: boolean;
   secretaria: boolean;
+  /** Avisos nuevos de Paco. */
+  nuevos: number;
   pendientes: number;
   panelAbierto: boolean;
 };
@@ -13,6 +15,7 @@ const ESTADO_INICIAL: ToolAvailability = {
   paco: false,
   respuestas: false,
   secretaria: false,
+  nuevos: 0,
   pendientes: 0,
   panelAbierto: false,
 };
@@ -52,13 +55,10 @@ function leerEstadoHerramientas(): ToolAvailability {
     paco: disponibilidad.paco,
     respuestas: disponibilidad.respuestas,
     secretaria: disponibilidad.secretaria,
+    nuevos: Number(document.querySelector('.paco-fab__badge')?.textContent || 0) || 0,
     pendientes,
     panelAbierto,
   };
-}
-
-function IconoPaco() {
-  return <span className="mitico-tools__miniOrbe" aria-hidden="true" />;
 }
 
 function IconoRespuestas() {
@@ -163,10 +163,9 @@ export function CoordinationLauncher() {
     boton.click();
   };
 
+  // Con Paco, el orbe abre directamente su menú (Secretaría está dentro).
+  const insignia = estado.pendientes + (estado.paco ? estado.nuevos : 0);
   const herramientas: Herramienta[] = [];
-  if (estado.paco) {
-    herramientas.push({ selector: '.paco-fab', titulo: 'Paco', detalle: 'Lo que te espera, ordenado', icono: <IconoPaco /> });
-  }
   if (estado.respuestas) {
     herramientas.push({ selector: '.respuestas-fab', titulo: 'Respuestas', detalle: 'Mensajes a familias y entrenadores', icono: <IconoRespuestas /> });
   }
@@ -207,13 +206,13 @@ export function CoordinationLauncher() {
       <button
         type="button"
         className="mitico-tools__fab"
-        aria-label={abierto ? 'Cerrar herramientas' : 'Abrir herramientas'}
+        aria-label={estado.paco ? 'Abrir Paco' : abierto ? 'Cerrar herramientas' : 'Abrir herramientas'}
         aria-expanded={abierto}
-        onClick={() => setAbierto((valor) => !valor)}
+        onClick={() => (estado.paco ? abrirHerramienta('.paco-fab') : setAbierto((valor) => !valor))}
       >
         <span className="mitico-tools__nucleo" aria-hidden="true" />
         <span className="mitico-tools__cruz" aria-hidden="true">×</span>
-        {estado.pendientes > 0 && !abierto && <span className="mitico-tools__fabBadge">{estado.pendientes}</span>}
+        {insignia > 0 && !abierto && <span className="mitico-tools__fabBadge">{insignia}</span>}
       </button>
     </div>
   );

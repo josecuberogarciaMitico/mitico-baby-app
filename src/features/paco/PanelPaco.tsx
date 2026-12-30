@@ -1,11 +1,8 @@
 import { useState, type ReactNode } from 'react';
-import { totalPorHacerAltas } from '../../core/enrolment/altasEnvio';
 import { dejarCanceladoAimHarder, dejarRepetidoSemana, quitarCanceladoAimHarder, quitarRepetidoSemana } from '../../services/aimharder/canceladosAimHarderService';
 import type { CanceladoAimHarder } from '../agenda/canceladosAimHarderLogic';
 import { minutosLectura, textoCuando, textoMinutos, trasElCierre, turnosAtrasados, type TurnoLista } from '../agenda/listaAutomaticaLogic';
 import { consejoRepetido, type NinoRepetido, type TurnoRepetido } from '../agenda/repetidosSemanaLogic';
-import { usePacoPendientes } from './pacoPendientes';
-import { tituloTurno } from './pacoPantallaLogic';
 import {
   canceladosDelPanel,
   cuantos,
@@ -14,6 +11,7 @@ import {
   mensajesDelPanel,
   preparadosDelPanel,
   repetidosDelPanel,
+  tituloTurno,
   turnosDelPanel,
   type BloqueTurno,
   type TurnoAbierto,
@@ -21,8 +19,8 @@ import {
 import type { DatosPanelPaco } from './usePanelPaco';
 import './PanelPaco.css';
 
-// 30/12 (Jose): un solo panel con todo lo de Paco en Entrenamientos, en lugar de
-// los avisos sueltos. Se ve con la semana y también dentro del turno abierto.
+// 30/12 (Jose): lo que Paco ha visto, en una sola línea de Entrenamientos: solo lo que
+// hay, sin ceros. Al tocarla se abre. Dentro de un turno enseña lo de ese turno.
 
 type Props = {
   datos: DatosPanelPaco;
@@ -34,31 +32,14 @@ type Props = {
   onIrAltas: () => void;
 };
 
-const TRAZOS = {
-  cancelados: 'M15 20v-1.5a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4V20M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M16 10h6',
-  espera: 'M8 4h8M8 20h8M9 4v3l3 5 3-5V4M9 20v-3l3-5 3 5v3',
-  invitados: 'M4 8h16v4a2 2 0 0 0 0 4v2H4v-2a2 2 0 0 0 0-4zM14 8v10',
-  repetidos: 'M4 8h14l-3.5-3.5M20 16H6l3.5 3.5',
-  grande: 'm3 19 6.5-11 3.2 5L15 9.5 21 19z',
-  altas: 'M15 20v-1.5a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4V20M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M19 7v6M16 10h6',
-};
-type Pestana = keyof typeof TRAZOS;
-
-const NOMBRE: Record<Pestana, string> = {
-  cancelados: 'Cancelados',
-  espera: 'En espera',
-  invitados: 'Invitados',
-  repetidos: 'Repetidos',
-  grande: 'Pista grande',
-  altas: 'Altas test',
-};
-const VACIO: Record<Pestana, string> = {
-  cancelados: 'Nadie ha cancelado.',
-  espera: 'Nadie en lista de espera.',
-  invitados: 'No hay invitados.',
-  repetidos: 'Nadie repetido.',
-  grande: 'No hay niños de A+ preparados.',
-  altas: 'No hay altas por hacer.',
+type Asunto = 'cancelados' | 'espera' | 'invitados' | 'repetidos' | 'grande';
+/** Uno, varios. En ese orden salen. */
+const NOMBRE: Record<Asunto, [string, string]> = {
+  cancelados: ['cancelado', 'cancelados'],
+  espera: ['en espera', 'en espera'],
+  invitados: ['invitado', 'invitados'],
+  repetidos: ['repetido', 'repetidos'],
+  grande: ['para la pista grande', 'para la pista grande'],
 };
 
 /** El motivo se deduce de sus reservas: AimHarder no da la nota. */
@@ -92,8 +73,8 @@ function lectura(turnos: TurnoLista[] | null, vistos: TurnoLista[]): { texto: st
 }
 
 export function PanelPaco({ datos, abierto, soloLectura, onCambios, onEncajar, onIrAltas }: Props) {
-  const pendientes = usePacoPendientes();
-  const [elegida, setElegida] = useState<Pestana | null>(null);
+  const [desplegado, setDesplegado] = useState(false);
+  const [elegida, setElegida] = useState<Asunto | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [mensaje, setMensaje] = useState<{ texto: string; mal: boolean } | null>(null);
 
@@ -104,21 +85,23 @@ export function PanelPaco({ datos, abierto, soloLectura, onCambios, onEncajar, o
   const repetidos = repetidosDelPanel(datos.repetidos || [], abierto);
   const preparados = preparadosDelPanel(datos.preparados || [], abierto);
   const mensajes = mensajesDelPanel(vistos);
-  const altas = totalPorHacerAltas(pendientes.altas);
+  const altas = abierto ? 0 : datos.altas;
   const quitables = cancelados.flatMap((b) => b.filas).flatMap((f) => (f.fila && !f.fila.protegido ? [f.fila] : []));
   const porDecidir = cancelados.flatMap((b) => b.filas).filter((f) => f.fila).length;
 
-  // null = no se sabe todavía: se enseña un guion y no un cero.
-  const leido = datos.turnos !== null;
-  const numero: Record<Pestana, number | null> = {
-    cancelados: leido && datos.siguen ? cuantos(cancelados) : cuantos(cancelados) || null,
-    espera: leido ? cuantos(espera) : null,
-    invitados: leido ? cuantos(invitados) : null,
-    repetidos: datos.repetidos ? repetidos.length : null,
-    grande: datos.preparados ? preparados.length : null,
-    altas: pendientes.altas ? altas : null,
+  const numero: Record<Asunto, number> = {
+    cancelados: cuantos(cancelados),
+    espera: cuantos(espera),
+    invitados: cuantos(invitados),
+    repetidos: repetidos.length,
+    grande: preparados.length,
   };
-  const pestanas = (Object.keys(TRAZOS) as Pestana[]).filter((p) => !abierto || p !== 'altas');
+  const asuntos = (Object.keys(NOMBRE) as Asunto[]).filter((a) => numero[a] > 0);
+  const resumen = [
+    ...asuntos.map((a) => `${numero[a]} ${NOMBRE[a][numero[a] === 1 ? 0 : 1]}`),
+    mensajes.length ? `${mensajes.length} ${mensajes.length === 1 ? 'mensaje' : 'mensajes'} del centro` : '',
+    altas ? `${altas} ${altas === 1 ? 'alta' : 'altas'} test` : '',
+  ].filter(Boolean);
   const estado = lectura(datos.turnos, vistos);
 
   async function hacer(accion: () => Promise<string>, cambia = true) {
@@ -159,9 +142,7 @@ export function PanelPaco({ datos, abierto, soloLectura, onCambios, onEncajar, o
     });
   }
 
-  function contenido(p: Pestana): ReactNode {
-    if (numero[p] === null) return <p className="ppl-vacio">No lo he podido leer todavía. Vuelvo a mirar en unos minutos.</p>;
-    if (numero[p] === 0) return <p className="ppl-vacio">{VACIO[p]}</p>;
+  function contenido(p: Asunto): ReactNode {
     if (p === 'cancelados')
       return (
         <>
@@ -288,8 +269,7 @@ export function PanelPaco({ datos, abierto, soloLectura, onCambios, onEncajar, o
           )}
         </section>
       ));
-    if (p === 'grande')
-      return (
+    return (
         <ul>
           {preparados.map((f) => (
             <li key={f.alumno_id}>
@@ -301,58 +281,59 @@ export function PanelPaco({ datos, abierto, soloLectura, onCambios, onEncajar, o
           ))}
         </ul>
       );
-    const a = pendientes.altas;
-    const grupos: [string, { nombre: string; motivo?: string }[]][] = [
-      ['Para enviar', a?.para_enviar || []],
-      ['Para recordar', a?.para_recordar || []],
-      ['Falta un dato', [...(a?.falta_dato || []), ...(a?.revisar || [])]],
-    ];
-    return (
-      <>
-        {grupos.filter(([, n]) => n.length).map(([titulo, ninos]) => (
-          <section key={titulo}>
-            <h5>{titulo}<span>{ninos.length}</span></h5>
-            <ul>{ninos.map((n, i) => <li key={`${n.nombre}|${i}`}><b>{n.nombre}</b>{n.motivo && <small>{n.motivo}</small>}</li>)}</ul>
-          </section>
-        ))}
-        {Boolean(a?.respondidas) && <p>{a?.respondidas} con el test contestado, por revisar.</p>}
-        {Boolean(a?.validadas) && <p>{a?.validadas} con el nivel validado, por añadir.</p>}
-        <button type="button" className="ppl-si ppl-todos" onClick={onIrAltas}>Abrir Altas / Test</button>
-      </>
-    );
   }
 
-  // Rojo y naranja piden algo; el resto solo informa.
-  const tono = (p: Pestana) =>
-    !numero[p] ? '' : p === 'cancelados' ? (porDecidir ? ' is-rojo' : '') : p === 'espera' || p === 'repetidos' || p === 'altas' ? ' is-naranja' : '';
+  // Con todo a cero no ocupa más que una línea.
+  if (!resumen.length && !mensaje) {
+    // Sin lectura no se puede decir «nada»: sería mentira.
+    if (!datos.turnos) return <p className="ppl ppl-nada">Paco: {estado.texto.toLowerCase().replace('aimharder', 'AimHarder')}.</p>;
+    return <p className="ppl ppl-nada">Paco: nada que mirar {abierto ? 'en este turno' : 'esta semana'}. <small className={estado.ojo ? 'ppl-ojo' : ''}>{estado.texto}</small></p>;
+  }
 
   return (
     <section className={`ppl${abierto ? ' ppl--turno' : ''}`} aria-label={abierto ? 'Paco, este turno' : 'Paco, esta semana'}>
-      <header>
-        <strong>Paco<span>{abierto ? 'este turno' : 'esta semana'}</span></strong>
-        <small className={estado.ojo ? 'ppl-ojo' : ''}>{estado.texto}</small>
-      </header>
-      <div className="ppl-pestanas">
-        {pestanas.map((p) => (
-          <button key={p} type="button" className={`ppl-pestana${tono(p)}${numero[p] === 0 ? ' is-cero' : ''}`} aria-expanded={elegida === p} onClick={() => { setMensaje(null); setElegida(elegida === p ? null : p); }}>
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={TRAZOS[p]} /></svg>
-            <b>{numero[p] ?? '–'}</b>
-            <span>{NOMBRE[p]}</span>
-          </button>
-        ))}
-      </div>
-      {mensajes.map((m, i) => (
-        <p key={`${m.clave}|${i}`} className="ppl-mensaje">
-          <strong>Mensaje en AimHarder{abierto ? '' : ` · ${m.titulo}`}</strong>
-          {m.texto}
-        </p>
-      ))}
-      {elegida && (
+      <button type="button" className="ppl-linea" aria-expanded={desplegado} onClick={() => setDesplegado((x) => !x)}>
+        <span>
+          <strong>Paco {abierto ? 'en este turno' : 'esta semana'}</strong>
+          <span className="ppl-resumen">{resumen.map((r) => <span key={r}>{r}</span>)}</span>
+        </span>
+        <Flecha />
+      </button>
+      {desplegado && (
         <div className="ppl-dentro">
+          <p className={estado.ojo ? 'ppl-ojo' : ''}>{estado.texto}</p>
           {mensaje && <p className={mensaje.mal ? 'ppl-mal' : 'ppl-bien'} role="status">{mensaje.texto}</p>}
-          {contenido(elegida)}
+          {mensajes.map((m, i) => (
+            <p key={`${m.clave}|${i}`} className="ppl-mensaje">
+              <strong>Mensaje en AimHarder{abierto ? '' : ` · ${m.titulo}`}</strong>
+              {m.texto}
+            </p>
+          ))}
+          {asuntos.map((a) => (
+            <div key={a} className="ppl-asunto">
+              <button type="button" aria-expanded={elegida === a} onClick={() => setElegida(elegida === a ? null : a)}>
+                <b>{numero[a]}</b>
+                <span>{NOMBRE[a][numero[a] === 1 ? 0 : 1]}{a === 'cancelados' && porDecidir > 0 && <small>{porDecidir === 1 ? '1 sigue en su turno' : `${porDecidir} siguen en su turno`}</small>}</span>
+                <Flecha />
+              </button>
+              {elegida === a && <div className="ppl-lista">{contenido(a)}</div>}
+            </div>
+          ))}
+          {altas > 0 && (
+            <div className="ppl-asunto">
+              <button type="button" onClick={onIrAltas}>
+                <b>{altas}</b>
+                <span>{altas === 1 ? 'alta test por hacer' : 'altas test por hacer'}</span>
+                <small>Abrir</small>
+              </button>
+            </div>
+          )}
         </div>
       )}
     </section>
   );
+}
+
+function Flecha() {
+  return <svg className="ppl-flecha" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>;
 }

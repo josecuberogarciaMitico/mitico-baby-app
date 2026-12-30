@@ -89,11 +89,6 @@ export function trasElCierre(fechaTurno: string, desde: string | null): boolean 
   return desde.slice(0, 16) >= `${d.toISOString().slice(0, 10)}T13:00`;
 }
 
-export function textoDesde(desde: string | null) {
-  const m = String(desde || '').match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})/);
-  return m ? `desde el ${m[3]}/${m[2]} a las ${m[4]}` : '';
-}
-
 type SesionConNuevos = {
   fecha: string;
   hora_inicio?: string | null;

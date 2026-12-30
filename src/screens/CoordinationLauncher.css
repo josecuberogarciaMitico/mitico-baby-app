@@ -197,25 +197,6 @@
   box-shadow: 0 0 14px rgba(34, 211, 238, 0.18);
 }
 
-.mitico-tools__miniOrbe {
-  position: relative;
-  display: block;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 45%, #e6fdff 0 16%, #22d3ee 17% 48%, rgba(34, 211, 238, 0.2) 49% 100%);
-  box-shadow: 0 0 10px rgba(34, 211, 238, 0.8);
-}
-
-.mitico-tools__miniOrbe::before {
-  content: '';
-  position: absolute;
-  inset: -6px;
-  border: 1.5px dashed rgba(34, 211, 238, 0.7);
-  border-radius: 50%;
-  animation: mitico-tools-giro 9s linear infinite;
-}
-
 .mitico-tools__badge {
   display: grid;
   place-items: center;
@@ -254,7 +235,6 @@
   .mitico-tools__fab::before,
   .mitico-tools__fab::after,
   .mitico-tools__nucleo,
-  .mitico-tools__miniOrbe::before,
   .mitico-tools__menu,
   .mitico-tools__option {
     animation: none !important;

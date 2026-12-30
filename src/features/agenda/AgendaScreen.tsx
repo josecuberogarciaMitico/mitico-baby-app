@@ -37,8 +37,6 @@ import { mesesTemporadaAgenda } from './agendaCalendar';
 import { pedagogicalBandForLevel } from '../../core/recommendations/baseRecommendation';
 import { PanelPaco } from '../paco/PanelPaco';
 import { usePanelPaco } from '../paco/usePanelPaco';
-import { refrescarPaco } from '../paco/pacoPendientes';
-import { tomarEncaje } from '../paco/encajeEspera';
 import { PacoNotasSesion } from '../pacoAcciones/PacoNotasSesion';
 import { pendingAgendaStudents, studentsWithoutGroupMates } from './agendaSessions';
 import { SinColocarPanel } from './SinColocarPanel';
@@ -604,15 +602,13 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
     hoyIso: hoyTableroSemana,
     turnos: apuntadosSemana,
     refresco: refrescoAgenda,
+    soloLectura: Boolean(ctx.esSoloConsultaUsuarioApp),
     refrescoAltas: `${altasPaco?.titulo || ''}|${altasPaco?.resumen || ''}`,
   });
   const panelPaco = {
     datos: datosPanelPaco,
     soloLectura: Boolean(ctx.esSoloConsultaUsuarioApp),
-    onCambios: async () => {
-      await cargarAgendaOperativaDirecta();
-      void refrescarPaco();
-    },
+    onCambios: () => cargarAgendaOperativaDirecta(),
     onEncajar: (nino: { sesionId: string; fecha: string; nombre: string }) => void buscarEncajeListaEspera(nino),
     onIrAltas: () => setPantalla('administracion'),
   };
@@ -1392,14 +1388,6 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
       setError(e instanceof Error ? e.message : 'No se pudo buscar hueco para este niño.');
     }
   }
-
-  // Viene de «Ver dónde encaja» en la pantalla de Paco: se busca cuando la semana ya está cargada.
-  useEffect(() => {
-    if (!firmaSesionesSemanaTablero || ctx.esSoloConsultaUsuarioApp) return;
-    const nino = tomarEncaje();
-    if (nino) void buscarEncajeListaEspera(nino);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [firmaSesionesSemanaTablero]);
 
   useEffect(() => {
     if (!encajePendiente) return;
