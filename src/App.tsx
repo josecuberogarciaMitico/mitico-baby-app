@@ -12773,9 +12773,8 @@ async function abrirGestionOperativaIntensivoDia(
         'select=*&order=fecha.asc,hora_inicio.asc'
       );
       setAgendaSesionesDirectas(data);
-    } catch (err) {
-      // Si el SQL nuevo no está ejecutado todavía, no rompemos la app.
-      setAgendaSesionesDirectas([]);
+    } catch {
+      // Si falla (sin cobertura al volver a la app), se queda lo último leído.
     }
   }
 

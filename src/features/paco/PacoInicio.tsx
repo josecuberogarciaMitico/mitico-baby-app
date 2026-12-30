@@ -42,8 +42,8 @@ export function PacoInicio({ avisos, tests, ocupado, hayConversacion, onAviso, o
   const hoyIso = hoy();
   const { lunes, domingo } = semanaDe(hoyIso);
   // Los mismos datos y las mismas cuentas que la línea de Paco en Entrenamientos.
-  const turnos = useApuntadosSemana(true, lunes, domingo, 0, nada);
-  const datos = usePanelPaco({ activo: true, semana: lunes, domingo, hoyIso, turnos, refresco: 0, soloLectura: false, refrescoAltas: '' });
+  const turnos = useApuntadosSemana(true, lunes, domingo, nada);
+  const datos = usePanelPaco({ activo: true, semana: lunes, domingo, hoyIso, turnos, soloLectura: false, refrescoAltas: '' });
 
   // El número de Secretaría ya lo calcula su propio panel.
   useEffect(() => {

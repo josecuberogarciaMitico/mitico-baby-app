@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { AlumnoResumen } from '../../core/students/studentTypes';
 import type { EntrenadorResumen } from '../../core/trainers/trainerTypes';
@@ -154,8 +154,6 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
     cargarAgendaOperativaDirecta,
     cargarEntrenadores,
     cargarGruposEntrenador,
-    cargarIntensivos,
-    cargarListados,
     cargarPlanning,
     cargarSemanaBabyDesdeAimHarder,
     cerrandoSemanaPushApp,
@@ -514,7 +512,6 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
       );
     } catch (errorResumen) {
       console.warn('No se pudieron cargar las asignaciones semanales de entrenadores.', errorResumen);
-      setAgendaTrainerAssignmentRows([]);
     }
   }
 
@@ -557,8 +554,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
     })
   );
   const [extrasTablero, setExtrasTablero] = useState<Record<string, ExtrasSesion>>({});
-  const [actualizandoAgenda, setActualizandoAgenda] = useState(false);
-  // 20/11: cabecera compacta. Menú «Semana ⋯» y semana anterior/siguiente con ‹ ›.
+  // 20/11: cabecera compacta: semana anterior/siguiente con ‹ › y la temporada al tocar la fecha.
   const [menuSemanaAgendaAbierto, setMenuSemanaAgendaAbierto] = useState(false);
   useEffect(() => {
     if (!menuSemanaAgendaAbierto) return;
@@ -586,13 +582,11 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
     setMesAgenda(v.mes);
     cambiarSemanaTrabajoApp(v.semana);
   }
-  const [refrescoAgenda, setRefrescoAgenda] = useState(0);
   // 30/12 (Jose): apuntados de AimHarder de la semana, a la vista sin cargar el listado.
   const apuntadosSemana = useApuntadosSemana(
     pantalla === 'agenda' && Boolean(esCoordinadorApp),
     semanaAgendaActiva || '',
     semanaAgendaActiva ? addIsoDays(semanaAgendaActiva, 6) : '',
-    refrescoAgenda,
     () => void cargarAgendaOperativaDirecta()
   );
   // 30/12 (Jose): un solo panel de Paco, con la semana y dentro del turno abierto.
@@ -602,7 +596,6 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
     domingo: semanaAgendaActiva ? addIsoDays(semanaAgendaActiva, 6) : '',
     hoyIso: hoyTableroSemana,
     turnos: apuntadosSemana,
-    refresco: refrescoAgenda,
     soloLectura: Boolean(ctx.esSoloConsultaUsuarioApp),
     refrescoAltas: `${altasPaco?.titulo || ''}|${altasPaco?.resumen || ''}`,
   });
@@ -726,6 +719,8 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
         p_semana_inicio: semanaAgendaActiva,
       }),
     ]);
+    // Sin conexión (al volver a la app): se queda lo último, no unos ceros falsos.
+    if (roster.status === 'rejected' && grupos.status === 'rejected') return;
     const filasRoster: Array<AlumnoSinColocarTablero & { sesion_id: string; estado_ficha?: string }> =
       roster.status === 'fulfilled' && Array.isArray(roster.value) ? (roster.value as any[]) : [];
     filasRoster.forEach((f) => {
@@ -796,6 +791,26 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
     void cargarExtrasTableroSemana();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pantalla, semanaAgendaActiva, firmaSesionesSemanaTablero, firmaGruposAgenda]);
+
+  // 30/12 (Jose): en vez del botón «Actualizar», al volver a la app se lee otra vez la
+  // semana. Con un turno abierto no se toca nada: puede estar a medias.
+  const alVolver = useRef(() => {});
+  alVolver.current = () => {
+    if (pantalla !== 'agenda' || agendaSesionActivaId || agendaFormularioAbierto) return;
+    void Promise.allSettled([cargarAgendaOperativaDirecta(), cargarAsignacionesEntrenadoresSemana()]).then(() => cargarExtrasTableroSemana());
+  };
+  useEffect(() => {
+    let oculta = 0;
+    const mirar = () => {
+      if (document.visibilityState !== 'visible') oculta = Date.now();
+      else if (oculta && Date.now() - oculta > 60000) {
+        oculta = 0;
+        alVolver.current();
+      }
+    };
+    document.addEventListener('visibilitychange', mirar);
+    return () => document.removeEventListener('visibilitychange', mirar);
+  }, []);
 
   const entrenadoresActivosTablero = new Set<string>(
     (entrenadores || []).filter((e: { activo?: boolean }) => e.activo).map((e: { entrenador_id: string }) => String(e.entrenador_id))
@@ -1575,91 +1590,27 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
           className={`ag-shell${agendaFormularioAbierto || agendaSesionActivaId ? ' ag-shell--con-panel' : ''}`}
         >
           {/* 20/11: cabecera compacta (mismo verde). La semana se cambia con ‹ ›;
-              las acciones de la semana van en «Semana ⋯»; los avisos, en una fila. */}
+              la temporada, tocando la fecha. Lo de la semana (cerrar y avisar) va en el panel. */}
           <article className="ag-cab">
             <div className="ag-cab-l1">
               <div className="ag-cab-tit">
                 <small>ENTRENAMIENTOS</small>
                 <b>Días de entrenamiento</b>
               </div>
-              <div className="ag-cab-sem" aria-label="Semana">
+              <div className="ag-cab-sem" role="group" aria-label="Semana" onClick={(e) => e.stopPropagation()}>
                 <button type="button" title="Semana anterior" aria-label="Semana anterior" disabled={!semanaVecinaAgenda(-1)} onClick={() => irSemanaVecinaAgenda(-1)}>‹</button>
-                <span>{semanaAgendaActiva ? rangoSemanaAgenda(semanaAgendaActiva) : 'Sin semana'}</span>
-                <button type="button" title="Semana siguiente" aria-label="Semana siguiente" disabled={!semanaVecinaAgenda(1)} onClick={() => irSemanaVecinaAgenda(1)}>›</button>
-              </div>
-              <div className="ag-cab-acc">
                 <button
                   type="button"
-                  className="ag-cab-btn"
-                  disabled={actualizandoAgenda}
-                  title="Vuelve a leer los datos de la semana"
-                  onClick={async () => {
-                    // 05/11: antes no recargaba los avisos de la semana (por revisar,
-                    // sin colocar, pistas, cancelados) ni decía nada. Ahora sí.
-                    setActualizandoAgenda(true);
-                    try {
-                      await Promise.allSettled([
-                        cargarAgendaOperativaDirecta(),
-                        cargarIntensivos(),
-                        cargarPlanning(),
-                        cargarListados(),
-                        cargarEntrenadores(),
-                        cargarAsignacionesEntrenadoresSemana(),
-                        agendaSesionActivaId ? cargarDetalleSesionAgenda(agendaSesionActivaId) : Promise.resolve(),
-                      ]);
-                      await cargarExtrasTableroSemana();
-                      setRefrescoAgenda((n) => n + 1);
-                    } finally {
-                      setActualizandoAgenda(false);
-                    }
-                  }}
-                >
-                  {actualizandoAgenda ? 'Actualizando…' : '↻ Actualizar'}
-                </button>
-                <button
-                  type="button"
-                  className={`ag-cab-btn${menuSemanaAgendaAbierto ? ' is-on' : ''}`}
+                  className="ag-cab-rango"
+                  title="Cambiar de temporada"
                   aria-expanded={menuSemanaAgendaAbierto}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setMenuSemanaAgendaAbierto((v) => !v);
-                  }}
+                  onClick={() => setMenuSemanaAgendaAbierto((v) => !v)}
                 >
-                  {babyAimHarderCargandoSemana ? 'Cargando semana…' : cerrandoSemanaPushApp ? 'Avisando…' : 'Semana ⋯'}
+                  {semanaAgendaActiva ? rangoSemanaAgenda(semanaAgendaActiva) : 'Sin semana'} <small aria-hidden="true">▾</small>
                 </button>
+                <button type="button" title="Semana siguiente" aria-label="Semana siguiente" disabled={!semanaVecinaAgenda(1)} onClick={() => irSemanaVecinaAgenda(1)}>›</button>
                 {menuSemanaAgendaAbierto && (
-                  <div className="ag-cab-menu" onClick={(e) => e.stopPropagation()}>
-                    {esCoordinadorApp && (
-                      <>
-                        <button
-                          type="button"
-                          disabled={
-                            babyAimHarderCargandoSemana ||
-                            babyAimHarderFormularioCargando ||
-                            Boolean(babyAimHarderSesionCargandoId) ||
-                            !semanaAgendaActiva
-                          }
-                          onClick={() => {
-                            setMenuSemanaAgendaAbierto(false);
-                            void cargarSemanaBabyDesdeAimHarder();
-                          }}
-                        >
-                          📥 Cargar semana Baby desde AimHarder
-                          <small>Trae los listados de la semana</small>
-                        </button>
-                        <button
-                          type="button"
-                          disabled={cerrandoSemanaPushApp || !semanaAgendaActiva}
-                          onClick={() => {
-                            setMenuSemanaAgendaAbierto(false);
-                            void cerrarOrganizacionSemanalPushApp(semanaAgendaActiva);
-                          }}
-                        >
-                          ✅ Cerrar semana y avisar
-                          <small>Publica lo pendiente y avisa a los entrenadores</small>
-                        </button>
-                      </>
-                    )}
+                  <div className="ag-cab-menu">
                     <label className="ag-cab-temp">
                       Temporada
                       <select
@@ -1684,6 +1635,8 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                     </label>
                   </div>
                 )}
+              </div>
+              <div className="ag-cab-acc">
                 {renderAyudaRapidaPantallaApp()}
               </div>
             </div>
@@ -1708,7 +1661,12 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                         </div>
                       )}
             </div>}
-            <PanelPaco {...panelPaco} datos={esCoordinadorApp ? datosPanelPaco : null} trabajo={trabajoSemana} sinTest={sinTestSemana} />
+            <PanelPaco {...panelPaco} datos={esCoordinadorApp ? datosPanelPaco : null} trabajo={trabajoSemana} sinTest={sinTestSemana}
+              cierre={esCoordinadorApp && !ctx.esSoloConsultaUsuarioApp ? { ocupado: Boolean(cerrandoSemanaPushApp), hacer: () => void cerrarOrganizacionSemanalPushApp(semanaAgendaActiva) } : undefined}
+              cargaBaby={esCoordinadorApp && !ctx.esSoloConsultaUsuarioApp
+                ? { ocupado: Boolean(babyAimHarderCargandoSemana || babyAimHarderFormularioCargando || babyAimHarderSesionCargandoId), hacer: () => void cargarSemanaBabyDesdeAimHarder() }
+                : undefined}
+            />
           </article>
 
           <section

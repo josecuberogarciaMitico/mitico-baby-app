@@ -11,7 +11,7 @@ const NOMBRE: Record<string, string> = { BABY: 'Baby', OCIO: 'Ocio', INTENSIVOS:
 const CADA_MS = 5 * 60 * 1000;
 
 /** Turnos Baby, Ocio e Intensivos de la semana que se está viendo. null = todavía no se ha podido leer. */
-export function useApuntadosSemana(activo: boolean, desde: string, hasta: string, refresco: number, alCambiarTurnos: () => void) {
+export function useApuntadosSemana(activo: boolean, desde: string, hasta: string, alCambiarTurnos: () => void) {
   const [datos, setDatos] = useState<{ desde: string; turnos: TurnoLista[] } | null>(null);
   const ultimo = useRef<number | null>(null);
   const avisar = useRef(alCambiarTurnos);
@@ -41,7 +41,7 @@ export function useApuntadosSemana(activo: boolean, desde: string, hasta: string
       window.clearInterval(t);
       document.removeEventListener('visibilitychange', leer);
     };
-  }, [activo, desde, hasta, refresco]);
+  }, [activo, desde, hasta]);
   return datos?.desde === desde ? datos.turnos : null;
 }
 

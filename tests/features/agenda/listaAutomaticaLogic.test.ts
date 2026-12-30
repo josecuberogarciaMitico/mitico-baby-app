@@ -1,5 +1,5 @@
 import {
-  apuntadosDelDia, minutosLectura, fueraDelTurno, sesionesConAltaPendiente, textoCuando, textoLeido, textoMinutos, trasElCierre, turnosAtrasados, type TurnoLista,
+  apuntadosDelDia, cargaBabyAMano, minutosLectura, fueraDelTurno, sesionesConAltaPendiente, textoCuando, textoLeido, textoMinutos, trasElCierre, turnosAtrasados, type TurnoLista,
 } from '../../../src/features/agenda/listaAutomaticaLogic';
 
 function equal<T>(actual: T, expected: T, label: string) {
@@ -61,4 +61,15 @@ test('apuntados que no están en el turno', () => {
   equal(fueraDelTurno({ ...t('x'), sesionId: null, ninos }).length, 0, 'sin turno creado no hay fuera');
   equal(textoCuando('2026-12-27T20:21'), '27/12 20:21', 'cuándo');
   equal(textoCuando(null), '', 'sin fecha');
+});
+
+test('cargar los Baby a mano: solo si no entran solos', () => {
+  const ahora = Date.parse('2026-12-30T22:23:00Z');
+  const a = (turnos: TurnoLista[] | null, domingo: string) => cargaBabyAMano(turnos, domingo, '2026-12-30', ahora);
+  equal(a([t('2026-12-30T20:46:00Z')], '2027-01-03'), null, 'pausa de la noche');
+  equal(a([t('2026-12-30T17:00:00Z')], '2027-01-03'), 'parada', 'más de 4 h');
+  equal(a([{ ...t(null), modalidad: 'OCIO' }], '2027-01-03'), null, 'Ocio no');
+  equal(a(null, '2027-01-03'), null, 'sin datos todavía');
+  equal(a([], '2027-01-10'), null, 'dentro de 13 días');
+  equal(a([], '2027-01-17'), 'lejos', 'más allá');
 });

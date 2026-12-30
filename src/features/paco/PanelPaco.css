@@ -32,6 +32,10 @@
 .ppl-camino span { font-size: 12.5px; font-weight: 700; }
 .ppl-camino .ppl-listo span { color: #a7c9c4; font-weight: 600; }
 
+.ppl button.ppl-cerrar { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; margin-top: 14px; padding: 9px 16px; border: 0; border-radius: 18px; background: #34d399; color: #06382d; font-size: 13px; text-align: left; }
+.ppl-cerrar b { display: block; font-size: 16px; font-weight: 850; }
+.ppl button.ppl-cerrar:disabled { opacity: .7; cursor: wait; }
+
 /* Los niños */
 .ppl-ninos { margin: 14px -16px -14px; padding: 14px 16px 16px; border-radius: 22px 22px 21px 21px; background: #fff; color: #0f172a; }
 .ppl-ninos h4 { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; margin: 0; font-size: 16px; font-weight: 800; }
@@ -72,6 +76,11 @@
 .ppl-cuentas dd { margin: 0; color: var(--color); font-size: 23px; font-weight: 850; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .ppl-c-ok { --color: #047857; --fondo: #e5f5ee; }
 .ppl-lista .ppl-leido { margin: 6px 4px 14px; color: #526072; font-size: 13px; }
+
+.ppl-amano { margin-top: 12px; padding: 12px; border-radius: 18px; background: #fef4e2; font-size: 14px; }
+.ppl-amano p { margin: 0 0 10px; }
+.ppl .ppl-amano button { width: 100%; min-height: 46px; border: 0; border-radius: 999px; background: #0f172a; color: #fff; font-weight: 750; }
+.ppl .ppl-amano button:disabled { opacity: .6; }
 
 /* Dentro de un turno: solo los niños */
 .ppl--turno { margin: 12px 0; }

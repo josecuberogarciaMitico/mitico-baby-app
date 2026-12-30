@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { dejarCanceladoAimHarder, dejarRepetidoSemana, quitarCanceladoAimHarder, quitarRepetidoSemana } from '../../services/aimharder/canceladosAimHarderService';
 import type { CanceladoAimHarder } from '../agenda/canceladosAimHarderLogic';
-import { fueraDelTurno, minutosLectura, textoCuando, textoLeido, textoMinutos, trasElCierre, turnosAtrasados, type TurnoLista } from '../agenda/listaAutomaticaLogic';
+import { cargaBabyAMano, fueraDelTurno, minutosLectura, pausaDeNoche, textoCuando, textoLeido, textoMinutos, trasElCierre, turnosAtrasados, type TurnoLista } from '../agenda/listaAutomaticaLogic';
 import { consejoRepetido, type NinoRepetido, type TurnoRepetido } from '../agenda/repetidosSemanaLogic';
 import {
   altasDeLaSemana,
@@ -57,6 +57,10 @@ type Props = {
   sinTest?: SinTest[];
   /** Turno abierto: el panel enseña solo lo suyo. */
   abierto?: TurnoAbierto | null;
+  /** «Cerrar semana y avisar»: ya pregunta antes de publicar y avisar. */
+  cierre?: { ocupado: boolean; hacer: () => void };
+  /** Reserva: traer los Baby a mano cuando no entran solos. */
+  cargaBaby?: { ocupado: boolean; hacer: () => void };
   soloLectura: boolean;
   onCambios: () => Promise<void> | void;
   onEncajar: (nino: { sesionId: string; fecha: string; nombre: string }) => void;
@@ -112,12 +116,14 @@ function lectura(turnos: TurnoLista[] | null, vistos: TurnoLista[]): { texto: st
   if (!vistos.length) return { texto: 'Sin turnos leídos en AimHarder', ojo: false };
   const ahora = Date.now();
   const atrasados = turnosAtrasados(vistos, ahora).length;
-  if (atrasados) return { texto: `AimHarder sin leer en ${atrasados === 1 ? '1 turno' : `${atrasados} turnos`}: puede faltar gente`, ojo: true };
+  if (atrasados) return { texto: `Lectura de AimHarder con retraso en ${atrasados === 1 ? '1 turno' : `${atrasados} turnos`}: puede faltar gente`, ojo: true };
   const min = minutosLectura(vistos, ahora);
-  return { texto: min === null ? 'AimHarder al día' : `AimHarder leído ${textoMinutos(min)}`, ojo: false };
+  // Más de una hora y sin retraso: es la pausa de la noche o son turnos lejanos.
+  const cada = min !== null && min >= 60 ? (pausaDeNoche(ahora) ? '. De noche se lee cada 3 h' : '. Lo que queda a más de 7 días se lee cada 3 h') : '';
+  return { texto: min === null ? 'AimHarder al día' : `AimHarder leído ${textoMinutos(min)}${cada}`, ojo: false };
 }
 
-export function PanelPaco({ datos, trabajo, sinTest = [], abierto, soloLectura, onCambios, onEncajar, onIrAltas }: Props) {
+export function PanelPaco({ datos, trabajo, sinTest = [], abierto, cierre, cargaBaby, soloLectura, onCambios, onEncajar, onIrAltas }: Props) {
   const [hoja, setHoja] = useState<string | null>(null);
   /** Turno elegido en el listado. */
   const [elegido, setElegido] = useState('');
@@ -425,6 +431,7 @@ export function PanelPaco({ datos, trabajo, sinTest = [], abierto, soloLectura, 
       );
   }
 
+  const aMano = cargaBaby && datos?.domingo ? cargaBabyAMano(datos.turnos, datos.domingo, datos.hoyIso, Date.now()) : null;
   const parte = trabajo?.total ? trabajo.listos / trabajo.total : 0;
   const nadaDeNinos = Boolean(abierto) && !asuntos.length && !mensajes.length;
 
@@ -465,6 +472,12 @@ export function PanelPaco({ datos, trabajo, sinTest = [], abierto, soloLectura, 
               </li>
             ))}
           </ol>
+          {cierre && (
+            <button type="button" className="ppl-cerrar" disabled={cierre.ocupado} onClick={cierre.hacer}>
+              <Icono d="M18 9a6 6 0 0 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9M10 20h4" />
+              <span><b>{cierre.ocupado ? 'Cerrando la semana…' : 'Cerrar semana y avisar'}</b>Publica lo pendiente y avisa a los entrenadores</span>
+            </button>
+          )}
         </>
       )}
 
@@ -492,6 +505,12 @@ export function PanelPaco({ datos, trabajo, sinTest = [], abierto, soloLectura, 
             </div>
           )}
           {nadaDeNinos && vistos.length > 0 && <p className="ppl-nada">Nadie cancelado, en espera ni por revisar.</p>}
+          {cargaBaby && aMano && (
+            <div className="ppl-amano">
+              <p>{aMano === 'lejos' ? 'AimHarder solo se lee hasta 13 días vista. Para esta semana, trae los Baby a mano.' : 'Algún Baby lleva más de 4 horas sin leerse. Puedes traerlos a mano.'}</p>
+              <button type="button" disabled={cargaBaby.ocupado} onClick={cargaBaby.hacer}>{cargaBaby.ocupado ? 'Cargando semana…' : 'Cargar semana Baby'}</button>
+            </div>
+          )}
           {vistos.length > 0 && (
             <button type="button" className="ppl-abrir-listado" onClick={() => abrir('listado')}>
               <Icono d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />

@@ -15,6 +15,7 @@ import { createSupabaseRestClient } from '../../services/supabase/restClient';
 
 export type DatosPanelPaco = {
   semana: string;
+  domingo: string;
   hoyIso: string;
   turnos: TurnoLista[] | null;
   /** null = todavía no se ha podido leer: no se enseña un cero que no es verdad. */
@@ -43,13 +44,12 @@ type Opciones = {
   domingo: string;
   hoyIso: string;
   turnos: TurnoLista[] | null;
-  refresco: number;
   soloLectura: boolean;
   /** Cambia al preparar altas: se vuelve a mirar lo de Altas / Test. */
   refrescoAltas: string;
 };
 
-export function usePanelPaco({ activo, semana, domingo, hoyIso, turnos, refresco, soloLectura, refrescoAltas }: Opciones): DatosPanelPaco {
+export function usePanelPaco({ activo, semana, domingo, hoyIso, turnos, soloLectura, refrescoAltas }: Opciones): DatosPanelPaco {
   const [datos, setDatos] = useState<Pick<DatosPanelPaco, 'semana' | 'siguen' | 'repetidos' | 'preparados'>>({ semana: '', siguen: null, repetidos: null, preparados: null });
   const vuelta = useRef(0);
 
@@ -78,7 +78,7 @@ export function usePanelPaco({ activo, semana, domingo, hoyIso, turnos, refresco
       window.clearInterval(t);
       document.removeEventListener('visibilitychange', leer);
     };
-  }, [recargar, refresco]);
+  }, [recargar]);
 
   // La misma llamada que ya hacía el aviso de Altas test: el servidor deja preparada
   // el alta de los niños nuevos de los listados. No envía nada.
@@ -102,11 +102,11 @@ export function usePanelPaco({ activo, semana, domingo, hoyIso, turnos, refresco
       document.removeEventListener('visibilitychange', mirar);
       window.removeEventListener('mitico:altas-updated', mirar);
     };
-  }, [activo, soloLectura, refresco, refrescoAltas]);
+  }, [activo, soloLectura, refrescoAltas]);
 
   const vale = datos.semana === semana;
   return {
-    semana, hoyIso, turnos, altas: totalPorHacerAltas(altasDetalle), altasDetalle, recargar,
+    semana, domingo, hoyIso, turnos, altas: totalPorHacerAltas(altasDetalle), altasDetalle, recargar,
     siguen: vale ? datos.siguen : null,
     repetidos: vale ? datos.repetidos : null,
     preparados: vale ? datos.preparados : null,

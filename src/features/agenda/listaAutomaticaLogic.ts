@@ -41,14 +41,27 @@ const MIN = 60000;
 
 /** Turnos sin una lectura reciente. De noche (22:00–8:00) se lee cada 3 h: margen de 4 h. */
 export function turnosAtrasados(turnos: TurnoLista[], ahoraMs: number): TurnoLista[] {
-  const hora = Number(
-    new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', hour: '2-digit', hourCycle: 'h23' }).format(new Date(ahoraMs))
-  );
-  // A las 8 y a las 9 todavía puede valer la última lectura de la noche.
-  const margen = hora >= 9 && hora < 22 ? 60 * MIN : 240 * MIN;
+  const margen = pausaDeNoche(ahoraMs) ? 240 * MIN : 60 * MIN;
   // Los turnos de más allá de 7 días se leen cada 3 h también de día.
   const limite = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' }).format(new Date(ahoraMs + 7 * 24 * 60 * MIN));
   return turnos.filter((t) => !t.leidoAt || ahoraMs - Date.parse(t.leidoAt) > (t.fecha.slice(0, 10) > limite ? 240 * MIN : margen));
+}
+
+/** De 22:00 a 8:00 se lee cada 3 h; hasta las 9 puede valer la última de la noche. */
+export function pausaDeNoche(ahoraMs: number) {
+  const hora = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', hour: '2-digit', hourCycle: 'h23' }).format(new Date(ahoraMs)));
+  return hora < 9 || hora >= 22;
+}
+
+/**
+ * ¿Hace falta traer los Baby a mano? Solo si la lectura automática no llega (más allá de
+ * 13 días) o lleva más de 4 h sin leer algún Baby. Si no, entran solos.
+ */
+export function cargaBabyAMano(turnos: TurnoLista[] | null, domingo: string, hoyIso: string, ahoraMs: number): 'lejos' | 'parada' | null {
+  const limite = new Date(Date.parse(`${hoyIso.slice(0, 10)}T12:00:00Z`) + 13 * 24 * 60 * MIN).toISOString().slice(0, 10);
+  if (domingo.slice(0, 10) > limite) return 'lejos';
+  const parado = (turnos || []).some((t) => t.modalidad.trim().toUpperCase() === 'BABY' && (!t.leidoAt || ahoraMs - Date.parse(t.leidoAt) > 240 * MIN));
+  return parado ? 'parada' : null;
 }
 
 /** Minutos desde la lectura más antigua de todos los turnos; null si alguno no se ha leído nunca. */
