@@ -49,7 +49,7 @@ import { RepetidosSemanaAviso } from './RepetidosSemanaAviso';
 import { avisoRatioGrupoBaby, nivelesDe } from './dividirGrupoLogic';
 import { CifrasSesionAgenda, GruposTableroAgenda, PublicarListaAgenda, VentanaAjustesTablero, nombreTablero, type GrupoPublicarFila, type GrupoTablero, type ControlesGrupoTablero, type SelectTablero, type AccionGrupoTablero } from './GruposTableroAgenda';
 import { PreparadosGrandeAviso } from './PreparadosGrandeAviso';
-import { ApuntadosAimHarder, useApuntadosSemana } from './ApuntadosAimHarder';
+import { ApuntadosAimHarder, EsperaYCancelados, useApuntadosSemana } from './ApuntadosAimHarder';
 import { apuntadosDelDia } from './listaAutomaticaLogic';
 import { PacoAimHarderResumen } from './PacoAimHarderResumen';
 import { avisoCompartirPunto, opcionesPuntoEncuentro, textoOpcionPunto } from './puntosEncuentroLogic';
@@ -587,7 +587,8 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
     pantalla === 'agenda' && Boolean(esCoordinadorApp),
     semanaAgendaActiva || '',
     semanaAgendaActiva ? addIsoDays(semanaAgendaActiva, 6) : '',
-    refrescoAgenda
+    refrescoAgenda,
+    () => void cargarAgendaOperativaDirecta()
   );
   const [disponibilidadTablero, setDisponibilidadTablero] = useState<FilaDisponibilidad[]>([]);
   // Niños sin colocar: el contador sale aquí y la tabla en SinColocarPanel.
@@ -2094,6 +2095,8 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                           </div>
                         );
                       })()}
+
+                      <EsperaYCancelados turnos={apuntadosSemana} fecha={diaActivo.fecha} />
                     </article>
                   </div>
                 );

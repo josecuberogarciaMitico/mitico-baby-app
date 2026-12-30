@@ -1,5 +1,5 @@
 import {
-  apuntadosDelDia, minutosLectura, resumenTurno, sesionesConAltaPendiente, textoCuando, textoDesde, textoLeido, textoMinutos, trasElCierre, turnosAtrasados, type TurnoLista,
+  apuntadosDelDia, minutosLectura, fueraDelTurno, sesionesConAltaPendiente, textoCuando, textoDesde, textoLeido, textoMinutos, trasElCierre, turnosAtrasados, type TurnoLista,
 } from '../../../src/features/agenda/listaAutomaticaLogic';
 
 function equal<T>(actual: T, expected: T, label: string) {
@@ -49,10 +49,10 @@ test('apuntados: solo los de ese día, ya leídos y por hora', () => {
   equal(textoLeido('2026-12-29T11:55:00Z', Date.parse('2026-12-29T12:00:00Z')), 'Leído hace 5 min', 'hora');
 });
 
-test('resumen del turno: solo lo que hay', () => {
-  const n = (invitado: boolean) => ({ nombre: 'TEST', invitado, nuevo: false });
-  equal(resumenTurno({ ...t('x'), ninos: [n(true), n(false)], cancelados: [{ nombre: 'TEST', invitado: false, cuando: null }] }), '1 invitado · 1 cancelado', 'uno y uno');
-  equal(resumenTurno(t('x')), '', 'nada');
+test('apuntados que no están en el turno', () => {
+  const ninos = [true, false, undefined].map((dentro) => ({ nombre: `TEST ${dentro}`, invitado: false, nuevo: false, dentro }));
+  equal(fueraDelTurno({ ...t('x'), sesionId: 's', ninos }).map((n) => n.nombre).join(), 'TEST false', 'solo el que falta');
+  equal(fueraDelTurno({ ...t('x'), sesionId: null, ninos }).length, 0, 'sin turno creado no hay fuera');
   equal(textoCuando('2026-12-27T20:21'), '27/12 20:21', 'cuándo');
   equal(textoCuando(null), '', 'sin fecha');
 });

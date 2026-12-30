@@ -10,6 +10,7 @@
 .ah-ap details[open] summary b::after { content: ' ▴'; }
 .ah-lista { padding: 0 14px 10px; }
 .ah-lista h5 { margin: 0; padding: 8px 0 4px; font-size: 13px; color: #166534; }
+.ah-lista--fuera h5 { color: #1d4ed8; }
 .ah-lista--espera h5 { color: #b45309; }
 .ah-lista--cancelado h5 { color: #b91c1c; }
 .ah-lista ul { margin: 0; padding: 0; list-style: none; }
@@ -19,3 +20,7 @@
 .ah-lista li small { margin-left: auto; color: #64748b; font-size: 13px; }
 .ah-lista li em { padding: 2px 8px; border-radius: 999px; background: #fef3c7; color: #92400e; font-size: 12px; font-style: normal; font-weight: 700; }
 .ah-ap details p { margin: 0; padding: 0 14px 12px; color: #64748b; }
+.ah-ap article { margin-top: 8px; border: 1px solid #cbd5e1; border-radius: 14px; background: #fff; }
+.ah-ap article header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; padding: 10px 14px 6px; }
+.ah-ap article small { color: #64748b; font-size: 13px; }
+.ah-ap article p { margin: 0; padding: 0 14px 12px; color: #64748b; }

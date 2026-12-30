@@ -17,7 +17,7 @@ export type TurnoLista = {
   error: string | null;
   apuntados: number;
   /** Quiénes son. Falta si el servidor aún no lo manda. */
-  ninos?: { nombre: string; invitado: boolean; nuevo: boolean }[];
+  ninos?: { nombre: string; invitado: boolean; nuevo: boolean; /** Ya está en el turno de la app. */ dentro?: boolean }[];
   /** Cancelaron y no han vuelto a reservar. `cuando` ya viene en hora de Madrid. */
   cancelados?: { nombre: string; invitado: boolean; cuando: string | null }[];
   espera: EsperaTurno[];
@@ -62,15 +62,9 @@ export function apuntadosDelDia(turnos: TurnoLista[] | null, fecha: string): Tur
     .sort((a, b) => a.hora.localeCompare(b.hora) || a.modalidad.localeCompare(b.modalidad));
 }
 
-/** «2 invitados · 1 en espera · 1 cancelado»: solo lo que hay. */
-export function resumenTurno(t: TurnoLista) {
-  const inv = (t.ninos || []).filter((n) => n.invitado).length;
-  const can = (t.cancelados || []).length;
-  return [
-    inv && `${inv} ${inv === 1 ? 'invitado' : 'invitados'}`,
-    t.espera.length && `${t.espera.length} en espera`,
-    can && `${can} ${can === 1 ? 'cancelado' : 'cancelados'}`,
-  ].filter(Boolean).join(' · ');
+/** Apuntados en AimHarder que no están en el turno, que ya existe en la app. */
+export function fueraDelTurno(t: TurnoLista) {
+  return t.sesionId ? (t.ninos || []).filter((n) => n.dentro === false) : [];
 }
 
 /** 2026-12-29T20:21 → 29/12 20:21 */
