@@ -6,19 +6,21 @@
 .ag-semana button { -webkit-tap-highlight-color: transparent; }
 .ag-semana button:focus-visible, .ag-semana summary:focus-visible { outline: 3px solid #34d399; outline-offset: 2px; }
 
-/* --- Barra de días: la semana entera a la vista, sin deslizar --- */
+/* --- Barra de días: fecha, niños y grupos; la semana entera a la vista, sin deslizar --- */
 .ag-dias { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
 .ag-semana .ag-dia {
-  display: grid; justify-items: center; align-content: center; gap: 4px; min-width: 0; min-height: 92px; padding: 10px 2px;
+  display: grid; justify-items: center; align-content: start; gap: 5px; min-width: 0; min-height: 96px; padding: 11px 3px;
   border: 0; border-radius: 20px; background: #f4f6f8; color: #0f172a; font: inherit; text-align: center; cursor: pointer;
 }
 .ag-dia-nombre { color: #526072; font-size: 12.5px; font-weight: 700; text-transform: capitalize; line-height: 1.1; }
 .ag-dia.is-hoy .ag-dia-nombre { color: #047857; font-weight: 850; }
-.ag-dia-numero { font-size: 23px; font-weight: 850; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.ag-dia-numero { font-size: 19px; font-weight: 850; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .ag-dia-ninos {
-  min-width: 30px; padding: 2px 7px; border-radius: 999px; box-sizing: border-box; background: #e2e8ee; color: #475569;
-  font-size: 12.5px; font-weight: 800; line-height: 1.35; font-variant-numeric: tabular-nums;
+  max-width: 100%; padding: 3px 6px; border-radius: 999px; box-sizing: border-box; background: #e2e8ee; color: #475569;
+  font-size: 12.5px; font-weight: 800; line-height: 1.3; white-space: nowrap; font-variant-numeric: tabular-nums;
 }
+.ag-dia-grupos { color: #526072; font-size: 12.5px; font-weight: 650; line-height: 1.2; }
+.ag-dia.is-activo .ag-dia-grupos { color: #cfe5e6; }
 .ag-dia--pendiente .ag-dia-ninos { background: #fbbf24; color: #3b2300; }
 .ag-dia--listo .ag-dia-ninos { background: #bfe8d5; color: #065f46; }
 .ag-dia.is-pasado:not(.is-activo) .ag-dia-numero { color: #64748b; }
@@ -113,7 +115,19 @@
 @media (max-width: 719px) {
   .ag-semana { padding: 14px 10px; }
   .ag-dias { gap: 5px; }
+  .ag-semana .ag-dia { padding: 11px 4px; border-radius: 18px; }
+  .ag-dia-numero { font-size: 17px; }
+  .ag-dia-ninos { justify-self: stretch; padding: 4px 0; }
+  .ag-dia-ninos, .ag-dia-grupos { font-size: 12px; letter-spacing: -.01em; }
+  /* Semana con lunes o martes: dos filas, para que se lea sin deslizar. */
+  .ag-dias--larga { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .ag-sesion { padding: 13px; }
+}
+
+@media (max-width: 380px) {
+  .ag-semana .ag-dias:not(.ag-dias--larga) .ag-dia { padding: 11px 2px; }
+  .ag-dias:not(.ag-dias--larga) .ag-dia-numero { font-size: 16px; }
+  .ag-dias:not(.ag-dias--larga) :is(.ag-dia-ninos, .ag-dia-grupos) { font-size: 11px; }
 }
 
 /* --- Fase 2: panel de trabajo (sesión abierta / pegar listado) --- */

@@ -1705,7 +1705,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                   : [];
                 return (
                   <div className="ag-tablero">
-                    <div className="ag-dias" role="tablist" aria-label="Días de la semana">
+                    <div className={`ag-dias${diasSemanaAgenda.length > 5 ? ' ag-dias--larga' : ''}`} role="tablist" aria-label="Días de la semana">
                       {diasSemanaAgenda.map((dia) => {
                         const sesionesDiaBoton = sesionesDelDiaAgenda(
                           dia.fecha
@@ -1739,7 +1739,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                             type="button"
                             role="tab"
                             aria-selected={activo}
-                            aria-label={`${dia.nombre} ${fechaAgendaDiaCorta(dia.fecha)}: ${ninosDia} ${ninosDia === 1 ? 'niño' : 'niños'}, ${estadoTexto}`}
+                            aria-label={`${dia.nombre} ${fechaAgendaDiaCorta(dia.fecha)}: ${ninosDia} ${ninosDia === 1 ? 'niño' : 'niños'}, ${resumen.grupos} ${resumen.grupos === 1 ? 'grupo' : 'grupos'}, ${estadoTexto}`}
                             className={`ag-dia ag-dia--${estado}${activo ? ' is-activo' : ''}${esHoy ? ' is-hoy' : ''}${pasado ? ' is-pasado' : ''}`}
                             onClick={() => {
                               setAgendaDiaCompactoActivo(dia.fecha);
@@ -1756,8 +1756,17 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                             }}
                           >
                             <span className="ag-dia-nombre">{esHoy ? 'hoy' : dia.nombre.slice(0, 3)}</span>
-                            <span className="ag-dia-numero">{Number(dia.fecha.slice(8))}</span>
-                            <span className="ag-dia-ninos">{ninosDia || '–'}</span>
+                            <span className="ag-dia-numero">{dia.fecha.slice(8)}/{dia.fecha.slice(5, 7)}</span>
+                            {ninosDia > 0 ? (
+                              <>
+                                <span className="ag-dia-ninos">{ninosDia} {ninosDia === 1 ? 'niño' : 'niños'}</span>
+                                <span className="ag-dia-grupos">
+                                  {resumen.grupos ? `${resumen.grupos} ${resumen.grupos === 1 ? 'grupo' : 'grupos'}` : 'sin grupos'}
+                                </span>
+                              </>
+                            ) : (
+                              <span className="ag-dia-grupos">{sesionesDiaBoton.length ? 'sin niños' : 'sin sesiones'}</span>
+                            )}
                           </button>
                         );
                       })}
