@@ -7,3 +7,8 @@
 .inv small { display: block; color: #64748b; font-size: 12.5px; }
 .inv button { min-height: 40px; padding: 6px 12px; border: 1px solid #0f766e; border-radius: 10px; background: #fff; color: #0f766e; font-weight: 700; cursor: pointer; }
 .inv p { margin: 8px 0 0; color: #b91c1c; }
+.inv-botones { display: flex; flex-wrap: wrap; gap: 8px; }
+.inv button:not(.inv-suave) { background: #0f766e; color: #fff; }
+.inv button.inv-suave { border-color: #cbd5e1; color: #334155; }
+.inv button:disabled { opacity: .6; }
+.inv.inv-bien { border-color: #86efac; background: #f0fdf4; }

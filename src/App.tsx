@@ -3029,13 +3029,13 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
     return id && intensivosAltaNivel.some((item) => item.intensivo_id === id) ? id : '';
   }
 
-  async function anadirAltaNivelAListados(alta: AltaNivelInicialApp) {
+  async function anadirAltaNivelAListados(alta: AltaNivelInicialApp, intensivoFijoId = '') {
     if (!esCoordinadorJefeApp || alta.estado !== 'VALIDADO') return;
 
     // 16/12: si el alta vino del listado de un intensivo, va a ese sin preguntar.
     const intensivoId =
       alta.modalidad === 'INTENSIVOS'
-        ? intensivoAltaSeleccionado[alta.id] || intensivoOrigenAltaApp(alta)
+        ? intensivoFijoId || intensivoAltaSeleccionado[alta.id] || intensivoOrigenAltaApp(alta)
         : '';
 
     if (alta.modalidad === 'INTENSIVOS' && !intensivoId) {
@@ -3109,7 +3109,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
 
     const intensivoElegido =
       alta.modalidad === 'INTENSIVOS'
-        ? intensivosAltaNivel.find((item) => item.intensivo_id === intensivoId)
+        ? intensivosAltaNivel.find((item) => item.intensivo_id === intensivoId) || intensivos.find((item) => item.intensivo_id === intensivoId)
         : null;
 
     const destino =
@@ -21868,6 +21868,7 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
       {pantalla === 'intensivos' &&
         PantallaIntensivos({
           ...altasTestIntensivoApp, esSoloConsultaUsuarioApp,
+          altasNivelInicial, cargarAltasNivelInicial, enviarAltaNivelWhatsapp, validarAltaNivelInicial, anadirAltaNivelAListados, irAAltasTestApp, esCoordinadorJefeApp, intensivoDias,
           abrirIntensivoDiaEnEntrenamientosApp,
           ejecutarFuncionConRespuesta, ejecutarFuncion, ejecutarFuncionAuthJson, setCargando, cargarAgendaOperativaDirecta, alumnos,
           recomendacionesGrupoIntensivo,

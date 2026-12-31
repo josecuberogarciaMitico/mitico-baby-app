@@ -4,6 +4,7 @@ import { InformesFamiliaIntensivo } from '../features/informesFamilia/InformesFa
 import { GruposFijosIntensivo } from '../features/intensivos/GruposFijosIntensivo';
 import { composicionDesdeFilas, copiarComposicionADia, diaEditable, mismaComposicion, type FilaGrupoDia } from '../features/intensivos/copiarComposicionDias';
 import { IntensivosNuevosAviso } from '../features/intensivos/IntensivosNuevosAviso';
+import { IntensivosSinCrear } from '../features/intensivos/IntensivosSinCrear';
 import { CampoSelect } from '../lib/appHelpers';
 import { IntensivePendingPlacementPanel } from '../features/intensivos/IntensivePendingPlacementPanel';
 import { moverAlumnoPropuestaIntensivo } from '../features/intensivos/intensiveProposalSync';
@@ -95,6 +96,25 @@ export function PantallaIntensivos(ctx: any) {
     volcarListadoAlumnosIntensivo,
     contactosAimHarderIntensivo, altasTestIntensivo, nombresSinFichaVolcado,
     puedeCrearAltaTestIntensivo, crearAltasTestIntensivo, reiniciarAltasTestIntensivo, altasTestIntensivoAutoNoDisponible } = ctx;
+
+  // 31/12 (Jose): los niños nuevos de AimHarder, arriba y dentro de cada curso, con las funciones de Altas / Test.
+  const avisoNuevos = {
+    soloLectura: Boolean(ctx.esSoloConsultaUsuarioApp),
+    puedeValidar: Boolean(ctx.esCoordinadorJefeApp),
+    altas: ctx.altasNivelInicial,
+    onCargarAltas: ctx.cargarAltasNivelInicial,
+    onEnviarAlta: ctx.enviarAltaNivelWhatsapp,
+    onValidarAlta: ctx.validarAltaNivelInicial,
+    onAnadirAlta: async (alta: any, intensivoId: string) => {
+      await ctx.anadirAltaNivelAListados(alta, intensivoId);
+      await cargarIntensivos();
+    },
+    onAnadirFicha: async (intensivoId: string, alumnoId: string) => {
+      await ejecutarFuncionConRespuesta('añadir_alumno_intensivo_app', { p_intensivo_id: intensivoId, p_alumno_id: alumnoId });
+      await cargarIntensivos();
+    },
+    onVerAltas: ctx.irAAltasTestApp,
+  };
 
   // 10/11: rehacer un día y que los días siguientes partan de la misma composición.
   async function copiarDiaASiguientes(intensivo: any, origen: any) {
@@ -544,14 +564,27 @@ export function PantallaIntensivos(ctx: any) {
               </details>
             </div>
           </div>
-          <IntensivosNuevosAviso
-            soloLectura={Boolean(ctx.esSoloConsultaUsuarioApp)}
-            onAltas={() => window.dispatchEvent(new Event('mitico:altas-updated'))}
-            onAnadir={async (intensivoId, alumnoId) => {
-              await ejecutarFuncionConRespuesta('añadir_alumno_intensivo_app', { p_intensivo_id: intensivoId, p_alumno_id: alumnoId });
+          <IntensivosSinCrear
+            soloLectura={avisoNuevos.soloLectura}
+            cursos={intensivos}
+            dias={cargando ? [] : ctx.intensivoDias}
+            lugar={intensivoInicial().lugar}
+            crearCurso={(nombre, lugar) =>
+              ctx.ejecutarFuncionAuthJson('crear_intensivo_app', { p_temporada_nombre: '', p_nombre: nombre, p_lugar: lugar, p_estado: 'Abierto' })
+            }
+            crearDia={(id, fecha, inicio, fin) =>
+              ctx.ejecutarFuncion('crear_dia_intensivo_app', { p_intensivo_id: id, p_fecha: fecha, p_hora_inicio: inicio, p_hora_fin: fin })
+            }
+            anadirNino={(id, alumnoId) =>
+              ejecutarFuncionConRespuesta('añadir_alumno_intensivo_app', { p_intensivo_id: id, p_alumno_id: alumnoId })
+            }
+            alTerminar={async (primerDia) => {
+              setFiltroIntensivos('todos');
+              setMesIntensivos(primerDia.slice(0, 7));
               await cargarIntensivos();
             }}
           />
+          <IntensivosNuevosAviso key={`nuevos-${intensivos.length}`} {...avisoNuevos} ocultarIntensivoId={gestionarAlumnosIntensivoId || undefined} />
 
           {mostrarFormularioIntensivo && (
             <article style={{ ...tarjeta, border: '2px solid #111', marginBottom: 16 }}>
@@ -1699,7 +1732,9 @@ export function PantallaIntensivos(ctx: any) {
                         </div>
                       </div>
 
-                      {/* Recuperado: "Pegar listado Aimharder" se perdió en el commit 2a51f34 (12/08). */}
+                      <IntensivosNuevosAviso {...avisoNuevos} soloIntensivoId={intensivo.intensivo_id} />
+
+                      {/* Repuesto para cuando AimHarder no se pueda leer (solo se leen los próximos 13 días). */}
                       <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
                         <button
                           onClick={() => {
@@ -1709,9 +1744,9 @@ export function PantallaIntensivos(ctx: any) {
                             setResultadoVolcadoIntensivo([]);
                             reiniciarAltasTestIntensivo();
                           }}
-                          style={botonPrincipal}
+                          style={botonSecundario}
                         >
-                          {volcadoAbierto ? 'Cerrar listado Aimharder' : 'Pegar listado Aimharder'}
+                          {volcadoAbierto ? 'Cerrar listado' : 'Pegar listado a mano'}
                         </button>
                       </div>
 

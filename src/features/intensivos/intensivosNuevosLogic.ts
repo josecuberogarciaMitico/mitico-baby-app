@@ -33,12 +33,58 @@ export function altasPorPreparar(lista: IntensivoNuevos[], hechos: Set<string>) 
 }
 
 export function textoAlta(n: NuevoIntensivo, motivo?: string) {
-  if (n.alumnoId) return 'Ya tiene ficha: falta añadirlo al intensivo';
+  if (n.alumnoId) return 'Ya tiene ficha y no necesita test: ya puedes añadirlo';
   if (n.alta === 'PENDIENTE_ENVIO') return 'Nuevo: su Alta/Test está lista para enviar';
   if (n.alta === 'ENVIADO') return 'Alta/Test enviada, esperando respuesta';
-  if (n.alta === 'RESPONDIDO') return 'Ha respondido: valida su nivel en Altas / Test';
-  if (n.alta === 'VALIDADO') return 'Nivel validado: añádelo desde Altas / Test';
+  if (n.alta === 'RESPONDIDO') return 'Ha respondido: falta validar su nivel';
+  if (n.alta === 'VALIDADO') return 'Nivel validado: ya puedes añadirlo';
   if (n.alta === 'DESCARTADO') return 'Descartaste su Alta/Test';
   if (n.alta === 'ANADIDO') return 'Alta/Test terminada, pero no está en este intensivo';
   return motivo ? `Nuevo: no puedo preparar su Alta/Test (${motivo})` : 'Nuevo: necesita Alta/Test';
+}
+
+const claveNombre = (x: string) =>
+  String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, ' ').trim().toUpperCase();
+
+/** El Alta/Test que corresponde a ese niño (la más reciente de Intensivos, no la de otro intensivo). */
+export function altaDelNuevo<A extends { nombre_completo: string; modalidad: string; estado: string; creado_at: string; intensivo_id?: string | null }>(
+  n: NuevoIntensivo,
+  intensivoId: string,
+  altas: A[]
+): A | null {
+  return (
+    altas
+      .filter(
+        (a) =>
+          a.modalidad === 'INTENSIVOS' &&
+          a.estado === n.alta &&
+          (!a.intensivo_id || a.intensivo_id === intensivoId) &&
+          claveNombre(a.nombre_completo) === claveNombre(n.nombre)
+      )
+      .sort((a, b) => b.creado_at.localeCompare(a.creado_at))[0] || null
+  );
+}
+
+export type PasoNuevo = 'anadir_ficha' | 'enviar' | 'reenviar' | 'validar' | 'anadir_alta' | 'ver_altas' | null;
+
+/** El único botón que toca ahora. Si no tenemos su Alta/Test a mano, lleva a Altas / Test. */
+export function pasoDelNuevo(n: NuevoIntensivo, tieneAlta: boolean): PasoNuevo {
+  if (n.alumnoId) return 'anadir_ficha';
+  if (!n.alta || !tieneAlta) return 'ver_altas';
+  if (n.alta === 'PENDIENTE_ENVIO') return 'enviar';
+  if (n.alta === 'ENVIADO') return 'reenviar';
+  if (n.alta === 'RESPONDIDO') return 'validar';
+  if (n.alta === 'VALIDADO') return 'anadir_alta';
+  return 'ver_altas';
+}
+
+export function resumenLectura(i: IntensivoNuevos) {
+  const hora = new Date(i.leidoAt);
+  const leido = Number.isNaN(hora.getTime())
+    ? ''
+    : ` · leído el ${hora.toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`;
+  const falta = i.nuevos.length
+    ? `${i.nuevos.length} sin añadir al curso`
+    : 'todos están en el curso';
+  return `AimHarder: ${i.apuntados} ${i.apuntados === 1 ? 'apuntado' : 'apuntados'}, ${falta}${leido}`;
 }
