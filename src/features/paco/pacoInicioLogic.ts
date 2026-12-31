@@ -2,7 +2,7 @@
 // Aquí solo entra lo que Paco ya sabe hacer: cada acción usa una herramienta que existe.
 import { TEXTO_FALTAN_CONFIRMAR, TEXTO_PROPONER_COLOCAR } from '../pacoAcciones/pacoAvisosAutomaticosLogic';
 
-export type DestinoPaco = 'agenda' | 'administracion' | 'secretaria';
+export type DestinoPaco = 'agenda' | 'administracion' | 'secretaria' | 'intensivos';
 
 export type AccionPaco = { titulo: string; detalle?: string } & (
   | { tipo: 'consulta'; texto: string } // va directa a quien consulta los datos

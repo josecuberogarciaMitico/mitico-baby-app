@@ -3,6 +3,8 @@ import { obtenerAccessTokenSupabaseApp } from '../auth/authService';
 import { createSupabaseRestClient } from '../supabase/restClient';
 import type { ListaAutomatica } from '../../features/agenda/listaAutomaticaLogic';
 import type { IntensivoNuevos, ResultadoAltas } from '../../features/intensivos/intensivosNuevosLogic';
+import type { DiaCurso } from '../../features/intensivos/intensivosSinCrearLogic';
+import type { InscritoCurso } from '../../features/intensivos/novedadesIntensivosLogic';
 
 // Lista automática de AimHarder (29/12): solo lectura del estado.
 // Los niños los mete y saca el servidor (supabase/migrations/20261229_…).
@@ -25,4 +27,14 @@ export function cargarIntensivosNuevos() {
 /** La misma función que usa «Volcar listado»: deja el Alta/Test preparada, no la envía. */
 export function prepararAltasIntensivo(intensivoId: string, nombres: string[]) {
   return api.rpcJson<ResultadoAltas>('preparar_altas_test_app', { p_intensivo_id: intensivoId, p_nombres: nombres });
+}
+
+/** Días de los cursos desde `desde` y quién está inscrito en ellos. */
+export async function cargarDiasEInscritos(desde: string): Promise<{ dias: DiaCurso[]; inscritos: InscritoCurso[] }> {
+  const dias = await api.query<DiaCurso>('v_intensivo_dias_app', 'select=intensivo_id,fecha,hora_inicio,hora_fin&order=fecha.asc');
+  const ids = [...new Set(dias.filter((d) => d.fecha.slice(0, 10) >= desde).map((d) => d.intensivo_id))];
+  const inscritos = ids.length
+    ? await api.query<InscritoCurso>('v_intensivo_alumnos_app', `select=intensivo_id,intensivo,alumno_id,alumno&intensivo_id=in.(${ids.join(',')})&order=alumno.asc`)
+    : [];
+  return { dias, inscritos };
 }

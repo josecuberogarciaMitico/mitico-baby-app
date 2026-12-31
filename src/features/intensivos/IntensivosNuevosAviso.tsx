@@ -1,8 +1,10 @@
 import { preguntarApp } from '../../components/dialogos';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { AltaNivelInicialApp } from '../../core/enrolment/enrolmentTypes';
-import { cargarIntensivosNuevos, prepararAltasIntensivo } from '../../services/aimharder/listaAutomaticaService';
-import { altaDelNuevo, altasPorPreparar, pasoDelNuevo, resumenLectura, textoAlta, type IntensivoNuevos, type NuevoIntensivo } from './intensivosNuevosLogic';
+import { altaDelNuevo, pasoDelNuevo, resumenLectura, textoAlta, type IntensivoNuevos, type NuevoIntensivo } from './intensivosNuevosLogic';
+import { diaCorto } from './intensivosSinCrearLogic';
+import { dejarEnElCurso, motivosAlta, refrescarNovedadesIntensivos, tomarIrANovedades, useNovedadesIntensivos } from './novedadesIntensivos';
+import type { CanceladoIntensivo } from './novedadesIntensivosLogic';
 import './IntensivosNuevosAviso.css';
 
 // 30/12 (Jose): decir quién es nuevo en Intensivos sin pegar el listado, con su Alta/Test preparada.
@@ -22,77 +24,57 @@ type Props = {
   onValidarAlta: (alta: AltaNivelInicialApp) => Promise<void>;
   onAnadirAlta: (alta: AltaNivelInicialApp, intensivoId: string) => Promise<void>;
   onAnadirFicha: (intensivoId: string, alumnoId: string) => Promise<void>;
+  onQuitar: (c: CanceladoIntensivo) => Promise<void>;
   onVerAltas: () => void;
 };
 
-const CADA_MS = 5 * 60 * 1000;
-const hechos = new Set<string>();
-const motivos = new Map<string, string>();
-
-// Una sola lectura a la vez aunque el aviso esté arriba y dentro del curso: así nunca se piden dos altas del mismo niño.
-let lectura: Promise<IntensivoNuevos[]> | null = null;
-function leer(preparar: boolean) {
-  lectura ??= (async () => {
-    let datos = (await cargarIntensivosNuevos()) || [];
-    const pendientes = preparar ? altasPorPreparar(datos, hechos) : [];
-    for (const p of pendientes) {
-      const r = await prepararAltasIntensivo(p.intensivoId, p.nombres);
-      p.nombres.forEach((n) => hechos.add(`${p.intensivoId}|${n}`));
-      [...(r?.falta_dato || []), ...(r?.revisar || [])].forEach((x) => motivos.set(x.nombre.trim().toUpperCase(), x.motivo));
-    }
-    if (pendientes.length) datos = (await cargarIntensivosNuevos()) || [];
-    return datos;
-  })().finally(() => {
-    lectura = null;
-  });
-  return lectura;
-}
-
 export function IntensivosNuevosAviso(props: Props) {
   const { soloLectura, puedeValidar, soloIntensivoId, ocultarIntensivoId, altas } = props;
-  const [lista, setLista] = useState<IntensivoNuevos[]>([]);
+  const { nuevos: lista, cancelados } = useNovedadesIntensivos();
+  const caja = useRef<HTMLDivElement | null>(null);
   const [ocupado, setOcupado] = useState('');
   const [error, setError] = useState('');
   const cargarAltasRef = useRef(props.onCargarAltas);
   cargarAltasRef.current = props.onCargarAltas;
 
-  const cargar = useCallback(async () => {
-    try {
-      const datos = await leer(!soloLectura);
-      setLista(datos);
-      // Se tienen a mano antes de pulsar: el iPhone solo abre WhatsApp en el mismo toque.
-      if (!soloLectura && !soloIntensivoId && datos.some((i) => i.nuevos.some((n) => n.alta))) void cargarAltasRef.current();
-    } catch {
-      // Si no se puede leer, queda «Pegar listado a mano».
-    }
+  // Al entrar se mira otra vez, por si ha pasado un rato desde que se abrió la app.
+  useEffect(() => {
+    if (!soloLectura && !soloIntensivoId) void refrescarNovedadesIntensivos();
   }, [soloLectura, soloIntensivoId]);
 
+  // Las altas se tienen a mano antes de pulsar: el iPhone solo abre WhatsApp en el mismo toque.
+  const firmaNuevos = lista.flatMap((i) => i.nuevos.filter((n) => n.alta).map((n) => `${i.intensivoId}${n.nombre}${n.alta}`)).join();
   useEffect(() => {
-    void cargar();
-    const t = window.setInterval(() => document.visibilityState === 'visible' && void cargar(), CADA_MS);
-    return () => window.clearInterval(t);
-  }, [cargar]);
+    if (firmaNuevos && !soloLectura && !soloIntensivoId) void cargarAltasRef.current();
+  }, [firmaNuevos, soloLectura, soloIntensivoId]);
 
-  // Tras enviar, validar o añadir cambian las altas: se vuelve a mirar el estado de cada niño.
-  const firmaAltas = altas.map((a) => `${a.id}${a.estado}`).join();
-  const primera = useRef(firmaAltas);
+  const nombreCurso = new Map([...cancelados.map((c) => [c.intensivoId, c.intensivo] as const), ...lista.map((i) => [i.intensivoId, i.intensivo] as const)]);
+  const visibles = [...nombreCurso]
+    .map(([intensivoId, intensivo]) => ({
+      intensivoId,
+      intensivo,
+      lectura: lista.find((i) => i.intensivoId === intensivoId) || null,
+      nuevos: lista.find((i) => i.intensivoId === intensivoId)?.nuevos || [],
+      fuera: cancelados.filter((c) => c.intensivoId === intensivoId),
+    }))
+    .filter((i) => (soloIntensivoId ? i.intensivoId === soloIntensivoId : i.nuevos.length + i.fuera.length > 0 && i.intensivoId !== ocultarIntensivoId));
+
+  const hayAlgo = visibles.length > 0;
   useEffect(() => {
-    if (primera.current === firmaAltas) return;
-    primera.current = firmaAltas;
-    void leer(false).then(setLista).catch(() => undefined);
-  }, [firmaAltas]);
+    if (!hayAlgo || soloIntensivoId || !tomarIrANovedades()) return;
+    // Después del desplazamiento que hace la app al cambiar de pantalla.
+    const t = window.setTimeout(() => caja.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 450);
+    return () => window.clearTimeout(t);
+  }, [hayAlgo, soloIntensivoId]);
 
-  const visibles = lista.filter((i) =>
-    soloIntensivoId ? i.intensivoId === soloIntensivoId : i.nuevos.length > 0 && i.intensivoId !== ocultarIntensivoId
-  );
-  if (!visibles.length) return null;
+  if (!hayAlgo) return null;
 
   async function hacer(clave: string, accion: () => Promise<void>) {
     setOcupado(clave);
     setError('');
     try {
       await accion();
-      setLista(await leer(false));
+      await refrescarNovedadesIntensivos();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo hacer.');
     } finally {
@@ -100,7 +82,7 @@ export function IntensivosNuevosAviso(props: Props) {
     }
   }
 
-  function boton(i: IntensivoNuevos, n: NuevoIntensivo) {
+  function boton(i: Pick<IntensivoNuevos, 'intensivoId' | 'intensivo'>, n: NuevoIntensivo) {
     const alta = altaDelNuevo(n, i.intensivoId, altas);
     const paso = pasoDelNuevo(n, Boolean(alta));
     const clave = `${i.intensivoId}|${n.nombre}`;
@@ -138,24 +120,45 @@ export function IntensivosNuevosAviso(props: Props) {
   }
 
   return (
-    <div className={`inv${visibles.every((i) => !i.nuevos.length) ? ' inv-bien' : ''}`}>
+    <div ref={caja} className={`inv${visibles.every((i) => !i.nuevos.length && !i.fuera.length) ? ' inv-bien' : ''}`}>
       {visibles.map((i) => (
         <section key={i.intensivoId}>
           <strong>
-            {soloIntensivoId
-              ? resumenLectura(i)
-              : `${i.intensivo}: ${i.nuevos.length} ${i.nuevos.length === 1 ? 'niño' : 'niños'} de AimHarder sin añadir`}
+            {soloIntensivoId && i.lectura
+              ? resumenLectura(i.lectura, i.fuera.length)
+              : `${i.intensivo}: ${[
+                  i.nuevos.length ? `${i.nuevos.length} ${i.nuevos.length === 1 ? 'niño' : 'niños'} de AimHarder sin añadir` : '',
+                  i.fuera.length ? `${i.fuera.length} ${i.fuera.length === 1 ? 'ha cancelado' : 'han cancelado'}` : '',
+                ].filter(Boolean).join(' · ')}`}
           </strong>
-          {i.nuevos.length > 0 && (
+          {i.nuevos.length + i.fuera.length > 0 && (
             <ul>
               {i.nuevos.map((n) => (
                 <li key={n.nombre}>
                   <span>
                     <b>{n.nombre}</b>
                     {n.invitado ? ' (invitado)' : ''}
-                    <small>{textoAlta(n, motivos.get(n.nombre.trim().toUpperCase()))}</small>
+                    <small>{textoAlta(n, motivosAlta.get(n.nombre.trim().toUpperCase()))}</small>
                   </span>
                   {!soloLectura && <div className="inv-botones">{boton(i, n)}</div>}
+                </li>
+              ))}
+              {i.fuera.map((c) => (
+                <li key={c.alumnoId}>
+                  <span>
+                    <b>{c.alumno}</b>
+                    <small>Ha cancelado en AimHarder: {c.fechas.map(diaCorto).join(', ')}</small>
+                  </span>
+                  {!soloLectura && (
+                    <div className="inv-botones">
+                      <button type="button" disabled={Boolean(ocupado)} onClick={() => void hacer(`q${c.alumnoId}`, () => props.onQuitar(c))}>
+                        Quitar del curso
+                      </button>
+                      <button type="button" className="inv-suave" disabled={Boolean(ocupado)} onClick={() => dejarEnElCurso(c)}>
+                        Se queda
+                      </button>
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>

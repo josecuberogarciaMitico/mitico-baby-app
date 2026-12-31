@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { pedirTextoApp } from '../../components/dialogos';
-import { cargarIntensivosNuevos, cargarListaAutomatica } from '../../services/aimharder/listaAutomaticaService';
-import type { TurnoLista } from '../agenda/listaAutomaticaLogic';
+import { cargarIntensivosNuevos } from '../../services/aimharder/listaAutomaticaService';
 import { diaCorto, diaLargo, horaFinIntensivo, intensivosSinCrear, nombreSugerido, preguntaCrear, type DiaCurso, type IntensivoSinCrear } from './intensivosSinCrearLogic';
+import { refrescarNovedadesIntensivos, useNovedadesIntensivos } from './novedadesIntensivos';
 import './IntensivosNuevosAviso.css';
 
 // 31/12 (Jose): avisar de un intensivo que tiene niños en AimHarder y no está creado en la app.
@@ -18,27 +18,10 @@ type Props = {
   alTerminar: (primerDia: string) => Promise<void>;
 };
 
-const CADA_MS = 5 * 60 * 1000;
-const DIAS_LEIDOS = 13;
-const fechaMadrid = (mas: number) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' }).format(new Date(Date.now() + mas * 864e5));
-
 export function IntensivosSinCrear(p: Props) {
-  const [turnos, setTurnos] = useState<TurnoLista[]>([]);
+  const { turnos } = useNovedadesIntensivos();
   const [creando, setCreando] = useState('');
   const [error, setError] = useState('');
-
-  const cargar = useCallback(async () => {
-    try {
-      setTurnos((await cargarListaAutomatica(fechaMadrid(0), fechaMadrid(DIAS_LEIDOS)))?.turnos || []);
-    } catch {
-      // Sin lectura no se avisa: crear a mano sigue igual.
-    }
-  }, []);
-  useEffect(() => {
-    void cargar();
-    const t = window.setInterval(() => document.visibilityState === 'visible' && void cargar(), CADA_MS);
-    return () => window.clearInterval(t);
-  }, [cargar]);
 
   const { sinCrear, revisar } = intensivosSinCrear(turnos, p.dias);
   if (!sinCrear.length && !revisar.length && !error) return null;
@@ -60,6 +43,7 @@ export function IntensivosSinCrear(p: Props) {
       setError(`${paso}. ${e instanceof Error ? e.message : ''}`.trim());
     } finally {
       await p.alTerminar(i.vistos[0]);
+      void refrescarNovedadesIntensivos();
       setCreando('');
     }
   }

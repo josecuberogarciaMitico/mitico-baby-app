@@ -43,7 +43,7 @@ export function textoAlta(n: NuevoIntensivo, motivo?: string) {
   return motivo ? `Nuevo: no puedo preparar su Alta/Test (${motivo})` : 'Nuevo: necesita Alta/Test';
 }
 
-const claveNombre = (x: string) =>
+export const claveNombre = (x: string) =>
   String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, ' ').trim().toUpperCase();
 
 /** El Alta/Test que corresponde a ese niño (la más reciente de Intensivos, no la de otro intensivo). */
@@ -78,7 +78,7 @@ export function pasoDelNuevo(n: NuevoIntensivo, tieneAlta: boolean): PasoNuevo {
   return 'ver_altas';
 }
 
-export function resumenLectura(i: IntensivoNuevos) {
+export function resumenLectura(i: IntensivoNuevos, cancelados = 0) {
   const hora = new Date(i.leidoAt);
   const leido = Number.isNaN(hora.getTime())
     ? ''
@@ -86,5 +86,6 @@ export function resumenLectura(i: IntensivoNuevos) {
   const falta = i.nuevos.length
     ? `${i.nuevos.length} sin añadir al curso`
     : 'todos están en el curso';
-  return `AimHarder: ${i.apuntados} ${i.apuntados === 1 ? 'apuntado' : 'apuntados'}, ${falta}${leido}`;
+  const fuera = cancelados ? ` · ${cancelados} ${cancelados === 1 ? 'inscrito ha cancelado' : 'inscritos han cancelado'}` : '';
+  return `AimHarder: ${i.apuntados} ${i.apuntados === 1 ? 'apuntado' : 'apuntados'}, ${falta}${fuera}${leido}`;
 }

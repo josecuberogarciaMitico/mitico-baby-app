@@ -35,6 +35,10 @@
 .mnu-pie strong { font-size: 11px; color: #344256; }
 .mnu-pie small { font-size: 11px; margin-top: 2px; }
 
+.mnu-num {
+  flex: none; min-width: 20px; height: 20px; padding: 0 6px; display: inline-grid; place-items: center; border-radius: 999px;
+  background: #dc2626; color: #fff; font-size: 12px; font-weight: 900; line-height: 1;
+}
 @media (min-width: 901px) and (max-width: 1080px) { .mnu-lateral { top: 126px; } }
 
 @media (max-width: 900px) {
@@ -53,8 +57,9 @@
   .mnu .mnu-movil .mnu-item.is-active { background: #fff; color: #062d3f; }
   .mnu .mnu-movil .mnu-item.is-active .mnu-ic { background: none; color: #059669; }
   .mnu-movil .mnu-tx { flex: none; }
+  .mnu-movil .mnu-num { position: absolute; top: 5px; left: calc(50% + 8px); box-shadow: 0 0 0 2px #0c2c42; }
   /* Punto en «Menú» cuando dentro hay algún contador. */
-  .mnu:has(.mnu-lateral .mnu-item > .mnu-tx + *) .mnu-abrir::after {
+  .mnu:has(.mnu-lateral .mnu-item > .mnu-tx + *:not(.mnu-num)) .mnu-abrir::after {
     content: ''; position: absolute; top: 9px; left: calc(50% + 11px); width: 11px; height: 11px; border-radius: 50%; background: #22c55e; border: 2px solid #0c2c42;
   }
 

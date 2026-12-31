@@ -113,6 +113,7 @@ export function PantallaIntensivos(ctx: any) {
       await ejecutarFuncionConRespuesta('añadir_alumno_intensivo_app', { p_intensivo_id: intensivoId, p_alumno_id: alumnoId });
       await cargarIntensivos();
     },
+    onQuitar: (c: any) => quitarAlumnoDeIntensivo({ intensivo_id: c.intensivoId, alumno_id: c.alumnoId, alumno: c.alumno }),
     onVerAltas: ctx.irAAltasTestApp,
   };
 
@@ -584,7 +585,7 @@ export function PantallaIntensivos(ctx: any) {
               await cargarIntensivos();
             }}
           />
-          <IntensivosNuevosAviso key={`nuevos-${intensivos.length}`} {...avisoNuevos} ocultarIntensivoId={gestionarAlumnosIntensivoId || undefined} />
+          <IntensivosNuevosAviso {...avisoNuevos} ocultarIntensivoId={gestionarAlumnosIntensivoId || undefined} />
 
           {mostrarFormularioIntensivo && (
             <article style={{ ...tarjeta, border: '2px solid #111', marginBottom: 16 }}>

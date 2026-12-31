@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { PacoAvisoAlta } from '../../lib/pacoClient';
 import type { AvisoPaco } from '../../lib/avisosPacoClient';
 import { useApuntadosSemana } from '../agenda/ApuntadosAimHarder';
+import { irANovedades, useNovedadesIntensivos } from '../intensivos/novedadesIntensivos';
 import { avisosVigentes, haceCuanto, semanaDe, TEMAS_PACO, type AccionPaco, type DestinoPaco } from './pacoInicioLogic';
 import { canceladosDelPanel, cuantos, esperaDelPanel, turnosDelPanel } from './panelPacoLogic';
 import { usePanelPaco } from './usePanelPaco';
@@ -45,6 +46,8 @@ export function PacoInicio({ avisos, tests, ocupado, hayConversacion, onAviso, o
   const turnos = useApuntadosSemana(true, lunes, domingo, nada);
   const datos = usePanelPaco({ activo: true, semana: lunes, domingo, hoyIso, turnos, soloLectura: false, refrescoAltas: '' });
 
+  const intensivos = useNovedadesIntensivos();
+
   // El número de Secretaría ya lo calcula su propio panel.
   useEffect(() => {
     const leer = () => setSecretaria(Number(document.querySelector('.secretaria-fab__badge')?.textContent || 0) || 0);
@@ -80,10 +83,13 @@ export function PacoInicio({ avisos, tests, ocupado, hayConversacion, onAviso, o
   const espera = cuantos(esperaDelPanel(vistos));
   const semana = [cancelados ? `${cancelados} ${cancelados === 1 ? 'cancelado' : 'cancelados'}` : '', espera ? `${espera} en espera` : ''].filter(Boolean).join(' · ');
   const ahora = Date.now();
+  // Los nuevos de Intensivos ya salen en su línea: aquí no se repiten.
+  const altas = Math.max(0, datos.altas - intensivos.enAltas);
   const pendientes = [
     ...tests.map((t) => ({ clave: `t${t.id}`, titulo: `${t.nombre} ha contestado el test`, detalle: 'Validar su nivel', abrir: () => onTest(t) })),
     ...(semana ? [{ clave: 'semana', titulo: semana, detalle: 'Esta semana, en Entrenamientos', abrir: () => onIr('agenda') }] : []),
-    ...(datos.altas ? [{ clave: 'altas', titulo: `${datos.altas} ${datos.altas === 1 ? 'alta test por hacer' : 'altas test por hacer'}`, detalle: 'En Altas / Test', abrir: () => onIr('administracion') }] : []),
+    ...(intensivos.total ? [{ clave: 'intensivos', titulo: `Intensivos: ${intensivos.texto}`, detalle: 'Míralo en Intensivos', abrir: () => { irANovedades(); onIr('intensivos'); } }] : []),
+    ...(altas ? [{ clave: 'altas', titulo: `${altas} ${altas === 1 ? 'alta test por hacer' : 'altas test por hacer'}`, detalle: 'En Altas / Test', abrir: () => onIr('administracion') }] : []),
     ...avisosVigentes(avisos).map((a) => ({ clave: a.id, titulo: a.titulo, detalle: haceCuanto(a.created_at, ahora), abrir: () => onAviso(a) })),
     ...(secretaria ? [{ clave: 'secretaria', titulo: `${secretaria} ${secretaria === 1 ? 'tarea pendiente' : 'tareas pendientes'}`, detalle: 'En Secretaría', abrir: () => onIr('secretaria') }] : []),
   ];

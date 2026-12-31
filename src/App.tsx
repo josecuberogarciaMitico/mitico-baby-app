@@ -1345,7 +1345,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
   useEffect(() => {
     const ir = (e: Event) => {
       const destino = (e as CustomEvent<unknown>).detail;
-      if (destino === 'agenda' || destino === 'administracion') abrirPantallaConScroll(destino);
+      if (destino === 'agenda' || destino === 'administracion' || destino === 'intensivos') abrirPantallaConScroll(destino);
     };
     window.addEventListener('mitico:ir-pantalla', ir);
     return () => window.removeEventListener('mitico:ir-pantalla', ir);
@@ -20081,6 +20081,7 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
             veDireccion: puedeVerDireccionUsuarioApp,
           }}
           altasPendientes={avisoAltasRespondidas.pendientes}
+          avisaIntensivos={esCoordinadorApp && !esAdministracionApp && !esSoloConsultaUsuarioApp}
           nombre={perfilUsuario?.nombre || ''}
           rol={perfilUsuario ? rolUsuarioTextoApp(perfilUsuario.rol) : ''}
           temporada={temporadaActivaCierre || 'activa'}

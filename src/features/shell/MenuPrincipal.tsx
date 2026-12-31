@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AltasPendientesBadge } from '../admin/AltasRespondidasAviso';
 import { ContadorMensajes } from '../dashboard/PanelMensajes';
 import { WhatsAppSinLeerBadge } from '../../screens/WhatsAppBandeja';
+import { irANovedades, useNovedadesIntensivos } from '../intensivos/novedadesIntensivos';
 import { IconoNavegacion } from './IconoNavegacion';
 import { apartadoActivo, gruposDelMenu, type ApartadoMenu, type DestinoMenu, type GrupoMenu, type PermisosMenu } from './menuPrincipalLogic';
 import './MenuPrincipal.css';
@@ -16,17 +17,20 @@ type Props = {
   onIr: (destino: DestinoMenu) => void;
   permisos: PermisosMenu;
   altasPendientes: number;
+  /** Mira en AimHarder los cambios de los intensivos (solo quien puede gestionarlos). */
+  avisaIntensivos: boolean;
   nombre: string;
   rol: string;
   temporada: string;
 };
 
-export function MenuPrincipal({ pantalla, onIr, permisos, altasPendientes, nombre, rol, temporada }: Props) {
+export function MenuPrincipal({ pantalla, onIr, permisos, altasPendientes, avisaIntensivos, nombre, rol, temporada }: Props) {
   const [abierto, setAbierto] = useState(false);
   const botonMenuRef = useRef<HTMLButtonElement | null>(null);
   const cerrarRef = useRef<HTMLButtonElement | null>(null);
 
   const grupos = gruposDelMenu(permisos);
+  const intensivos = useNovedadesIntensivos(avisaIntensivos);
   // En móvil, el primer grupo va siempre a la vista; los demás, dentro de «Menú».
   const [aLaVista, ...resto] = grupos;
 
@@ -59,6 +63,11 @@ export function MenuPrincipal({ pantalla, onIr, permisos, altasPendientes, nombr
     return null;
   };
 
+  // Va también en los botones a la vista del móvil: los demás contadores están en la hoja.
+  const numeroIntensivos = intensivos.total > 0 && (
+    <span className="mnu-num" title={intensivos.texto} aria-label={`Intensivos: ${intensivos.texto}`}>{intensivos.total}</span>
+  );
+
   const boton = (a: ApartadoMenu, conContador: boolean) => {
     const activo = apartadoActivo(a.destino, pantalla);
     return (
@@ -67,11 +76,11 @@ export function MenuPrincipal({ pantalla, onIr, permisos, altasPendientes, nombr
         type="button"
         className={`mnu-item ${activo ? 'is-active' : ''}`}
         aria-current={activo ? 'page' : undefined}
-        onClick={() => { setAbierto(false); onIr(a.destino); }}
+        onClick={() => { setAbierto(false); if (a.destino === 'intensivos') irANovedades(); onIr(a.destino); }}
       >
         <span className="mnu-ic"><IconoNavegacion tipo={a.icono} /></span>
         <span className="mnu-tx">{a.texto}</span>
-        {conContador && contador(a.destino)}
+        {a.destino === 'intensivos' ? numeroIntensivos : conContador && contador(a.destino)}
       </button>
     );
   };
