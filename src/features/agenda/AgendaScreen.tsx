@@ -323,6 +323,15 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
     setAlumnoFueraPlazoAlumnoId('');
     setRecomendacionesFueraPlazo([]);
   }
+  // 31/12 (Jose): «Buscar sitio» es del turno donde se abrió. Al pasar a otro turno o día se
+  // cierra y se vacía; si no, seguía allí el niño anterior. Va antes de los efectos que lo
+  // abren con un niño (lista de espera, sin colocar), para no borrar lo que ponen ellos.
+  useEffect(() => {
+    setMostrarAlumnoFueraPlazo(false);
+    limpiarBuscadorFueraPlazo();
+    setAvisoFueraPlazoSesion(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [agendaSesionActivaId]);
   useEffect(() => {
     if (mensajeIncorporacionFueraPlazo) limpiarBuscadorFueraPlazo();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2410,7 +2419,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                     const conPunto = agendaGruposSesion.filter((g) => esNombreGrupoParticularApp(g.nombre_grupo) || Boolean(g.punto_encuentro)).length;
                     const pub = agendaGruposSesion.filter((g) => g.publicado).length;
                     const pasos = [
-                      { clave: 'crear' as const, num: 1, etiqueta: 'Crear grupos', hecho: n > 0, resumen: n > 0 ? `${agendaAlumnosSesion.length} niños · ${n} ${n === 1 ? 'grupo creado' : 'grupos creados'}` : `${agendaAlumnosSesion.length} niños · sin grupos` },
+                      { clave: 'crear' as const, num: 1, etiqueta: 'Crear grupos', hecho: n > 0, resumen: n > 0 ? `${agendaAlumnosSesion.length} niños · ${n} ${n === 1 ? 'grupo' : 'grupos'}` : `${agendaAlumnosSesion.length} niños · sin grupos` },
                       { clave: 'organizar' as const, num: 2, etiqueta: 'Organizar', hecho: n > 0 && conEnt === n && conPunto === n, resumen: n > 0 ? (conEnt === n && conPunto === n ? `${n} con entrenador y punto` : `${conEnt}/${n} con entrenador · ${conPunto}/${n} con punto`) : 'Primero crea los grupos' },
                       { clave: 'publicar' as const, num: 3, etiqueta: 'Publicar', hecho: n > 0 && pub === n, resumen: n > 0 ? `${pub} de ${n} publicados` : 'Nada que publicar aún' },
                     ];

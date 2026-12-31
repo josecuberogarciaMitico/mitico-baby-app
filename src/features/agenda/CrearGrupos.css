@@ -31,6 +31,10 @@
 .gs-paso.is-hecho .gs-paso-n { background: #cdeedd; color: #047857; }
 .gs-paso.is-activo .gs-paso-n, .gs-paso.is-activo.is-hecho .gs-paso-n { background: #10b981; color: #fff; }
 #agenda-sesion-trabajo .gs-paso, #agenda-sesion-trabajo .gs-paso.is-activo { padding-top: 10px !important; padding-bottom: 10px !important; }
+@media (max-width: 700px) {
+  /* Rejilla y no flex: en iPhone el botón se medía con menos líneas de las que ocupa el texto y se salía. */
+  .gs-pasos .gs-paso { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 5px; height: auto; }
+}
 
 /* ---------- Acciones ---------- */
 .cg-acciones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
