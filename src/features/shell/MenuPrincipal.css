@@ -1,0 +1,104 @@
+/* Menú de la app (31/12/2026). Prefijo mnu-. Ordenador: barra izquierda. Móvil: botones a la vista + hoja. */
+.mnu { --mnu-fuerte: #0f766e; --mnu-suave: #e3f5ef; }
+.mnu-grupo--equipo { --mnu-fuerte: #0369a1; --mnu-suave: #e4f1fb; }
+.mnu-grupo--gestion, .mnu-grupo--administracion { --mnu-fuerte: #6d28d9; --mnu-suave: #efe9fd; }
+.mnu-grupo--direccion { --mnu-fuerte: #b45309; --mnu-suave: #fdf0dc; }
+
+.mnu-lateral {
+  position: fixed; top: 74px; left: 0; bottom: 0; z-index: 45; width: 222px; padding: 16px 10px;
+  display: flex; flex-direction: column; gap: 14px; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable;
+  background: #fff; border-right: 1px solid #e4eaf1;
+}
+.mnu-cab, .mnu-movil, .mnu-fondo { display: none; }
+.mnu-grupo { display: grid; gap: 2px; }
+.mnu-titulo { padding: 0 8px 5px; color: #64748b; font-size: 12px; font-weight: 850; }
+.mnu .mnu-item {
+  position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 42px; padding: 5px 8px 5px 6px;
+  border: 0; border-radius: 13px; background: transparent; box-shadow: none; color: #334155;
+  font-size: 13px; font-weight: 780; line-height: 1.2; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: background .15s ease, color .15s ease;
+}
+.mnu-ic {
+  flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px;
+  background: var(--mnu-suave); color: var(--mnu-fuerte); transition: background .15s ease, color .15s ease;
+}
+.mnu-ic svg { width: 18px; height: 18px; }
+.mnu-tx { flex: 1; min-width: 0; }
+.mnu .mnu-item:focus-visible, .mnu-cerrar:focus-visible { outline: 3px solid #34d399; outline-offset: 1px; }
+.mnu .mnu-item.is-active { background: linear-gradient(135deg, #062d3f 0%, #083b4d 58%, #0b5d4f 100%); color: #fff; }
+.mnu .mnu-item.is-active .mnu-ic { background: rgba(255, 255, 255, .15); color: #6ee7b7; }
+@media (hover: hover) { .mnu .mnu-item:not(.is-active):hover { background: #f1f5f9; } }
+
+.mnu-pie { margin-top: auto; padding: 8px 8px 0; display: flex; align-items: center; gap: 9px; color: #64748b; }
+.mnu-pie img { width: 34px; height: 34px; object-fit: cover; border-radius: 9px; }
+.mnu-pie span { display: grid; min-width: 0; }
+.mnu-pie strong { font-size: 11px; color: #344256; }
+.mnu-pie small { font-size: 11px; margin-top: 2px; }
+
+@media (min-width: 901px) and (max-width: 1080px) { .mnu-lateral { top: 126px; } }
+
+@media (max-width: 900px) {
+  /* Botones a la vista, pegados a la cabecera. */
+  .mnu-movil {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 2px 14px 14px;
+    background: linear-gradient(110deg, #041724 0%, #06243a 64%, #092d43 100%); border-radius: 0 0 24px 24px;
+  }
+  .mnu-movil .mnu-item:only-child { grid-column: 1 / -1; }
+  .mnu .mnu-movil .mnu-item, .mnu-lateral .mnu-item {
+    flex-direction: column; justify-content: center; gap: 5px; padding: 9px 4px 8px; border-radius: 16px; font-size: 12.5px; text-align: center;
+  }
+  .mnu .mnu-movil .mnu-item { min-height: 66px; background: rgba(255, 255, 255, .08); color: #e2edf5; }
+  .mnu .mnu-movil .mnu-ic { width: 24px; height: 24px; background: none; color: #6ee7b7; }
+  .mnu .mnu-movil .mnu-ic svg { width: 23px; height: 23px; }
+  .mnu .mnu-movil .mnu-item.is-active { background: #fff; color: #062d3f; }
+  .mnu .mnu-movil .mnu-item.is-active .mnu-ic { background: none; color: #059669; }
+  .mnu-movil .mnu-tx { flex: none; }
+  /* Punto en «Menú» cuando dentro hay algún contador. */
+  .mnu:has(.mnu-lateral .mnu-item > .mnu-tx + *) .mnu-abrir::after {
+    content: ''; position: absolute; top: 9px; left: calc(50% + 11px); width: 11px; height: 11px; border-radius: 50%; background: #22c55e; border: 2px solid #0c2c42;
+  }
+
+  /* El resto, en una hoja desde abajo. */
+  .mnu-lateral {
+    top: auto; right: 0; z-index: 1900; width: auto; max-width: 560px; max-height: 88vh; max-height: 88dvh; margin: 0 auto;
+    padding: 0 14px max(18px, calc(env(safe-area-inset-bottom) + 10px)); gap: 16px; scrollbar-gutter: auto;
+    border: 0; border-radius: 26px 26px 0 0; box-shadow: 0 -18px 50px rgba(4, 22, 32, .3);
+    visibility: hidden; transform: translateY(100%); transition: transform .24s cubic-bezier(.2, .8, .2, 1), visibility 0s .24s;
+  }
+  .mnu-lateral.is-abierta { visibility: visible; transform: none; transition: transform .24s cubic-bezier(.2, .8, .2, 1); }
+  .mnu-fondo { display: block; position: fixed; inset: 0; z-index: 1890; background: rgba(4, 22, 32, .55); opacity: 0; pointer-events: none; transition: opacity .2s ease; }
+  .mnu-lateral.is-abierta + .mnu-fondo { opacity: 1; pointer-events: auto; }
+  body:has(.mnu-lateral.is-abierta) { overflow: hidden; }
+
+  .mnu-cab {
+    position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    margin: 0 -14px -6px; padding: 14px 12px 8px 20px; background: #fff;
+  }
+  .mnu-cab span { display: grid; min-width: 0; }
+  .mnu-cab strong { font-size: 19px; font-weight: 900; color: #0f172a; }
+  .mnu-cab small { font-size: 13px; font-weight: 700; color: #64748b; }
+  .mnu-cerrar {
+    flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
+    background: #f1f5f9; color: #334155; font-size: 17px; font-weight: 800; box-shadow: none;
+  }
+  .mnu-grupo { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .mnu-grupo--vista { display: none; }
+  .mnu-titulo { grid-column: 1 / -1; padding: 0 6px; font-size: 14px; }
+  .mnu-lateral .mnu-item { justify-content: flex-start; min-height: 82px; background: #f6f8fb; }
+  .mnu-lateral .mnu-tx { flex: none; max-width: 100%; }
+  .mnu-lateral .mnu-ic { width: 38px; height: 38px; border-radius: 12px; }
+  .mnu-lateral .mnu-ic svg { width: 21px; height: 21px; }
+  .mnu-lateral .mnu-item > .mnu-tx + * { position: absolute; top: 5px; left: calc(50% + 9px); margin: 0 !important; box-shadow: 0 0 0 2px #fff; }
+  .mnu-pie { display: none; }
+}
+@media (max-width: 359px) { .mnu .mnu-movil .mnu-item, .mnu-lateral .mnu-item { font-size: 11.5px; } }
+@media (prefers-reduced-motion: reduce) { .mnu-lateral, .mnu-fondo { transition: none !important; } }
+
+/* Cabecera de coordinación en móvil: logo, iniciales y Salir en una fila; la semana debajo.
+   El nombre y el cargo salen al abrir «Menú». Sin instalar la app, se queda como estaba. */
+@media (max-width: 900px) {
+  .mitico-app-shell.with-sidebar .mitico-topbar { box-shadow: none; }
+  .mitico-app-shell.with-sidebar .mitico-topbar:not(:has(.mitico-install-button)) { grid-template-columns: minmax(0, 1fr) auto; }
+  .mitico-app-shell.with-sidebar .mitico-topbar:not(:has(.mitico-install-button)) .mitico-week-control { grid-row: 2; grid-column: 1 / -1; }
+  .mitico-app-shell.with-sidebar .mitico-topbar:not(:has(.mitico-install-button)) .mitico-user-copy { display: none; }
+}

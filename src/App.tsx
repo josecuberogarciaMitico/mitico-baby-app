@@ -555,12 +555,13 @@ import { StudentFichaSheet } from './features/students/StudentFichaSheet';
 import { CoordinationAlerts } from './features/reports/CoordinationAlerts';
 import { abrirFichaAlumno } from './features/students/studentFichaStore';
 import { TrainerViewScreen } from './features/trainers/TrainerViewScreen';
-import { AltasPendientesBadge, AltasRespondidasAviso } from './features/admin/AltasRespondidasAviso';
+import { AltasRespondidasAviso } from './features/admin/AltasRespondidasAviso';
 import { useAltasRespondidasAviso } from './features/admin/useAltasRespondidasAviso';
 import { descargarInformeSnowZonePdf } from './features/reports/snowZonePdf';
 import { aplicarMarcasRecientes, marcarAsistenciaRapida } from './features/trainers/asistenciaRapida';
-import { ContadorMensajes, PantallaMensajesInternos } from './features/dashboard/PanelMensajes';
-import { WhatsAppBandeja, WhatsAppSinLeerBadge } from './screens/WhatsAppBandeja';
+import { PantallaMensajesInternos } from './features/dashboard/PanelMensajes';
+import { WhatsAppBandeja } from './screens/WhatsAppBandeja';
+import { MenuPrincipal } from './features/shell/MenuPrincipal';
 import { HomeScreen } from './features/dashboard/HomeScreen';
 import {
   OcioChangesScreen,
@@ -1198,59 +1199,6 @@ function esNivelAprendizajeInicialApp(nivel: string | null | undefined) {
     limpio === 'A' ||
     limpio === 'A+'
   );
-}
-
-function IconoNavegacionApp({ tipo }: { tipo: string }) {
-  const comun = {
-    width: 20,
-    height: 20,
-    viewBox: '0 0 24 24',
-    fill: 'none',
-    stroke: 'currentColor',
-    strokeWidth: 1.8,
-    strokeLinecap: 'round' as const,
-    strokeLinejoin: 'round' as const,
-    'aria-hidden': true,
-  };
-
-  switch (tipo) {
-    case 'inicio':
-      return <svg {...comun}><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5"/><path d="M9.5 21v-6h5v6"/></svg>;
-    case 'agenda':
-      return <svg {...comun}><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/><path d="M8 14h3M13 14h3M8 17h3"/></svg>;
-    case 'mensajes':
-      return <svg {...comun}><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>;
-    case 'cierre':
-      return <svg {...comun}><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.2 2.2L16 9"/></svg>;
-    case 'fichas':
-      return <svg {...comun}><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M6 16c.8-2 2-3 3-3s2.2 1 3 3M14 9h4M14 13h4"/></svg>;
-    case 'intensivos':
-      return <svg {...comun}><path d="m3 20 6.5-11 3.2 5L15 10l6 10Z"/><path d="m8.1 11.5 1.4 1.2 1.1-1.7"/></svg>;
-    case 'ocio':
-      return <svg {...comun}><path d="M12 2v20M4.2 6.5l15.6 11M19.8 6.5l-15.6 11"/><path d="m9.5 4 2.5 2 2.5-2M9.5 20l2.5-2 2.5 2"/></svg>;
-    case 'entrenadores':
-      return <svg {...comun}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg>;
-    case 'disponibilidad':
-      return <svg {...comun}><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>;
-    case 'movil':
-      return <svg {...comun}><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/></svg>;
-    case 'altas':
-      return <svg {...comun}><path d="M15 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8" cy="7" r="4"/><path d="M19 8v6M16 11h6"/></svg>;
-    case 'cobros':
-      return <svg {...comun}><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h2"/></svg>;
-    case 'analisis':
-      return <svg {...comun}><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>;
-    case 'informes':
-      return <svg {...comun}><path d="M6 2h9l4 4v16H6z"/><path d="M14 2v5h5M9 12h6M9 16h6"/></svg>;
-    case 'temporadas':
-      return <svg {...comun}><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>;
-    case 'accesos':
-      return <svg {...comun}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>;
-    case 'salud':
-      return <svg {...comun}><path d="M3 12h4l2-5 4 10 2-5h6"/></svg>;
-    default:
-      return <svg {...comun}><circle cx="12" cy="12" r="9"/></svg>;
-  }
 }
 
 function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
@@ -20117,172 +20065,27 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
             )}
           </div>
         )}
-
-        {esCoordinadorApp ? (
-          <nav className="mitico-sidebar" aria-label="Navegación principal">
-            {!esAdministracionApp && (
-              <>
-                <div className="mitico-nav-group">
-                  <span className="mitico-nav-heading">Operativa</span>
-                  <button
-                    className={`mitico-nav-item ${pantalla === 'inicio' ? 'is-active' : ''}`}
-                    onClick={() => abrirPantallaConScroll('inicio')}
-                  >
-                    <IconoNavegacionApp tipo="inicio" />
-                    <span>Inicio</span>
-                  </button>
-                  <button
-                    className={`mitico-nav-item ${pantalla === 'resumenDia' ? 'is-active' : ''}`}
-                    onClick={() => abrirPantallaConScroll('resumenDia')}
-                  >
-                    <IconoNavegacionApp tipo="inicio" />
-                    <span>Trabajo en pista</span>
-                  </button>
-                  <button
-                    className={`mitico-nav-item ${pantalla === 'agenda' ? 'is-active' : ''}`}
-                    onClick={() => abrirPantallaConScroll('agenda')}
-                  >
-                    <IconoNavegacionApp tipo="agenda" />
-                    <span>Entrenamientos</span>
-                  </button>
-                  <button
-                    className={`mitico-nav-item ${['ocioGrupos', 'ocioCambios', 'ocioSemana', 'ocioEvaluaciones'].includes(pantalla) ? 'is-active' : ''}`}
-                    onClick={() => abrirPantallaConScroll('ocioGrupos')}
-                  >
-                    <IconoNavegacionApp tipo="ocio" />
-                    <span>Ocio</span>
-                  </button>
-                  <button
-                    className={`mitico-nav-item ${pantalla === 'intensivos' ? 'is-active' : ''}`}
-                    onClick={() => abrirPantallaConScroll('intensivos')}
-                  >
-                    <IconoNavegacionApp tipo="intensivos" />
-                    <span>Intensivos</span>
-                  </button>
-                </div>
-
-                <div className="mitico-nav-group">
-                  <span className="mitico-nav-heading">Equipo</span>
-                  <button
-                    className={`mitico-nav-item ${pantalla === 'entrenadores' ? 'is-active' : ''}`}
-                    onClick={() => abrirPantallaConScroll('entrenadores')}
-                  >
-                    <IconoNavegacionApp tipo="entrenadores" />
-                    <span>Entrenadores</span>
-                  </button>
-                  <button
-                    className={`mitico-nav-item ${pantalla === 'disponibilidad' ? 'is-active' : ''}`}
-                    onClick={() => abrirPantallaConScroll('disponibilidad')}
-                  >
-                    <IconoNavegacionApp tipo="disponibilidad" />
-                    <span>Disponibilidad</span>
-                  </button>
-                  <button
-                    className={`mitico-nav-item ${pantalla === 'entrenador' ? 'is-active' : ''}`}
-                    onClick={() => {
-                      setSemanaVistaEntrenadorCoordinadorForzada('');
-                      abrirPantallaConScroll('entrenador');
-                    }}
-                  >
-                    <IconoNavegacionApp tipo="movil" />
-                    <span>Vista entrenador</span>
-                  </button>
-                  <button
-                    className={`mitico-nav-item ${pantalla === 'reportes' ? 'is-active' : ''}`}
-                    onClick={() => abrirPantallaConScroll('reportes')}
-                  >
-                    <IconoNavegacionApp tipo="cierre" />
-                    <span>Cierre semanal</span>
-                  </button>
-                  {esCoordinadorApp && !esAdministracionApp && (
-                    <button className={`mitico-nav-item ${pantalla === 'mensajes' ? 'is-active' : ''}`} onClick={() => abrirPantallaConScroll('mensajes')}>
-                      <IconoNavegacionApp tipo="mensajes" />
-                      <span>Mensajes internos <ContadorMensajes /></span>
-                    </button>
-                  )}
-                  {perfilUsuario?.rol === 'coordinador_jefe' && (
-                    <button className={`mitico-nav-item ${pantalla === 'bandejaWhatsapp' ? 'is-active' : ''}`} onClick={() => abrirPantallaConScroll('bandejaWhatsapp')}>
-                      <IconoNavegacionApp tipo="whatsapp" />
-                      <span>Bandeja WhatsApp<WhatsAppSinLeerBadge /></span>
-                    </button>
-                  )}
-                  {perfilUsuario?.rol === 'coordinador_jefe' && (
-                    <button className={`mitico-nav-item ${pantalla === 'saludApp' ? 'is-active' : ''}`} onClick={() => abrirPantallaConScroll('saludApp')}>
-                      <IconoNavegacionApp tipo="salud" />
-                      <span>Salud de la app</span>
-                    </button>
-                  )}
-                </div>
-
-                <div className="mitico-nav-group">
-                  <span className="mitico-nav-heading">Gestión</span>
-                  <button
-                    className={`mitico-nav-item ${pantalla === 'alumnos' ? 'is-active' : ''}`}
-                    onClick={() => abrirPantallaConScroll('alumnos')}
-                  >
-                    <IconoNavegacionApp tipo="fichas" />
-                    <span>Fichas</span>
-                  </button>
-                  {puedeVerAdministracionAltasApp(perfilUsuario?.rol) && (
-                    <button
-                      className={`mitico-nav-item ${pantalla === 'administracion' ? 'is-active' : ''}`}
-                      onClick={() => abrirPantallaConScroll('administracion')}
-                    >
-                      <IconoNavegacionApp tipo="altas" />
-                      <span>Altas / Test<AltasPendientesBadge total={avisoAltasRespondidas.pendientes} /></span>
-                    </button>
-                  )}
-                </div>
-              </>
-            )}
-
-            {esAdministracionApp && puedeVerAdministracionAltasApp(perfilUsuario?.rol) && (
-              <div className="mitico-nav-group">
-                <span className="mitico-nav-heading">Administración</span>
-                <button
-                  className={`mitico-nav-item ${pantalla === 'administracion' ? 'is-active' : ''}`}
-                  onClick={() => abrirPantallaConScroll('administracion')}
-                >
-                  <IconoNavegacionApp tipo="altas" />
-                  <span>Altas / Test de nivel</span>
-                </button>
-              </div>
-            )}
-
-            {puedeVerDireccionUsuarioApp && (
-              <div className="mitico-nav-group">
-                <span className="mitico-nav-heading">Dirección</span>
-                <button className={`mitico-nav-item ${pantalla === 'cobros' ? 'is-active' : ''}`} onClick={() => abrirPantallaConScroll('cobros')}>
-                  <IconoNavegacionApp tipo="cobros" /><span>Cobros</span>
-                </button>
-                <button className={`mitico-nav-item ${pantalla === 'analisis' ? 'is-active' : ''}`} onClick={() => abrirPantallaConScroll('analisis')}>
-                  <IconoNavegacionApp tipo="analisis" /><span>Análisis</span>
-                </button>
-                <button className={`mitico-nav-item ${pantalla === 'informes' ? 'is-active' : ''}`} onClick={() => abrirPantallaConScroll('informes')}>
-                  <IconoNavegacionApp tipo="informes" /><span>Informes y listados</span>
-                </button>
-                <button className={`mitico-nav-item ${pantalla === 'temporadas' ? 'is-active' : ''}`} onClick={() => abrirPantallaConScroll('temporadas')}>
-                  <IconoNavegacionApp tipo="temporadas" /><span>Temporadas</span>
-                </button>
-                <button className={`mitico-nav-item ${pantalla === 'usuarios' ? 'is-active' : ''}`} onClick={() => abrirPantallaConScroll('usuarios')}>
-                  <IconoNavegacionApp tipo="accesos" /><span>Accesos equipo</span>
-                </button>
-                <button className={`mitico-nav-item ${pantalla === 'whatsappDireccion' ? 'is-active' : ''}`} onClick={() => abrirPantallaConScroll('whatsappDireccion')}>
-                  <IconoNavegacionApp tipo="whatsapp" /><span>WhatsApp</span>
-                </button>
-              </div>
-            )}
-
-            <div className="mitico-sidebar-footer">
-              <img src="/logo-cabecera-mitico.png" alt="" aria-hidden="true" />
-              <span>
-                <strong>Mítico Club · Madrid</strong>
-                <small>Temporada {temporadaActivaCierre || 'activa'}</small>
-              </span>
-            </div>
-          </nav>
-        ) : null}
       </header>
+
+      {esCoordinadorApp && (
+        <MenuPrincipal
+          pantalla={pantalla}
+          onIr={(destino) => {
+            if (destino === 'entrenador') setSemanaVistaEntrenadorCoordinadorForzada('');
+            abrirPantallaConScroll(destino);
+          }}
+          permisos={{
+            esAdministracion: esAdministracionApp,
+            esJefe: perfilUsuario?.rol === 'coordinador_jefe',
+            veAltas: puedeVerAdministracionAltasApp(perfilUsuario?.rol),
+            veDireccion: puedeVerDireccionUsuarioApp,
+          }}
+          altasPendientes={avisoAltasRespondidas.pendientes}
+          nombre={perfilUsuario?.nombre || ''}
+          rol={perfilUsuario ? rolUsuarioTextoApp(perfilUsuario.rol) : ''}
+          temporada={temporadaActivaCierre || 'activa'}
+        />
+      )}
 
       <style>{`
         .mitico-app-shell {
@@ -20326,19 +20129,6 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
         .mitico-user-copy small { color:#b8c6d5; font-size:11px; margin-top:3px; }
         .mitico-logout-button { min-height:34px; padding:7px 11px; border-radius:10px; border:1px solid rgba(248,113,113,.42); color:#fecaca; background:rgba(185,28,28,.18); font-size:11px; font-weight:900; box-shadow:none; }
         .mitico-install-help { position:fixed; top:82px; right:24px; z-index:70; width:min(390px,calc(100vw - 32px)); padding:12px 14px; border-radius:14px; background:#fff; color:#31503d; border:1px solid #ccebd7; box-shadow:0 18px 55px rgba(15,23,42,.16); font-size:12px; line-height:1.45; }
-        .mitico-sidebar { position:fixed; top:74px; left:0; bottom:0; width:222px; z-index:45; display:flex; flex-direction:column; gap:2px; overflow-y:auto; padding:20px 8px 16px; background:rgba(255,255,255,.98); border-right:1px solid var(--mitico-border); box-shadow:8px 0 30px rgba(15,23,42,.025); overscroll-behavior-y:contain; scrollbar-gutter:stable; }
-        .mitico-nav-group { display:grid; gap:3px; padding:0 0 14px; margin-bottom:10px; border-bottom:1px solid #edf1f5; }
-        .mitico-nav-heading { padding:0 8px 7px; color:var(--mitico-green-dark); font-size:10px; font-weight:950; text-transform:uppercase; letter-spacing:.13em; }
-        .mitico-nav-item { position:relative; width:100%; min-height:42px; display:grid; grid-template-columns:22px minmax(0,1fr); align-items:center; gap:8px; padding:9px 8px; border:0; border-radius:10px; background:transparent; color:#506078; text-align:left; font-size:13px; font-weight:760; box-shadow:none; cursor:pointer; }
-        .mitico-nav-item:hover { background:#f5f8fa; color:#17324a; }
-        .mitico-nav-item.is-active { color:#08783a; background:linear-gradient(90deg,#eaf8ef 0%,#f7fbf8 100%); font-weight:900; }
-        .mitico-nav-item.is-active::before { content:''; position:absolute; left:0; width:3px; height:28px; border-radius:0 3px 3px 0; background:var(--mitico-green); }
-        .mitico-nav-item svg { width:19px; height:19px; }
-        .mitico-sidebar-footer { margin-top:auto; padding:14px 8px 2px; display:flex; align-items:center; gap:9px; color:#64748b; }
-        .mitico-sidebar-footer img { width:34px; height:34px; object-fit:cover; border-radius:9px; }
-        .mitico-sidebar-footer span { display:grid; min-width:0; }
-        .mitico-sidebar-footer strong { font-size:11px; color:#344256; }
-        .mitico-sidebar-footer small { font-size:10px; margin-top:2px; }
         .mitico-content-shell { margin-left:222px; padding:28px 32px 64px; min-width:0; min-height:calc(100vh - 74px); max-width:1700px; }
         .mitico-app-shell.trainer-only .mitico-content-shell { margin-left:auto; margin-right:auto; max-width:1120px; }
         @media (min-width:901px) {
@@ -20348,7 +20138,6 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
         @media (max-width:1080px) {
           .mitico-topbar { grid-template-columns:minmax(200px,1fr) minmax(280px,1fr); }
           .mitico-topbar-actions { grid-column:1 / -1; justify-content:space-between; padding-top:2px; }
-          .mitico-sidebar { top:126px; }
         }
         @media (max-width:900px) {
           .mitico-topbar { position:relative; grid-template-columns:1fr; padding:10px 14px; gap:8px; }
@@ -20358,9 +20147,6 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
           .mitico-week-control select { max-width:100%; flex:1; }
           .mitico-user-copy { flex:1; }
           .mitico-topbar-actions { grid-column:auto; }
-          .mitico-sidebar { position:static; width:100%; height:auto; max-height:none; padding:10px 12px 11px; flex-direction:row; align-items:flex-start; gap:12px; overflow-x:auto; overflow-y:hidden; overscroll-behavior-x:contain; scroll-snap-type:x proximity; -webkit-overflow-scrolling:touch; border-right:0; border-bottom:1px solid var(--mitico-border); box-shadow:none; }
-          .mitico-nav-group { min-width:215px; margin:0; padding:0 10px 0 0; border-bottom:0; border-right:1px solid #edf1f5; scroll-snap-align:start; }
-          .mitico-sidebar-footer { display:none; }
           .mitico-content-shell, .mitico-app-shell.trainer-only .mitico-content-shell { margin-left:0; max-width:none; padding:18px 14px 54px; }
           .mitico-install-help { top:12px; right:12px; }
         }
