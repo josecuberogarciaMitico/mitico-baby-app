@@ -1,0 +1,115 @@
+/* Menús, niños sin colocar y pasos «Organizar» y «Publicar» con el diseño nuevo (31/12).
+   Se carga el último: solo cambia colores, formas y huecos de lo que ya hay. */
+
+/* ---------- Menús ⋯, entrenadores, punto y pista ---------- */
+.gt-menu { padding: 8px; border: 0; border-radius: 20px; box-shadow: 0 18px 50px rgba(4, 22, 32, .28); font-size: 14px; }
+.gt-menu-nombre { padding: 8px 12px 4px; font-size: 15px; font-weight: 850; }
+.gt-menu-lbl, .gt-ment-lbl, .gt-ment-cab small, .gt-menu .gt-ment-plegar { color: #526072; font-size: 12.5px; font-weight: 750; letter-spacing: 0; text-transform: none; }
+.gt-menu button { min-height: 40px; padding: 8px 12px; border-radius: 13px; }
+.gt-menu button.is-peligro { color: #a32a17; }
+.gt-ment-cab { border: 0; background: #fff; padding: 16px 18px 6px; }
+.gt-ment-cab b { font-size: 18px; }
+.gt-menu .gt-ment-accion, .gt-menu .gt-ment-accion:hover { border: 0; border-radius: 14px; background: #e5f5ee; color: #047857; }
+.gt-ment-buscar { height: 44px; border: 0; border-radius: 14px; background: #eef2f6; font-size: 16px; }
+.gt-ment-buscar:focus { outline: 2px solid #047857; }
+.gt-ment-sec + .gt-ment-sec, .gt-ment-pie { border-top: 0; }
+.gt-ment-det { border-radius: 999px; background: #eef2f6; color: #475569; }
+@media (max-width: 640px) {
+  .gt-menu, .gt-menu.gt-ment { top: auto !important; left: 0 !important; right: 0; bottom: 0; width: auto !important; max-height: 78dvh; padding: 12px 12px max(16px, env(safe-area-inset-bottom)); border-radius: 26px 26px 0 0; box-shadow: 0 0 0 200vmax rgba(4, 22, 32, .55); }
+  .gt-menu.gt-ment { padding-top: 0; }
+  .gt-menu button, .gt-menu.gt-ment button { min-height: 48px; font-size: 16px; }
+  .gt-menu-nombre { padding-top: 10px; font-size: 19px; }
+}
+
+/* ---------- Paso 2 · Organizar ---------- */
+.gt-col, .gt-col.is-abierto, .gt-col.is-sobre { border: 0; border-radius: 22px; background: #eaf7f0; box-shadow: none; }
+.gt-col--grande { background: #edf3fc !important; }
+.gt-col.is-abierto, .gt-col.is-sobre { box-shadow: 0 0 0 3px #047857; }
+.gt-barra { display: none; }
+.gt-cab { padding: 14px 14px 10px; border: 0; }
+.gt-titulo b { font-size: 17px; font-weight: 850; }
+.gt-niveles { font-size: 14px; }
+.gt-num { font-size: 13px; color: #526072; }
+.gt-pista { padding: 3px 9px; border-radius: 999px; background: #fff !important; letter-spacing: 0; font-size: 11px; }
+.gt-col--grande .gt-pista { color: #1e4f91; }
+.gt-col--pequena .gt-pista { color: #047857; }
+.gt-estado { font-size: 12.5px; font-weight: 800; }
+.gt-estado.is-pub { color: #047857; }
+.gt-chip, .gt-chip:hover:not(:disabled) { border: 0; background: #fff; color: #0f172a; font-size: 13px; }
+.gt-chip.is-falta, .gt-chip.is-falta:hover:not(:disabled) { background: #fbe3b8; color: #7a4200; }
+.gt-chip.is-falta svg { color: #7a4200; }
+.gt-chip.is-fantasma { background: rgba(255, 255, 255, .55); color: #526072; }
+#agenda-sesion-trabajo .gt-chip { height: 36px; padding-left: 12px; padding-right: 10px; }
+.gt-aviso { margin: 4px 12px 8px; padding: 10px 12px; border: 0; border-radius: 14px; background: #fdeeea; color: #a32a17; font-size: 13px; }
+.gt-ninos { margin: 0 10px; padding: 4px; gap: 0; border-radius: 16px; background: #fff; }
+.gt-nino { min-height: 44px; padding: 2px 4px 2px 10px; font-size: 14.5px; }
+.gt-nivel { padding: 3px 9px; border-radius: 999px; background: #eef2f6; color: #334155; font-size: 12px; }
+.gt-pie { padding: 10px; border: 0; }
+.gt-pie button { border: 0; border-radius: 14px; font-size: 14px; }
+#agenda-sesion-trabajo .gt-pie button { min-height: 44px; }
+.gt-ajustes-cab { padding: 12px 12px 12px 16px; border: 0; border-radius: 18px; background: #083b4d; }
+.gt-ajustes-cab b { color: #fff; font-size: 16px; }
+.gt-ajustes-cab button, .gt-ajustes-pie button { min-height: 44px; border: 0; border-radius: 999px; background: #eef2f6; color: #0f172a; }
+/* La tarjeta de un grupo: lo que ya dicen la cabecera y el tablero no se repite. */
+#agenda-sesion-trabajo .gt-ajustes article { padding: 14px !important; border: 0 !important; border-radius: 22px !important; background: #f1f4f7 !important; box-shadow: none !important; }
+#agenda-sesion-trabajo .gt-ajustes article > div:first-child, .gt-ajustes article > div:first-child + p { display: none !important; }
+#agenda-sesion-trabajo .gt-ajustes details { margin: 0 !important; padding: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; }
+#agenda-sesion-trabajo .gt-ajustes details > summary { padding: 4px 2px !important; border: 0 !important; background: none !important; font-size: 16px; }
+#agenda-sesion-trabajo .gt-ajustes textarea { padding: 12px 14px !important; border: 0 !important; border-radius: 16px !important; background: #fff !important; font-size: 16px !important; }
+
+/* ---------- Paso 3 · Publicar ---------- */
+.gp-lista { gap: 8px; }
+.gp-fila, .gp-fila--grande, .gp-fila--pequena { padding: 14px; border: 0; border-radius: 20px; background: #eaf7f0; }
+.gp-fila--grande { background: #edf3fc; }
+.gp-grupo b { font-size: 16px; font-weight: 850; }
+.gp-niveles { font-size: 14px; }
+.gp-grupo small { font-size: 13px; color: #526072; }
+.gp-ent { font-size: 14px; }
+.gp-ent.is-falta { color: #7a4200; }
+.gp-chip { padding: 5px 11px; font-weight: 750; font-size: 12.5px; }
+.gp-chip.is-pub, .gp-chip.is-conf { background: #cdeedd; color: #065f46; }
+.gp-chip.is-pend { background: #fbe3b8; color: #7a4200; }
+.gp-chip.is-listo, .gp-chip.is-no { background: #fff; color: #334155; }
+.gp-chip.is-aviso { background: #fdeeea; color: #a32a17; }
+.gp-btn { border: 0; border-radius: 999px; padding-left: 16px; padding-right: 16px; font-size: 14px; }
+#agenda-sesion-trabajo .gp-btn { min-height: 42px; }
+.gp-btn.is-pri { background: #047857; }
+#agenda-sesion-trabajo .gp-todos { min-height: 50px; border-radius: 16px; font-size: 16px; }
+
+/* ---------- Niños sin colocar ---------- */
+.ag-colocar-fondo.ag-colocar-fondo { align-items: flex-end; padding: 0; background: rgba(4, 22, 32, .55); }
+.ag-colocar-fondo .ag-colocar { max-height: 92dvh; height: auto; border-radius: 26px 26px 0 0; background: #f4f7f9; }
+.ag-colocar-fondo .ag-colocar-cabecera { padding: 18px 16px 10px 20px; border: 0; background: transparent; }
+.ag-colocar-fondo .ag-colocar-cabecera h3 { color: #0f172a; font-size: 20px; font-weight: 850; }
+.ag-colocar-fondo .ag-colocar-cabecera p { color: #526072; font-size: 14px; line-height: 1.4; }
+.ag-colocar-fondo .ag-colocar-barra { padding: 0 16px 12px; border: 0; background: transparent; }
+.ag-colocar-fondo .ag-colocar-lista { padding: 0 12px max(18px, env(safe-area-inset-bottom)); gap: 10px; }
+.ag-colocar-fondo .ag-colocar .ag-boton { min-height: 46px; padding: 8px 16px; border: 0; border-radius: 14px; background: #e8edf2; color: #0f172a; font-size: 15px; font-weight: 800; }
+.ag-colocar-fondo .ag-colocar .ag-boton--principal { background: #047857; color: #fff; }
+.ag-colocar-fondo .ag-colocar .ag-boton--whatsapp { background: #d3f0e1; color: #065f46; }
+.ag-colocar-fondo .ag-cf, .ag-colocar-fondo .ag-cf.is-familia { padding: 14px; border: 0; border-radius: 22px; background: #fff; }
+.ag-colocar-fondo .ag-cf-etiqueta { padding: 3px 10px; border-radius: 999px; background: #f2ecfc; color: #5b34a3; font-size: 12px; letter-spacing: 0; text-transform: none; justify-self: start; }
+.ag-colocar-fondo .ag-cf-nombre strong { font-size: 16px; }
+.ag-colocar-fondo .ag-cf-nombre span, .ag-colocar-fondo .ag-cf-origen { font-size: 13px; color: #526072; }
+.ag-colocar-fondo .ag-cf-hermano { color: #5b34a3; font-size: 13px; }
+.ag-colocar-fondo .ag-cf-propuesta { padding: 12px 14px; border: 0; border-radius: 16px; font-size: 14px; }
+.ag-colocar-fondo .ag-cf-propuesta.is-recomendado { background: #e5f5ee; }
+.ag-colocar-fondo .ag-cf-propuesta.is-revisar { background: #fef4e2; }
+.ag-colocar-fondo .ag-cf-propuesta.is-no_encaja { background: #fdeeea; }
+.ag-colocar-fondo .ag-cf-estado { font-size: 13px; text-transform: none; }
+.ag-colocar-fondo .ag-cf-aviso { font-size: 13px; }
+.ag-colocar-fondo .ag-cf-motivo { font-size: 13px; color: #526072; }
+.ag-colocar-fondo .ag-cf-bloqueo { padding: 12px 14px; border-radius: 16px; background: #fef4e2; color: #7a4200; }
+.ag-colocar-fondo .ag-cf-select { min-height: 48px; padding: 0 12px; border: 0; border-radius: 14px; background-color: #eef2f6; font-size: 16px; }
+.ag-colocar-fondo .ag-cf-familia, .ag-colocar-fondo .ag-cf-familia.is-enviado, .ag-colocar-fondo .ag-cf-familia.is-aceptado, .ag-colocar-fondo .ag-cf-familia.is-rechazado { padding: 12px 14px; border: 0; border-radius: 16px; }
+.ag-colocar-fondo .ag-cf-familia { background: #f1f4f7; }
+.ag-colocar-fondo .ag-cf-turno { min-height: 40px; border: 0; background: #fff; }
+.ag-colocar-fondo .ag-cf-turno.is-activo { background: #047857; }
+.ag-colocar-fondo .ag-colocar-mensaje { border-radius: 14px; background: #e5f5ee; color: #065f46; font-size: 14px; }
+@media (min-width: 861px) {
+  .ag-colocar-fondo.ag-colocar-fondo { align-items: center; padding: 16px; }
+  .ag-colocar-fondo .ag-colocar { border-radius: 26px; }
+}
+@media (max-width: 860px) {
+  .ag-colocar-fondo .ag-colocar { width: 100%; }
+}

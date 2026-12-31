@@ -1,3 +1,4 @@
+import { preguntarApp } from '../../components/dialogos';
 import React, { useState } from 'react';
 import { entrenadoresLibres, motivoNoPartir, pistaPorDefecto, type EntrenadorParaPartir, type GrupoParaPartir } from './partirGrupoLogic';
 
@@ -71,7 +72,7 @@ export function PartirGrupoPista(props: Props) {
       `¿Partir ${props.nombreGrupoVisual(grupo, indice)}?\n\n` +
       `Grupo nuevo con ${entrenador?.nombre_completo || 'el entrenador elegido'} (pista ${pista}):\n${nombres.join(', ')}` +
       (props.esIntensivo && diasSiguientes ? '\n\nSe repite en los días siguientes del intensivo.' : '');
-    if (!window.confirm(texto)) return;
+    if (!await preguntarApp(texto)) return;
     setGuardando(true);
     setError('');
     try {

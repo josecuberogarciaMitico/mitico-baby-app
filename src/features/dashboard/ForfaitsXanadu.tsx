@@ -1,3 +1,4 @@
+import { pedirTextoApp } from '../../components/dialogos';
 import React from 'react';
 import {
   avisosForfaits,
@@ -34,7 +35,7 @@ export function ForfaitsXanadu({ fecha, entradas }: Props) {
       setCopiado(true);
       window.setTimeout(() => setCopiado(false), 2000);
     } catch {
-      window.prompt('Copia el texto', texto);
+      await pedirTextoApp('Copia el texto', texto);
     }
   }
 

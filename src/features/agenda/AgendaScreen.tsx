@@ -1,3 +1,4 @@
+import { preguntarApp } from '../../components/dialogos';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { AlumnoResumen } from '../../core/students/studentTypes';
@@ -6,12 +7,16 @@ import type {
   AgendaAlumnoSesionApp,
   AgendaGrupoSesionApp,
   AgendaRecomendacionSesionApp,
-  RecomendacionFueraPlazoAgendaApp,
   SesionAgendaOperativa,
 } from './agendaTypes';
 import { addIsoDays, type BabyRelocationOption, type BabyRelocationStudent } from './agendaRelocation';
 import { loadBabyRelocationOptions, moveBabyStudentBetweenSessions } from '../../services/agenda/agendaRelocationService';
 import { addLateStudentToSession } from '../../services/agenda/lateStudentSessionService';
+import { etiquetaCorta, textoCambioTurno, urlWhatsappFamilia } from './sinColocarMensajes';
+import { hoyMadrid, turnosDistintos } from './buscarSitioLogic';
+import { BuscarSitio, IconoCg, nombreNivel } from './BuscarSitio';
+import './CrearGrupos.css';
+import './VentanasAgenda.css';
 import { SessionTrainerCoverageLine } from './AgendaTrainerSummary';
 import {
   ETIQUETA_MOTIVO,
@@ -42,7 +47,6 @@ import { usePanelPaco } from '../paco/usePanelPaco';
 import { PacoNotasSesion } from '../pacoAcciones/PacoNotasSesion';
 import { pendingAgendaStudents, studentsWithoutGroupMates } from './agendaSessions';
 import { SinColocarPanel } from './SinColocarPanel';
-import { NinosGrupoPropuesto } from './NinosGrupoPropuesto';
 import { ReportSplitPanel } from '../dashboard/ReportSplitPanel';
 import { avisoRatioGrupoBaby, nivelesDe } from './dividirGrupoLogic';
 import { CifrasSesionAgenda, GruposTableroAgenda, PublicarListaAgenda, VentanaAjustesTablero, nombreTablero, type GrupoPublicarFila, type GrupoTablero, type ControlesGrupoTablero, type SelectTablero, type AccionGrupoTablero } from './GruposTableroAgenda';
@@ -96,7 +100,6 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
     abrirFormularioAgendaDia,
     abrirSesionAgenda,
     agendaAccionesSesion,
-    agendaAlumnoLinea,
     agendaAlumnosSesion,
     agendaBadgeModalidad,
     agendaBadgeModalidadColor,
@@ -111,7 +114,6 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
     agendaForm,
     agendaFormularioAbierto,
     agendaGrupoLinea,
-    agendaGrupoPropuesta,
     agendaGruposSesion,
     agendaMiniContadorDiaCompacto,
     agendaMiniLabel,
@@ -173,6 +175,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
     copiarMensajeWhatsAppPapisSesionActual,
     crearGrupoAgendaDesdeRecomendacion,
     crearGrupoManualAgenda,
+    error,
     crearTodosGruposAgendaDesdeRecomendacion,
     datosAimHarderAlumnoAgenda,
     despublicarGrupo,
@@ -329,12 +332,30 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [avisoFueraPlazoSesion]);
 
+  function sesionActivaTablero(): SesionAgendaOperativa | null {
+    return (
+      (diasSemanaAgenda as Array<{ fecha: string }>)
+        .flatMap((dia) => sesionesDelDiaAgenda(dia.fecha) as SesionAgendaOperativa[])
+        .find((item) => item.agendaDirecta?.sesion_id === agendaSesionActivaId) || null
+    );
+  }
+
+  /** Otros turnos donde encaja, sin los de días que ya han pasado. */
+  function alternativasVigentes(alumnoId: string): BabyRelocationOption[] {
+    return (alternativasBabyLocales[alumnoId] || []).filter((o) => o.fecha >= hoyMadrid());
+  }
+
+  /** WhatsApp a la familia con los turnos donde sí encaja. Vacío sin teléfono o sin turnos. */
+  function whatsappAlternativasBaby(alumno: { alumno_id: string; alumno: string }): string {
+    const origen = sesionActivaTablero();
+    const turnos = turnosDistintos(alternativasVigentes(alumno.alumno_id).slice(0, 3));
+    const telefono = String((alumnos as AlumnoResumen[]).find((a) => a.alumno_id === alumno.alumno_id)?.telefono || '');
+    return origen && turnos.length ? urlWhatsappFamilia(telefono, textoCambioTurno(alumno.alumno, origen, turnos)) : '';
+  }
+
   // ¿La sesión abierta es de Baby? (para el alta tardía de un niño sin ficha).
   function sesionActivaEsBaby(): boolean {
-    const sesion = (diasSemanaAgenda as Array<{ fecha: string }>)
-      .flatMap((dia) => sesionesDelDiaAgenda(dia.fecha) as SesionAgendaOperativa[])
-      .find((item) => item.agendaDirecta?.sesion_id === agendaSesionActivaId);
-    return String(sesion?.modalidad || '').trim().toUpperCase() === 'BABY';
+    return String(sesionActivaTablero()?.modalidad || '').trim().toUpperCase() === 'BABY';
   }
 
   // Niño sin ficha elegida en una sesión Baby: entra como en el listado de
@@ -342,7 +363,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
   // sin elegir un nivel a ojo y sin tocar los grupos.
   async function anadirAlumnoSinFichaComoPendiente(nombre: string) {
     if (
-      !window.confirm(
+      !await preguntarApp(
         `${nombre}\n\nSe añade a esta sesión SIN grupo. Si ya tiene ficha (también del año pasado) entra con su nivel; si es nuevo, entra como «Pendiente de Alta/Test».\nNo se toca ningún grupo. ¿Continuar?`
       )
     ) {
@@ -404,7 +425,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
       return;
     }
     if (
-      !window.confirm(
+      !await preguntarApp(
         `${nombre} · ${nivel}\n\nSe añade a esta sesión SIN grupo (quedará pendiente de colocar).\nDespués genera o revisa los grupos. ¿Continuar?`
       )
     ) {
@@ -644,9 +665,10 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
     const texto = mismoGrupo
       ? `¿Intercambiar en ${numero(grupo)}?\n\n${n2} pasa a principal.\n${n1} pasa a 2.º entrenador.\n\nEl grupo sigue publicado.`
       : `¿Intercambiar entrenadores?\n\n${n1}: pasa de ${sitio(grupo, rol)} a ${sitio(otro, otroRol)}.\n${n2}: pasa de ${sitio(otro, otroRol)} a ${sitio(grupo, rol)}.\n\nLos grupos siguen publicados.`;
-    if (!window.confirm(texto)) return;
-    const avisar = (grupo.publicado || otro.publicado) && !window.confirm(
-      `¿Ya lo has hablado con ${n1} y ${n2}?\n\nAceptar: no se avisa a nadie y los dos quedan confirmados.\nCancelar: se les avisa por Push y tendrán que volver a confirmar.`
+    if (!await preguntarApp(texto)) return;
+    const avisar = (grupo.publicado || otro.publicado) && !await preguntarApp(
+      `¿Ya lo has hablado con ${n1} y ${n2}?\n\nSi ya lo saben, no se avisa a nadie y los dos quedan confirmados. Si no, se les avisa por Push y tendrán que volver a confirmar.`,
+      { si: 'Ya lo saben', no: 'Avisar por Push' }
     );
     setError('');
     try {
@@ -676,7 +698,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
     const nombre = nuevoId
       ? entrenadores.find((e: EntrenadorResumen) => e.entrenador_id === nuevoId)?.nombre_completo || 'este entrenador'
       : '';
-    const ok = window.confirm(
+    const ok = await preguntarApp(
       nuevoId
         ? grupo.entrenador_tercero_id
           ? `¿Cambiar el tercer entrenador de ${grupo.nombre_grupo} a ${nombre}?\n\nSus reportes pasarán a ${nombre}. Se actualizan Vista entrenador y Cobros.`
@@ -1213,7 +1235,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
     };
   }
 
-  function accionGrupoTableroAgenda(grupoId: string, accion: AccionGrupoTablero, valor = '') {
+  async function accionGrupoTableroAgenda(grupoId: string, accion: AccionGrupoTablero, valor = '') {
     const grupo = agendaGruposSesion.find((g: AgendaGrupoSesionApp) => g.grupo_id === grupoId);
     if (!grupo) return;
     if ((accion === 'entrenador' || accion === 'segundo') && (valor === '__intercambiar_2' || valor.startsWith('swap:'))) {
@@ -1233,7 +1255,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
       const aviso = avisoCompartirPunto(
         opcionesPuntoEncuentro(puntosEncuentroAgenda, grupo.grupo_id, gruposRecursosTurnoAgenda(), grupo.punto_encuentro).find((o) => o.punto === valor)
       );
-      if (aviso && !window.confirm(aviso)) return;
+      if (aviso && !await preguntarApp(aviso)) return;
       void cambiarPuntoGrupoAgenda(grupo, valor);
     } else if (accion === 'pista') {
       // 25/11: corrección manual de la pista (se vuelve a calcular sola si cambian sus niños).
@@ -1274,7 +1296,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
         grupo_recomendado: nombre, bloque_tecnico: niveles, orden_en_grupo: 0, alertas: null,
       } as unknown as AgendaRecomendacionSesionApp;
     });
-    if (!window.confirm(`¿Crear «${nombre}» con ${ninos.map((n) => n.alumno).join(', ')}?\n\nSe crea sin publicar y sin entrenador. Los demás se quedan en ${grupo.nombre_grupo}.`)) return false;
+    if (!await preguntarApp(`¿Crear «${nombre}» con ${ninos.map((n) => n.alumno).join(', ')}?\n\nSe crea sin publicar y sin entrenador. Los demás se quedan en ${grupo.nombre_grupo}.`)) return false;
     setError('');
     try {
       await ejecutarFuncionAuthJson('dividir_grupo_sesion_operativa_app', {
@@ -1312,7 +1334,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
     const destino = opcion.kind === 'REAL'
       ? opcion.grupo
       : `turno ${opcion.hora_inicio.slice(0, 5)}–${opcion.hora_fin.slice(0, 5)} (grupo se recalculará)`;
-    const confirmado = window.confirm(
+    const confirmado = await preguntarApp(
       `Padres OK · mover a ${alumno.alumno}\n\n${etiquetaDiaFechaAgenda(opcion.fecha)} · ${opcion.hora_inicio.slice(0, 5)}–${opcion.hora_fin.slice(0, 5)}\n${destino}\n\n¿Confirmas el cambio de turno?`
     );
     if (!confirmado) return;
@@ -1380,7 +1402,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
       return;
     }
     if (
-      !window.confirm(
+      !await preguntarApp(
         `Mover a ${alumno.alumno}\n\n${destino.etiqueta}\n\nEntra en ese turno SIN grupo: allí lo colocas en el grupo que quieras (y pones 2 entrenadores si hace falta).\n\n¿Confirmas el cambio de turno?`
       )
     ) {
@@ -1483,7 +1505,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
     if (!encajePendiente) return;
     const limite = window.setTimeout(() => {
       setEncajePendiente(null);
-      setError(`No he podido abrir el turno de ${encajePendiente.nombre}. Ábrelo desde el calendario y búscalo en «Alumno fuera de plazo».`);
+      setError(`No he podido abrir el turno de ${encajePendiente.nombre}. Ábrelo desde el calendario y búscalo en «Buscar sitio a un niño».`);
     }, 10000);
     return () => window.clearTimeout(limite);
   }, [encajePendiente]);
@@ -1504,9 +1526,6 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
     setAvisoFueraPlazoSesion(null);
     if (nivel) {
       abrirBusquedaGrupoParaAlumnoPendiente({ alumno: nombre, nivel_usado: nivel, alumno_id: alumnoId });
-      if (sesion.totalGrupos <= 0) {
-        setAvisoFueraPlazoSesion({ ok: false, texto: 'Este turno todavía no tiene grupos. Puedes añadirlo a la sesión sin grupo y entrará cuando los hagas.' });
-      }
       return;
     }
     setAgendaPestanaProceso('crear');
@@ -1515,12 +1534,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
     setAlumnoFueraPlazoNivel('');
     setAlumnoFueraPlazoAlumnoId(alumnoId);
     setRecomendacionesFueraPlazo([]);
-    setAvisoFueraPlazoSesion({
-      ok: false,
-      texto: alumnoId
-        ? `${nombre} tiene ficha pero no nivel. Ponle nivel antes de buscarle grupo.`
-        : `${nombre} no tiene ficha: primero necesita su Alta / Test para saber su nivel.`,
-    });
+    // Sin ficha o sin nivel: BuscarSitio ya dice qué falta y lo que se puede hacer.
     requestAnimationFrame(() =>
       document.getElementById('agenda-alumno-fuera-plazo')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     );
@@ -1561,7 +1575,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
     const texto = quitar
       ? `¿Quitar «particular» a este grupo?\n\nVolverá a ser un grupo normal: necesitará punto de encuentro y se le podrán proponer más niños.`
       : `¿Hacer clase PARTICULAR con estos ${grupo.total_alumnos} niños?\n\nNo se le propondrán más niños, no necesita punto de encuentro (CON JOSE) y el grupo pasará a llamarse «PARTICULAR · …».`;
-    if (!window.confirm(texto)) return;
+    if (!await preguntarApp(texto)) return;
     setError('');
     try {
       await ejecutarFuncionAuthJson('marcar_grupo_particular_app', { p_grupo_id: grupo.grupo_id, p_particular: !quitar });
@@ -2133,8 +2147,8 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                         });
                         return (
                           <>
-                            {nombreDia.charAt(0).toUpperCase() + nombreDia.slice(1)} · {String(ses.hora_inicio || '').slice(0, 5)}–
-                            {String(ses.hora_fin || '').slice(0, 5)}
+                            {nombreDia.charAt(0).toUpperCase() + nombreDia.slice(1).replace(',', '')} <span className="ag-trabajo-hora">{String(ses.hora_inicio || '').slice(0, 5)}–
+                            {String(ses.hora_fin || '').slice(0, 5)}</span>
                             <span className="ag-trabajo-modalidad">{ses.modalidad}</span>
                           </>
                         );
@@ -2145,9 +2159,9 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                     type="button"
                     className="ag-trabajo-anterior"
                     onClick={() => abrirPendienteTablero(anteriorPendienteTablero)}
-                    title="Volver a la sesión pendiente anterior"
+                    title="Volver a la sesión pendiente anterior" aria-label="Volver a la sesión pendiente anterior"
                   >
-                    ← Anterior
+                    <IconoCg d="M19 12H5M11 6l-6 6 6 6" /><span>Anterior</span>
                   </button>
                 )}
                 {!agendaFormularioAbierto && siguientePendienteTablero && (
@@ -2155,9 +2169,9 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                     type="button"
                     className="ag-trabajo-siguiente"
                     onClick={() => abrirPendienteTablero(siguientePendienteTablero)}
-                    title="Abrir la siguiente sesión que tiene algo pendiente"
+                    title="Abrir la siguiente sesión que tiene algo pendiente" aria-label="Abrir la siguiente sesión que tiene algo pendiente"
                   >
-                    Siguiente →
+                    <span>Siguiente</span><IconoCg d="M5 12h14M13 6l6 6-6 6" />
                   </button>
                 )}
                 <button
@@ -2411,7 +2425,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                           >
                             <span className="gs-paso-n">{p.hecho && agendaPestanaProceso !== p.clave ? '✓' : p.num}</span>
                             <span className="gs-paso-txt">
-                              <b>{p.num} · {p.etiqueta}</b>
+                              <b>{p.etiqueta}</b>
                               <small>{p.resumen}</small>
                             </span>
                           </button>
@@ -2421,38 +2435,26 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                   })()}
 
                   {agendaPestanaProceso === 'crear' && (
-                    <div
-                      style={{
-                        marginTop: 8,
-                        padding: '9px 11px',
-                        borderRadius: 11,
-                        background: '#f8fafc',
-                        border: '1px solid #e2e8f0',
-                        color: '#475569',
-                        fontSize: 12,
-                        fontWeight: 750,
-                      }}
-                    >
-                      Recomienda, revisa la composición y crea los grupos. Entrenador y punto se completan después.
-                    </div>
-                  )}
-
-                  {agendaPestanaProceso === 'crear' && (
                     <>
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: 10,
-                      flexWrap: 'wrap',
-                      marginTop: 12,
-                    }}
-                  >
-                    <strong>Alumnos de esta sesión</strong>
+                  <div className="cg-acciones">
+                    {!ctx.esSoloConsultaUsuarioApp && (
+                      <button
+                        type="button"
+                        className={`cg-accion${agendaGruposSesion.length > 0 ? '' : ' is-principal'}`}
+                        disabled={cargando}
+                        onClick={() => generarRecomendacionAgendaSesion(agendaSesionActivaId)}
+                      >
+                        <i aria-hidden="true"><IconoCg d="M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z" /></i>
+                        <span>
+                          <b>{agendaGruposSesion.length > 0 ? 'Proponer otra vez' : 'Proponer los grupos'}</b>
+                          <small>{agendaGruposSesion.length > 0 ? 'Los que ya hay no se tocan' : 'Los revisas antes de crearlos'}</small>
+                        </span>
+                      </button>
+                    )}
                     <button
                       type="button"
-                      style={botonSecundario}
+                      className="cg-accion is-azul"
+                      aria-expanded={mostrarAlumnoFueraPlazo}
                       onClick={async () => {
                         const abrir = !mostrarAlumnoFueraPlazo;
                         setMostrarAlumnoFueraPlazo(abrir);
@@ -2489,526 +2491,117 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                         }
                       }}
                     >
-                      + Alumno fuera de plazo
+                      <i aria-hidden="true"><IconoCg d="M10 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M3.5 20c.5-3.6 3-5.5 6.5-5.5 1.4 0 2.7.3 3.7.9M18 14v6M15 17h6" /></i>
+                      <span>
+                        <b>Buscar sitio a un niño</b>
+                        <small>Fuera de plazo, en espera o sin grupo</small>
+                      </span>
                     </button>
+                    <button type="button" className="cg-accion is-gris" onClick={crearGrupoManualAgenda}>
+                      <i aria-hidden="true"><IconoCg d="M12 5v14M5 12h14" /></i>
+                      <span>
+                        <b>Grupo vacío</b>
+                        <small>Lo rellenas tú</small>
+                      </span>
+                    </button>
+                    {agendaGruposSesion.length > 0 && (
+                      <button type="button" className="cg-accion is-verde" onClick={copiarMensajeWhatsAppPapisSesionActual}>
+                        <i aria-hidden="true"><IconoCg d="M5 5h14v11H11l-4 4v-4H5zM9 10.5h6" /></i>
+                        <span>
+                          <b>WhatsApp papis</b>
+                          <small>Ver el mensaje</small>
+                        </span>
+                      </button>
+                    )}
                   </div>
 
-                  {agendaGruposSesion.length > 0 &&
-                    alumnosPendientesColocar.length > 0 && (
-                      <section
-                        id="agenda-pendientes-colocar"
-                        style={{
-                          ...avisoNeutral,
-                          marginTop: 10,
-                          border: '1px solid #fdba74',
-                          background: '#fff7ed',
-                          scrollMarginTop: 16,
-                        }}
-                      >
-                        <div style={agendaCabeceraLinea}>
-                          <div>
-                            <strong>
-                              Pendientes de colocar ·{' '}
-                              {alumnosPendientesColocar.length}
-                            </strong>
-                            <p style={{ margin: '4px 0 0', color: '#9a3412' }}>
-                              Están en el listado de esta sesión pero todavía
-                              no están en ningún grupo creado.
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            style={botonMini}
-                            onClick={() =>
-                              setAgendaMostrarPendientesColocar(
-                                (actual: boolean) => !actual
-                              )
-                            }
-                          >
-                            {agendaMostrarPendientesColocar
-                              ? 'Ocultar'
-                              : 'Ver'}
-                          </button>
-                        </div>
-
-                        {agendaMostrarPendientesColocar && (
-                          <div
-                            style={{ display: 'grid', gap: 8, marginTop: 12 }}
-                          >
-                            {alumnosPendientesColocar.map((alumno) => (
-                              <div
-                                key={alumno.sesion_alumno_id}
-                                style={agendaAlumnoLinea}
-                              >
-                                <div>
-                                  <strong>{alumno.alumno}</strong>
-                                  <p style={{ margin: '4px 0 0' }}>
-                                    {alumno.estado_en_listado} · Nivel:{' '}
-                                    <strong>
-                                      {alumno.nivel_usado || 'SIN NIVEL'}
-                                    </strong>
-                                  </p>
-                                </div>
-                                <div
-                                  style={{
-                                    display: 'flex',
-                                    gap: 8,
-                                    flexWrap: 'wrap',
-                                    justifyContent: 'flex-end',
-                                  }}
-                                >
-                                  {alumno.estado_en_listado ===
-                                  'PENDIENTE_TEST' ? (
-                                    <button
-                                      onClick={() =>
-                                        abrirAltaTestDesdeAgenda(alumno)
-                                      }
-                                      style={botonPrincipal}
-                                    >
-                                      Ver en Altas / Test
-                                    </button>
-                                  ) : (
-                                    <button
-                                      onClick={() =>
-                                        abrirBusquedaGrupoParaAlumnoPendiente(
-                                          alumno
-                                        )
-                                      }
-                                      style={botonPrincipal}
-                                    >
-                                      Buscar grupo (turno o semana)
-                                    </button>
-                                  )}
-                                  <button
-                                    onClick={() => quitarAlumnoAgenda(alumno)}
-                                    style={botonPeligroMini}
-                                  >
-                                    Quitar sesión
-                                  </button>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </section>
-                    )}
-
-                  {mostrarAlumnoFueraPlazo && (
-                    <section
-                      id="agenda-alumno-fuera-plazo"
-                      style={{
-                        ...avisoNeutral,
-                        marginTop: 10,
-                        border: '1px solid #bfdbfe',
-                        background: '#f8fbff',
-                        scrollMarginTop: 16,
-                      }}
-                    >
-                      <div style={agendaCabeceraLinea}>
-                        <div>
-                          <strong>Analizar alumno fuera de plazo</strong>
-                          <p style={{ margin: '4px 0 0', color: '#64748b' }}>
-                            Primero recomienda. No añade ni mueve al niño todavía.
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          style={botonMini}
-                          onClick={() => {
-                            setMostrarAlumnoFueraPlazo(false);
-                            setRecomendacionesFueraPlazo([]);
-                          }}
-                        >
-                          Cerrar
-                        </button>
-                      </div>
-
-                      <div style={{ ...gridFormulario, marginTop: 12 }}>
-                        <label style={labelCampo}>
-                          Nombre y apellidos
-                          <div style={{ position: 'relative' }}>
-                            <input
-                              value={alumnoFueraPlazoNombre}
-                              onChange={(e) => {
-                                setAlumnoFueraPlazoNombre(e.target.value);
-                                setAlumnoFueraPlazoNivel('');
-                                setAlumnoFueraPlazoAlumnoId('');
-                                setRecomendacionesFueraPlazo([]);
-                              }}
-                              placeholder="Ej. Mario Costa Fernández"
-                              autoComplete="off"
-                              style={{ width: '100%' }}
-                            />
-                            {alumnoFueraPlazoNombre.trim().length >= 1 && (() => {
-                              const busqueda = normalizarNombreFueraPlazoAgenda(alumnoFueraPlazoNombre);
-                              const sugerencias = alumnos
-                                .filter((alumno) =>
-                                  normalizarNombreFueraPlazoAgenda(alumno.alumno).startsWith(busqueda)
-                                )
-                                .slice(0, 6);
-                              const nombreExacto = sugerencias.some(
-                                (alumno) =>
-                                  normalizarNombreFueraPlazoAgenda(alumno.alumno) === busqueda
-                              );
-                              if (!sugerencias.length || nombreExacto) return null;
-                              return (
-                                <div
-                                  style={{
-                                    position: 'absolute',
-                                    zIndex: 30,
-                                    top: 'calc(100% + 4px)',
-                                    left: 0,
-                                    right: 0,
-                                    maxHeight: 210,
-                                    overflowY: 'auto',
-                                    border: '1px solid #cbd5e1',
-                                    borderRadius: 10,
-                                    background: '#fff',
-                                    boxShadow: '0 10px 25px rgba(15, 23, 42, 0.12)',
-                                    padding: 4,
-                                  }}
-                                >
-                                  {sugerencias.map((alumno) => (
-                                    <button
-                                      key={`sugerencia-fuera-plazo-${alumno.alumno_id}`}
-                                      type="button"
-                                      style={{
-                                        width: '100%',
-                                        border: 0,
-                                        background: 'transparent',
-                                        padding: '9px 10px',
-                                        borderRadius: 8,
-                                        textAlign: 'left',
-                                        fontWeight: 700,
-                                        cursor: 'pointer',
-                                      }}
-                                      onClick={() => {
-                                        const nivelFicha =
-                                          buildMasterStudentProfile(alumno).level
-                                            .level || '';
-                                        setAlumnoFueraPlazoNombre(alumno.alumno);
-                                        setAlumnoFueraPlazoNivel(nivelFicha);
-                                        setAlumnoFueraPlazoAlumnoId(alumno.alumno_id);
-                                        setRecomendacionesFueraPlazo([]);
-                                        if (!nivelFicha) {
-                                          setError(
-                                            'La ficha seleccionada no tiene un nivel operativo válido; revísala antes de continuar.'
-                                          );
-                                        }
-                                      }}
-                                    >
-                                      {alumno.alumno}
-                                    </button>
-                                  ))}
-                                </div>
-                              );
-                            })()}
-                          </div>
-                        </label>
-                        <label style={labelCampo}>
-                          Nivel
-                          <select
-                            value={alumnoFueraPlazoNivel}
-                            onChange={(e) => {
-                              setAlumnoFueraPlazoNivel(e.target.value);
-                              setRecomendacionesFueraPlazo([]);
-                            }}
-                          >
-                            <option value="">Selecciona un nivel individual</option>
-                            <option value="INICIACION">INICIACIÓN</option>
-                            <option value="A">A</option>
-                            <option value="A+">A+</option>
-                            <option value="B">B</option>
-                            <option value="B+">B+</option>
-                            <option value="C">C</option>
-                            <option value="C+">C+</option>
-                            <option value="D">D</option>
-                            <option value="D+">D+</option>
-                          </select>
-                        </label>
-                      </div>
-
+                  {agendaGruposSesion.length > 0 && alumnosPendientesColocar.length > 0 && (
+                    <section id="agenda-pendientes-colocar" className="cg-pendientes">
                       <button
                         type="button"
-                        style={{ ...botonPrincipal, marginTop: 10 }}
-                        disabled={analizandoFueraPlazo}
-                        onClick={analizarEncajeAlumnoFueraPlazoAgenda}
+                        aria-expanded={agendaMostrarPendientesColocar}
+                        onClick={() => setAgendaMostrarPendientesColocar((actual: boolean) => !actual)}
                       >
-                        {analizandoFueraPlazo ? 'Analizando…' : 'Analizar encaje'}
+                        <b>{alumnosPendientesColocar.length}</b>
+                        <span>
+                          <strong>{alumnosPendientesColocar.length === 1 ? 'Niño sin colocar' : 'Niños sin colocar'}</strong>
+                          <small>Vienen a este turno y no están en ningún grupo</small>
+                        </span>
+                        <IconoCg d={agendaMostrarPendientesColocar ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} />
                       </button>
-
-                      <button
-                        type="button"
-                        style={{ ...botonSecundario, marginTop: 10, marginLeft: 8 }}
-                        disabled={anadiendoFueraPlazoSesion || incorporandoFueraPlazo}
-                        onClick={() => void anadirAlumnoFueraPlazoASesionSinGrupo()}
-                      >
-                        {anadiendoFueraPlazoSesion ? 'Añadiendo…' : 'Añadir a la sesión sin grupo'}
-                      </button>
-
-                      {avisoFueraPlazoSesion && (
-                        <div
-                          style={{
-                            marginTop: 10,
-                            padding: '10px 12px',
-                            borderRadius: 12,
-                            fontWeight: 700,
-                            border: avisoFueraPlazoSesion.ok ? '1px solid #bbf7d0' : '1px solid #fecaca',
-                            background: avisoFueraPlazoSesion.ok ? '#f0fdf4' : '#fff7f7',
-                            color: avisoFueraPlazoSesion.ok ? '#166534' : '#991b1b',
-                          }}
-                        >
-                          {avisoFueraPlazoSesion.texto}
-                        </div>
-                      )}
-
-                      {errorIncorporacionFueraPlazo && (
-                        <div style={{ marginTop: 10, padding: '10px 12px', border: '1px solid #fecaca', background: '#fff7f7', color: '#991b1b', borderRadius: 12, fontWeight: 700 }}>
-                          <strong>No se ha podido añadir.</strong>
-                          <div style={{ marginTop: 4 }}>{errorIncorporacionFueraPlazo}</div>
-                        </div>
-                      )}
-
-                      {mensajeIncorporacionFueraPlazo && (
-                        <div
-                          style={{
-                            marginTop: 10,
-                            padding: '10px 12px',
-                            border: '1px solid #bbf7d0',
-                            background: '#f0fdf4',
-                            color: '#166534',
-                            borderRadius: 12,
-                            fontWeight: 700,
-                          }}
-                        >
-                          {mensajeIncorporacionFueraPlazo}
-                        </div>
-                      )}
-
-                      {recomendacionesFueraPlazo.length > 0 && (() => {
-                        const opcionesTurnoActual = recomendacionesFueraPlazo.filter(
-                          (opcion) => opcion.es_sesion_actual
-                        );
-                        const opcionesRecomendadasTurnoActual = opcionesTurnoActual.filter(
-                          (opcion) => opcion.estado === 'RECOMENDADO'
-                        );
-                        const opcionesRevisionTurnoActual = opcionesTurnoActual.filter(
-                          (opcion) => opcion.estado === 'REVISAR'
-                        );
-                        const opcionesNoEncajaTurnoActual = opcionesTurnoActual.filter(
-                          (opcion) => opcion.estado === 'NO_ENCAJA'
-                        );
-
-                        // Fuera del turno actual solo enseñamos alternativas que
-                        // realmente ENCAJAN. Los NO_ENCAJA y REVISAR no aportan
-                        // valor como propuesta de cambio de horario.
-                        const alternativasValidas = recomendacionesFueraPlazo
-                          .filter(
-                            (opcion) =>
-                              !opcion.es_sesion_actual &&
-                              opcion.estado === 'RECOMENDADO'
-                          )
-                          .slice(0, 5);
-
-                        const encajaEnTurnoActual =
-                          opcionesRecomendadasTurnoActual.length > 0;
-                        const requiereRevisionTurnoActual =
-                          !encajaEnTurnoActual &&
-                          opcionesRevisionTurnoActual.length > 0;
-
-                        const renderOpcionFueraPlazo = (
-                          opcion: RecomendacionFueraPlazoAgendaApp,
-                          etiqueta?: string
-                        ) => (
-                          <article
-                            key={`${opcion.sesion_id}-${opcion.grupo_id}`}
-                            style={{
-                              ...miniTarjetaBlanca,
-                              border:
-                                opcion.estado === 'RECOMENDADO'
-                                  ? '1px solid #86efac'
-                                  : opcion.estado === 'NO_ENCAJA'
-                                  ? '1px solid #fca5a5'
-                                  : '1px solid #fdba74',
-                              background:
-                                opcion.estado === 'RECOMENDADO'
-                                  ? '#f0fdf4'
-                                  : opcion.estado === 'NO_ENCAJA'
-                                  ? '#fef2f2'
-                                  : '#fff7ed',
-                            }}
-                          >
-                            <div style={agendaGrupoLinea}>
-                              <div>
-                                <strong>
-                                  {etiqueta ||
-                                    `${etiquetaDiaFechaAgenda(opcion.fecha)} · ${opcion.hora_inicio?.slice(0, 5)}–${opcion.hora_fin?.slice(0, 5)}`}
-                                </strong>
-                                <p style={{ margin: '4px 0 0' }}>
-                                  {opcion.grupo} · Nivel {opcion.nivel_grupo} · {opcion.pista}
-                                </p>
-                              </div>
-                              <span
-                                style={{
-                                  ...agendaBadgeModalidad,
-                                  whiteSpace: 'nowrap',
-                                }}
-                              >
-                                {opcion.estado === 'RECOMENDADO'
-                                  ? 'ENCAJA'
-                                  : opcion.estado === 'NO_ENCAJA'
-                                  ? 'NO ENCAJA'
-                                  : 'REVISAR'}
+                      {agendaMostrarPendientesColocar && (
+                        <ul className="cg-ninos">
+                          {alumnosPendientesColocar.map((alumno) => (
+                            <li key={alumno.sesion_alumno_id}>
+                              <span>
+                                <strong>{nombreTablero(alumno.alumno)}</strong>
+                                <small>
+                                  {alumno.estado_en_listado === 'PENDIENTE_TEST'
+                                    ? 'Le falta el test de nivel'
+                                    : alumno.nivel_usado ? `Nivel ${nombreNivel(alumno.nivel_usado)}` : 'Sin nivel'}
+                                </small>
                               </span>
-                            </div>
-                            <p style={{ margin: '8px 0 0' }}>
-                              <strong>{opcion.entrenador || 'Sin entrenador'}</strong> · Punto {opcion.punto} ·{' '}
-                              {opcion.total_actual} → {opcion.total_final} niños
-                            </p>
-                            <p style={{ margin: '6px 0 0', color: '#475569' }}>{opcion.motivo}</p>
-                            <NinosGrupoPropuesto
-                              grupoId={opcion.grupo_id}
-                              fecha={opcion.fecha}
-                              version={opcion.total_actual}
-                              nuevoNombre={alumnoFueraPlazoNombre}
-                              nuevoNivel={alumnoFueraPlazoNivel}
-                              fichas={alumnos}
-                              consultarSupabase={consultarSupabase}
-                            />
-
-                            {/* 25/11 (Jose): en el turno donde se apuntó, se puede meter igualmente aunque no encaje. */}
-                            {(opcion.estado !== 'NO_ENCAJA' || opcion.es_sesion_actual) && (
-                              <button
-                                type="button"
-                                style={{
-                                  ...botonPrincipal,
-                                  marginTop: 10,
-                                  width: '100%',
-                                  ...(opcion.estado === 'REVISAR'
-                                    ? {
-                                        background: '#fff7ed',
-                                        color: '#9a3412',
-                                        border: '1px solid #fdba74',
-                                      }
-                                    : opcion.estado === 'NO_ENCAJA'
-                                    ? {
-                                        background: '#ffffff',
-                                        color: '#b91c1c',
-                                        border: '1px solid #fca5a5',
-                                      }
-                                    : {}),
-                                }}
-                                disabled={incorporandoFueraPlazo}
-                                onClick={() => {
-                                  // Sin ficha no se mete en un grupo con un nivel puesto a ojo.
-                                  if (!alumnoFueraPlazoAlumnoId) {
-                                    setAvisoFueraPlazoSesion({
-                                      ok: false,
-                                      texto:
-                                        'Este niño no tiene ficha: no lo meto en un grupo con un nivel a ojo. Pulsa «Añadir a la sesión sin grupo» (entra como «Pendiente de Alta/Test», o con su nivel si ya tenía ficha) y colócalo cuando tenga nivel.',
-                                    });
-                                    return;
-                                  }
-                                  incorporarAlumnoFueraPlazoEnGrupo(opcion);
-                                }}
-                              >
-                                {incorporandoFueraPlazo
-                                  ? 'Añadiendo…'
-                                  : !opcion.es_sesion_actual
-                                  ? 'Añadir a este turno'
-                                  : opcion.estado === 'NO_ENCAJA'
-                                  ? 'Meter igualmente en este grupo'
-                                  : opcion.estado === 'REVISAR'
-                                  ? 'Añadir con revisión manual'
-                                  : 'Añadir a este grupo'}
-                              </button>
-                            )}
-                          </article>
-                        );
-
-                        return (
-                          <div style={{ display: 'grid', gap: 10, marginTop: 14 }}>
-                            <article
-                              style={{
-                                ...miniTarjetaBlanca,
-                                border: encajaEnTurnoActual
-                                  ? '2px solid #22c55e'
-                                  : '2px solid #ef4444',
-                                background: encajaEnTurnoActual ? '#f0fdf4' : '#fff7f7',
-                              }}
-                            >
-                              <strong>
-                                Este turno ·{' '}
-                                {encajaEnTurnoActual
-                                  ? 'SÍ HAY ENCAJE'
-                                  : requiereRevisionTurnoActual
-                                  ? 'REQUIERE REVISIÓN'
-                                  : 'NO HAY ENCAJE'}
-                              </strong>
-                              <p style={{ margin: '5px 0 0', color: '#475569' }}>
-                                {encajaEnTurnoActual
-                                  ? 'Hay una opción compatible por nivel y ratio en el turno donde se ha apuntado.'
-                                  : requiereRevisionTurnoActual
-                                  ? 'En este turno solo hay una opción que requiere revisión manual. Debajo se buscan alternativas de la semana que sí encajen.'
-                                  : 'No hay ningún grupo compatible por nivel y ratio en este turno. Debajo se buscan alternativas de la semana que sí encajen.'}
-                              </p>
-                            </article>
-
-                            {opcionesRecomendadasTurnoActual.map((opcion) =>
-                              renderOpcionFueraPlazo(opcion, 'Este turno')
-                            )}
-
-                            {opcionesRevisionTurnoActual.map((opcion) =>
-                              renderOpcionFueraPlazo(opcion, 'Este turno · revisar')
-                            )}
-
-                            {/* 25/11 (Jose): los grupos del turno que no encajan también se enseñan,
-                                para poder meter al niño igualmente si coordinación lo decide. */}
-                            {opcionesNoEncajaTurnoActual.length > 0 && (
-                              <details open={!encajaEnTurnoActual && !requiereRevisionTurnoActual}>
-                                <summary style={{ cursor: 'pointer', fontWeight: 800 }}>
-                                  Grupos de este turno que no encajan ({opcionesNoEncajaTurnoActual.length}) · meter igualmente
-                                </summary>
-                                <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
-                                  {opcionesNoEncajaTurnoActual.map((opcion) =>
-                                    renderOpcionFueraPlazo(opcion, 'Este turno · no encaja')
-                                  )}
-                                </div>
-                              </details>
-                            )}
-
-                            {alternativasValidas.length > 0 && (
-                              <>
-                                <strong style={{ marginTop: 4 }}>Otros turnos donde sí puede encajar</strong>
-                                {alternativasValidas.map((opcion) =>
-                                  renderOpcionFueraPlazo(opcion)
+                              <div className="cg-fila">
+                                {alumno.estado_en_listado === 'PENDIENTE_TEST' ? (
+                                  <button type="button" className="cg-boton is-mini is-principal" onClick={() => abrirAltaTestDesdeAgenda(alumno)}>Ver en Altas / Test</button>
+                                ) : (
+                                  <button type="button" className="cg-boton is-mini is-principal" onClick={() => abrirBusquedaGrupoParaAlumnoPendiente(alumno)}>Buscarle sitio</button>
                                 )}
-                              </>
-                            )}
-
-                            {!encajaEnTurnoActual && alternativasValidas.length === 0 && (
-                              <div style={avisoNeutral}>
-                                No encuentro ningún grupo compatible en los turnos creados de esta semana.
+                                <button type="button" className="cg-boton is-mini is-peligro" onClick={() => quitarAlumnoAgenda(alumno)}>Quitar del turno</button>
                               </div>
-                            )}
-
-                            <div style={{ ...avisoNeutral, marginTop: 2 }}>
-
-                            </div>
-                          </div>
-                        );
-                      })()}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </section>
                   )}
 
-                  <details id="agenda-alumnos-detectados" style={{ marginTop: 12, scrollMarginTop: 16 }}>
-                    <summary style={{ cursor: 'pointer', fontWeight: 'bold' }}>
-                      Alumnos detectados · editar niveles y fichas
+                  {mostrarAlumnoFueraPlazo && (
+                    <BuscarSitio
+                      key={`sitio-${agendaSesionActivaId}`}
+                      fichas={alumnos}
+                      nombre={alumnoFueraPlazoNombre}
+                      nivel={alumnoFueraPlazoNivel}
+                      alumnoId={alumnoFueraPlazoAlumnoId}
+                      onNombre={setAlumnoFueraPlazoNombre}
+                      onNivel={setAlumnoFueraPlazoNivel}
+                      onAlumnoId={setAlumnoFueraPlazoAlumnoId}
+                      turno={sesionActivaTablero()}
+                      esBaby={sesionActivaEsBaby()}
+                      soloLectura={Boolean(ctx.esSoloConsultaUsuarioApp)}
+                      opciones={recomendacionesFueraPlazo}
+                      onLimpiarOpciones={() => setRecomendacionesFueraPlazo([])}
+                      buscando={analizandoFueraPlazo}
+                      errorBuscar={String(error || '')}
+                      onBuscar={(nino) => void analizarEncajeAlumnoFueraPlazoAgenda(nino)}
+                      metiendo={incorporandoFueraPlazo}
+                      onMeter={incorporarAlumnoFueraPlazoEnGrupo}
+                      errorMeter={errorIncorporacionFueraPlazo}
+                      hecho={mensajeIncorporacionFueraPlazo}
+                      anadiendo={anadiendoFueraPlazoSesion}
+                      onSinGrupo={() => void anadirAlumnoFueraPlazoASesionSinGrupo()}
+                      aviso={avisoFueraPlazoSesion}
+                      onAviso={setAvisoFueraPlazoSesion}
+                      enTurno={agendaAlumnosSesion}
+                      onQuitarDeTurno={(nino) => quitarAlumnoAgenda(nino)}
+                      onIrAltas={() => setPantalla('administracion')}
+                      onCerrar={() => {
+                        setMostrarAlumnoFueraPlazo(false);
+                        setRecomendacionesFueraPlazo([]);
+                      }}
+                      normalizar={normalizarNombreFueraPlazoAgenda}
+                      consultarSupabase={consultarSupabase}
+                    />
+                  )}
+
+                  <details id="agenda-alumnos-detectados" className="cg-listado">
+                    <summary>
+                      <span>
+                        <b>Niños del turno</b>
+                        <small>{agendaAlumnosSesion.length} en el listado · ficha, familia o quitar</small>
+                      </span>
+                      <IconoCg d="M6 9l6 6 6-6" />
                     </summary>
-                    <div style={{ ...avisoNeutral, margin: '10px 0 12px' }}>
-                      Si cambias un nivel aquí, se guarda como nivel real de la
-                      ficha y se usa en toda la app.
-                    </div>
                     {agendaFiltroAlumnos !== 'TODOS' && (
                       <div
                         style={{
@@ -3025,7 +2618,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                         </strong>
                         <button
                           type="button"
-                          style={botonMini}
+                          className="cg-boton is-mini"
                           onClick={() => setAgendaFiltroAlumnos('TODOS')}
                         >
                           Ver todos
@@ -3044,18 +2637,16 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                         .map((alumno) => (
                         <div
                           key={alumno.sesion_alumno_id}
-                          style={agendaAlumnoLinea}
+                          className="cg-nino-fila"
                         >
                           <div>
-                            <strong>{alumno.alumno}</strong>
-                            <p style={{ margin: '4px 0 0' }}>
-                              {alumno.estado_en_listado} · Nivel:{' '}
-                              <strong>
-                                {alumno.nivel_usado || 'SIN NIVEL'}
-                              </strong>{' '}
-                              · {alumno.origen_nivel || '-'} · Pista{' '}
-                              {alumno.pista_recomendada || '-'}
-                            </p>
+                            <strong>{nombreTablero(alumno.alumno)}</strong>
+                            <small>
+                              {[
+                                alumno.estado_en_listado === 'PENDIENTE_TEST' ? 'Le falta el test de nivel' : alumno.nivel_usado ? `Nivel ${nombreNivel(alumno.nivel_usado)}` : 'Sin nivel',
+                                alumno.pista_recomendada || '',
+                              ].filter(Boolean).join(' · ')}
+                            </small>
                             {alumno.estado_en_listado === 'PENDIENTE_TEST' &&
                               (() => {
                                 const datosAimHarder =
@@ -3090,29 +2681,20 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                                 );
                               })()}
                           </div>
-                          <div
-                            style={{
-                              display: 'flex',
-                              gap: 8,
-                              flexWrap: 'wrap',
-                              justifyContent: 'flex-end',
-                              alignItems: 'center',
-                              maxWidth: 560,
-                            }}
-                          >
+                          <div className="cg-fila">
                             {alumno.estado_en_listado === 'PENDIENTE_TEST' ? (
                               <>
                                 <button
                                   onClick={() => abrirAltaTestDesdeAgenda(alumno)}
-                                  style={botonPrincipal}
+                                  className="cg-boton is-principal"
                                 >
                                   Ver en Altas / Test
                                 </button>
                                 <button
                                   onClick={() => quitarAlumnoAgenda(alumno)}
-                                  style={botonPeligroMini}
+                                  className="cg-boton is-mini is-peligro"
                                 >
-                                  Quitar sesión
+                                  Quitar
                                 </button>
                               </>
                             ) : (
@@ -3124,7 +2706,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                                       alumno.alumno
                                     )
                                   }
-                                  style={botonMini}
+                                  className="cg-boton is-mini"
                                 >
                                   Ver ficha
                                 </button>
@@ -3151,15 +2733,15 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                                       'noopener,noreferrer'
                                     );
                                   }}
-                                  style={botonMini}
+                                  className="cg-boton is-mini"
                                 >
-                                  WhatsApp familia
+                                  WhatsApp
                                 </button>
                                 <button
                                   onClick={() => quitarAlumnoAgenda(alumno)}
-                                  style={botonPeligroMini}
+                                  className="cg-boton is-mini is-peligro"
                                 >
-                                  Quitar sesión
+                                  Quitar
                                 </button>
                               </>
                             )}
@@ -3169,42 +2751,8 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                     </div>
                   </details>
 
-                  <div
-                    style={{
-                      display: 'flex',
-                      gap: 8,
-                      flexWrap: 'wrap',
-                      marginTop: 16,
-                    }}
-                  >
-                    {!ctx.esSoloConsultaUsuarioApp && (
-                    <button
-                      onClick={() =>
-                        generarRecomendacionAgendaSesion(agendaSesionActivaId)
-                      }
-                      style={botonPrincipal}
-                    >
-                      Generar grupos recomendados
-                    </button>
-                    )}
-                    <button
-                      onClick={crearGrupoManualAgenda}
-                      style={botonSecundario}
-                    >
-                      Crear grupo manual vacío
-                    </button>
-                    {agendaGruposSesion.length > 0 && (
-                      <button
-                        onClick={copiarMensajeWhatsAppPapisSesionActual}
-                        style={botonSecundario}
-                      >
-                        Ver WhatsApp papis
-                      </button>
-                    )}
-                  </div>
-
                   {gruposAgendaManuales.length > 0 && (
-                    <div style={{ ...avisoNeutral, marginTop: 12 }}>
+                    <div className="cg-aviso">
                       <strong>Grupos manuales preparados:</strong>
                       <div
                         style={{
@@ -3224,9 +2772,8 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                         ))}
                       </div>
                       <p style={{ margin: '8px 0 0' }}>
-                        Ahora en la propuesta usa “Mover a” para mandar alumnos
-                        a esos grupos. Si no ves alumnos debajo, pulsa “Generar
-                        grupos recomendados”.
+                        En la propuesta, usa «Mover a» para llevar niños a estos
+                        grupos. Si no la ves debajo, pulsa «Proponer los grupos».
                       </p>
                     </div>
                   )}
@@ -3234,7 +2781,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                   {gruposRecomendadosAgenda().length > 0 && (
                     <section
                       id="agenda-propuesta-grupos"
-                      style={{ marginTop: 16 }}
+                      className="cg-propuesta"
                     >
                       <div
                         style={{
@@ -3247,9 +2794,8 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                         }}
                       >
                         <div>
-                          <h4 style={{ margin: 0 }}>
-                            Paso 1 · Revisar recomendación y crear grupos
-                          </h4>
+                          <h4>Revisa la propuesta</h4>
+                          <small>Mueve a quien quieras y crea los grupos. Entrenador y punto van después.</small>
                           {buscandoAlternativasBaby && (
                             <small style={{ color: '#64748b', fontWeight: 700 }}>
                               Revisando también otros días y turnos de esta semana…
@@ -3259,10 +2805,10 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                         <button
                           type="button"
                           onClick={crearTodosGruposAgendaDesdeRecomendacion}
-                          style={botonPrincipal}
+                          className="cg-boton is-principal"
                           disabled={cargando}
                         >
-                          Crear grupos propuestos
+                          Crear los {gruposRecomendadosAgenda().length} grupos
                         </button>
                       </div>
                       <div style={{ display: 'grid', gap: 12 }}>
@@ -3291,26 +2837,17 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                             return (
                               <article
                                 key={nombreGrupo}
-                                style={{
-                                  ...agendaGrupoPropuesta,
-                                  ...estiloGrupoPorPistaApp({
-                                    pista: primero.pista_recomendada,
-                                    nivel_grupo: primero.nivel_resumen,
-                                  }),
-                                }}
+                                className={`cg-grupo${/grande/i.test(String(primero.pista_recomendada || '')) ? ' is-grande' : ''}`}
                               >
-                                <div style={agendaGrupoLinea}>
-                                  <h3 style={{ margin: 0 }}>
-                                    {nombreGrupoVisible}
-                                  </h3>
-                                  <span>{alumnosGrupo.length} niños</span>
+                                <div className="cg-grupo-top">
+                                  <div>
+                                    <h3>{nombreGrupoVisible}</h3>
+                                    <small>
+                                      {[primero.bloque_tecnico, primero.pista_recomendada].filter(Boolean).join(' · ')}
+                                    </small>
+                                  </div>
+                                  <b>{alumnosGrupo.length}<small>{alumnosGrupo.length === 1 ? 'niño' : 'niños'}</small></b>
                                 </div>
-                                <p>
-                                  <strong>Bloque:</strong>{' '}
-                                  {primero.bloque_tecnico} ·{' '}
-                                  <strong>Pista:</strong>{' '}
-                                  {primero.pista_recomendada}
-                                </p>
                                 {esParticular ? (
                                   <div
                                     style={{
@@ -3326,6 +2863,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                                   </div>
                                 ) : (
                                   <div
+                                    className="cg-valida"
                                     style={{
                                       ...estiloValidacionPedagogicaApp(
                                         validacionPedagogicaGrupo.estado
@@ -3375,8 +2913,8 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                                     return (
                                     <div
                                       key={`${nombreGrupo}-${alumno.alumno_id}`}
+                                      className="cg-alumno"
                                       style={{
-                                        ...agendaAlumnoLinea,
                                         minWidth: 0,
                                         display: 'grid',
                                         gridTemplateColumns: esVistaMovilApp
@@ -3415,7 +2953,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                                             textUnderlineOffset: 3,
                                           }}
                                         >
-                                          {alumno.alumno}
+                                          {nombreTablero(alumno.alumno)}
                                         </button>
                                         <p
                                           style={{
@@ -3505,25 +3043,20 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                                             width: '100%',
                                             gridColumn: '1 / -1',
                                             marginTop: 2,
-                                            padding: esVistaMovilApp ? 10 : 12,
-                                            borderRadius: 12,
-                                            border: '1px solid #fdba74',
-                                            background: '#fff7ed',
-                                            color: '#9a3412',
+                                            padding: 12,
+                                            borderRadius: 16,
+                                            background: '#fef4e2',
+                                            color: '#7a4200',
                                           }}
                                         >
-                                          <strong>
-                                            ⚠️ Revisión manual necesaria
-                                          </strong>
+                                          <strong>No encaja bien en este turno</strong>
 
                                           {buscandoAlternativasBaby ? (
                                             <p style={{ margin: '5px 0 0' }}>
                                               Buscando otros días y turnos compatibles
                                               de esta semana...
                                             </p>
-                                          ) : alternativasBabyLocales[
-                                              alumno.alumno_id
-                                            ]?.length > 0 ? (
+                                          ) : alternativasVigentes(alumno.alumno_id).length > 0 ? (
                                             <>
                                               <p
                                                 style={{
@@ -3531,41 +3064,41 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                                                   color: '#7c2d12',
                                                 }}
                                               >
-                                                Mítico recomienda consultar con la
-                                                familia alguno de estos cambios. No se
-                                                mueve al niño automáticamente.
+                                                Pregunta a la familia por uno de estos
+                                                turnos. No se mueve hasta que lo digas.
                                               </p>
 
+                                              {whatsappAlternativasBaby(alumno) && (
+                                                <a
+                                                  className="cg-boton is-whatsapp"
+                                                  style={{ marginBottom: 8 }}
+                                                  href={whatsappAlternativasBaby(alumno)}
+                                                  target="_blank"
+                                                  rel="noopener noreferrer"
+                                                >
+                                                  WhatsApp a la familia<IconoCg d="M5 12h14M13 6l6 6-6 6" />
+                                                </a>
+                                              )}
                                               <div
                                                 style={{
                                                   display: 'grid',
                                                   gap: 7,
                                                 }}
                                               >
-                                                {alternativasBabyLocales[
-                                                  alumno.alumno_id
-                                                ]
+                                                {alternativasVigentes(alumno.alumno_id)
                                                   .slice(0, 3)
                                                   .map((opcion) => (
                                                     <div
                                                       key={`${alumno.alumno_id}-${opcion.sesion_id}-${opcion.grupo_id || opcion.grupo}`}
                                                       style={{
                                                         padding: 9,
-                                                        borderRadius: 10,
+                                                        borderRadius: 13,
                                                         background: '#ffffff',
-                                                        border:
-                                                          '1px solid #fed7aa',
-                                                        color: '#431407',
+                                                        color: '#0f172a',
                                                       }}
                                                     >
                                                       <strong>
-                                                        {etiquetaDiaFechaAgenda(opcion.fecha)} ·{' '}
-                                                        {opcion.hora_inicio.slice(
-                                                          0,
-                                                          5
-                                                        )}
-                                                        –
-                                                        {opcion.hora_fin.slice(0, 5)}
+                                                        {etiquetaCorta(opcion.fecha, opcion.hora_inicio, opcion.hora_fin)}
                                                       </strong>
                                                       <div
                                                         style={{
@@ -3619,15 +3152,11 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                                                             opcion
                                                           )
                                                         }
-                                                        style={{
-                                                          ...botonPrincipal,
-                                                          marginTop: 8,
-                                                          width: '100%',
-                                                        }}
+                                                        className="cg-boton"
                                                       >
                                                         {moviendoAlumnoTurnoId === alumno.alumno_id
                                                           ? 'Moviendo…'
-                                                          : 'Padres OK · mover a este turno'}
+                                                          : 'La familia dice que sí: moverlo'}
                                                       </button>
                                                     </div>
                                                   ))}
@@ -3644,7 +3173,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                                               style={{
                                                 marginTop: 10,
                                                 paddingTop: 10,
-                                                borderTop: '1px dashed #fdba74',
+                                                borderTop: '1px solid #f3dcb0',
                                                 display: 'grid',
                                                 gap: 6,
                                               }}
@@ -3676,11 +3205,11 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                                                   !turnoManualPorAlumno[alumno.alumno_id]
                                                 }
                                                 onClick={() => void moverAlumnoTurnoManualBaby(alumno)}
-                                                style={{ ...botonSecundario, width: '100%' }}
+                                                className="cg-boton"
                                               >
                                                 {moviendoAlumnoTurnoId === alumno.alumno_id
                                                   ? 'Moviendo…'
-                                                  : 'Padres OK · mover a ese turno (decido yo)'}
+                                                  : 'La familia dice que sí: moverlo ahí'}
                                               </button>
                                             </div>
                                           )}
@@ -3731,18 +3260,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                                       <strong style={{ fontSize: 15 }}>CON JOSE</strong>
                                     </div>
                                   </div>
-                                ) : (
-                                  <div
-                                    style={{
-                                      ...avisoNeutral,
-                                      marginBottom: 10,
-                                      fontSize: 13,
-                                      fontWeight: 750,
-                                    }}
-                                  >
-                                    Primero revisa la composición y crea el grupo. Entrenador, apoyo y punto de encuentro se asignan después desde el grupo creado.
-                                  </div>
-                                )}
+                                ) : null}
 
                                 {necesitaDosEntrenadoresGrupoApp(
                                   alumnosGrupo
@@ -3860,18 +3378,8 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                                     </details>
                                   )}
 
-                                <details
-                                  style={{
-                                    ...avisoNeutral,
-                                    marginBottom: 10,
-                                  }}
-                                >
-                                  <summary
-                                    style={{
-                                      cursor: 'pointer',
-                                      fontWeight: 900,
-                                    }}
-                                  >
+                                <details className="cg-plegado">
+                                  <summary>
                                     Trabajo diario
                                   </summary>
                                   <label
@@ -3896,18 +3404,8 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                                   </label>
                                 </details>
 
-                                <details
-                                  style={{
-                                    ...avisoNeutral,
-                                    marginBottom: 10,
-                                  }}
-                                >
-                                  <summary
-                                    style={{
-                                      cursor: 'pointer',
-                                      fontWeight: 900,
-                                    }}
-                                  >
+                                <details className="cg-plegado">
+                                  <summary>
                                     Observaciones
                                   </summary>
                                   <label
@@ -3960,9 +3458,9 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                                       nombreGrupoVisible
                                     )
                                   }
-                                  style={botonPrincipal}
+                                  className="cg-boton"
                                 >
-                                  Crear grupo
+                                  Crear solo este grupo
                                 </button>
                               </article>
                             );
@@ -4499,7 +3997,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                                       grupo
                                     )
                                   }
-                                  style={botonPrincipal}
+                                  className="cg-boton is-principal"
                                 >
                                   Guardar trabajo y observaciones
                                 </button>
@@ -4988,7 +4486,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                                 Punto de encuentro
                                 <select
                                   value={grupo.punto_encuentro || ''}
-                                  onChange={(e) => {
+                                  onChange={async (e) => {
                                     const elegido = e.target.value;
                                     // Compartir punto solo si ya no hay libres, y avisando antes.
                                     const aviso = avisoCompartirPunto(
@@ -4999,7 +4497,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                                         grupo.punto_encuentro
                                       ).find((o) => o.punto === elegido)
                                     );
-                                    if (aviso && !window.confirm(aviso)) return;
+                                    if (aviso && !await preguntarApp(aviso)) return;
                                     void cambiarPuntoGrupoAgenda(grupo, elegido);
                                   }}
                                   style={selectCampo}

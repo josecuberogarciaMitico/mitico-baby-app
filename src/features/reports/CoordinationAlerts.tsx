@@ -1,3 +1,4 @@
+import { preguntarApp } from '../../components/dialogos';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TECHNICAL_LEVELS } from '../../core/levels/levelContract';
 import {
@@ -171,7 +172,7 @@ export function CoordinationAlerts(props: { onNivelCambiado?: () => void; soloLe
   async function accion(aviso: AvisoCoordinacion, tipo: 'confirmar' | 'deshacer' | 'visto' | 'subir') {
     setError('');
     if (aviso.tipo === 'candidato' && tipo === 'subir') {
-      if (!window.confirm(`¿Subir a ${aviso.alumno} a ${nombreNivel(aviso.siguiente)}?\n\nSe cambia el nivel de su ficha y el de sus próximos turnos.`)) return;
+      if (!await preguntarApp(`¿Subir a ${aviso.alumno} a ${nombreNivel(aviso.siguiente)}?\n\nSe cambia el nivel de su ficha y el de sus próximos turnos.`)) return;
       setOcupado(aviso.id);
       try {
         await subirNivelCandidato(aviso.alumnoId, aviso.siguiente);

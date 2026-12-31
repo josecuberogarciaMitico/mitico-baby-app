@@ -1,3 +1,4 @@
+import { avisarApp } from '../../components/dialogos';
 import React, { useEffect, useState } from 'react';
 import type { DetalleImportacionAltasApp } from '../../core/enrolment/enrolmentTypes';
 import { textoRecordatorioAltaTest, vistaEnvioAlta } from '../../core/enrolment/altasEnvio';
@@ -141,7 +142,7 @@ export function AdminEnrolmentScreen({ ctx }: AdminEnrolmentScreenProps) {
     const enlace = `${window.location.origin}${window.location.pathname}?test_nivel=${alta.token_publico}`;
     const url = whatsappDirectUrl(alta.telefono, textoRecordatorioAltaTest(alta.nombre_completo, enlace));
     if (!url) {
-      window.alert(`El teléfono de ${alta.nombre_completo} no vale para WhatsApp. Revísalo en su alta.`);
+      avisarApp(`El teléfono de ${alta.nombre_completo} no vale para WhatsApp. Revísalo en su alta.`);
       return;
     }
     window.open(url, '_blank');

@@ -135,7 +135,7 @@ export function enlaceElegirTurno(base: string, token: string) {
   return `${base.replace(/\/$/, '')}/?t=${uuidACorto(token)}`;
 }
 
-function etiquetaCorta(fecha: string, inicio: string, fin: string) {
+export function etiquetaCorta(fecha: string, inicio: string, fin: string) {
   const d = new Date(`${fecha}T12:00:00`);
   const dia = d.toLocaleDateString('es-ES', { weekday: 'long' });
   const f = d.toLocaleDateString('es-ES', { day: 'numeric', month: 'numeric' });
@@ -157,6 +157,22 @@ export function textoPropuestaFamilia(u: UnidadPlan, opciones: OpcionPlan[], enl
     (enlace
       ? `👉 Elegid aquí con un toque:\n${enlace}\n\n(Cualquier cosa que necesitéis me decís 🙂)`
       : `Contestadme con el número y os confirmo el grupo.\n\n(Cualquier cosa que necesitéis me decís 🙂)`)
+  );
+}
+
+export type TurnoFamilia = { fecha: string; hora_inicio: string; hora_fin: string };
+
+/** El mismo mensaje para un niño suelto (en espera, fuera de plazo o que no encaja). */
+export function textoCambioTurno(nombre: string, origen: TurnoFamilia, turnos: TurnoFamilia[]) {
+  const pila = String(nombre || '').trim().toLowerCase().split(/\s+/)[0] || '';
+  const lineas = turnos.map((t, i) => `${NUMEROS[i] || `${i + 1}.`} ${etiquetaCorta(t.fecha, t.hora_inicio, t.hora_fin)}`);
+  return (
+    `Hola familia 👋 Soy Jose de Mítico\n\n` +
+    `El ${etiquetaCorta(origen.fecha, origen.hora_inicio, origen.hora_fin)} no tenemos hueco en un grupo del nivel de ${pila.charAt(0).toUpperCase()}${pila.slice(1)}. ` +
+    (turnos.length === 1
+      ? `Os proponemos:\n\n${lineas[0].replace('1️⃣', '👉')}\n\n¿Os viene bien?`
+      : `Os proponemos:\n\n${lineas.join('\n')}\n\nContestadme con el número y os confirmo el grupo.`) +
+    `\n\n(Cualquier cosa que necesitéis me decís 🙂)`
   );
 }
 

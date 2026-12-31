@@ -511,12 +511,12 @@ export function VentanaAjustesTablero({ activa, titulo, onCerrar, children }: {
   return (
     <>
       <div ref={ref} className="gt-ajustes-cab">
-        <b>⚙ {titulo}</b>
-        <button type="button" onClick={onCerrar}>✕ Cerrar y volver al tablero</button>
+        <b>{titulo}</b>
+        <button type="button" onClick={onCerrar}>Volver a los grupos</button>
       </div>
-      {children}
+      <div className="gt-ajustes">{children}</div>
       <div className="gt-ajustes-pie">
-        <button type="button" onClick={onCerrar}>✕ Cerrar y volver al tablero</button>
+        <button type="button" onClick={onCerrar}>Volver a los grupos</button>
       </div>
     </>
   );

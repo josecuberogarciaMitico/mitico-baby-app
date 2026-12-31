@@ -1,3 +1,4 @@
+import { preguntarApp } from '../../components/dialogos';
 import { useState } from 'react';
 import type { AlumnoReporteEntrenador } from '../../core/sessions/operationalTypes';
 import type { AgendaGrupoSesionApp } from './agendaTypes';
@@ -92,7 +93,7 @@ export function useRepartoManualGrupoAgenda(
       return;
     }
 
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Guardar este reparto manual de niños para ${grupo.nombre_grupo}?`
     );
 

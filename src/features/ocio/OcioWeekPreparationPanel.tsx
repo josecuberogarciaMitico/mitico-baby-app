@@ -1,3 +1,4 @@
+import { avisarApp } from '../../components/dialogos';
 import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { botonOcio, filaOcio, tarjetaOcio } from './OcioUI';
 import type { OcioAlumnoApp, OcioGrupoApp, OcioPrepararResultadoApp } from './ocioTypes';
@@ -145,7 +146,7 @@ export function OcioWeekPreparationPanel({ ctx }: Props) {
         weeklyGroups.filter((group) => group.studentIds.length > 0)
       );
     } catch (error) {
-      window.alert(error instanceof Error ? error.message : 'La composición semanal no es válida.');
+      avisarApp(error instanceof Error ? error.message : 'La composición semanal no es válida.');
     }
   }
 

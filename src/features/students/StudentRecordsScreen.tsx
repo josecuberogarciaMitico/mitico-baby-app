@@ -1,3 +1,4 @@
+import { preguntarApp } from '../../components/dialogos';
 import React, { useState } from 'react';
 import { abrirFichaAlumno } from './studentFichaStore';
 import { buildMasterStudentProfile } from '../../core/students/masterStudent';
@@ -103,7 +104,7 @@ export function StudentRecordsScreen({ ctx }: StudentRecordsScreenProps) {
   async function pasarFichaAOcio(alumno: { alumno_id: string; alumno: string }) {
     try {
       const peticion = buildBabyToOcioRequest(alumno.alumno_id, pasarOcioTurno);
-      const confirmar = window.confirm(
+      const confirmar = await preguntarApp(
         `¿Pasar a ${alumno.alumno} a Ocio?\n\n` +
           `Turno fijo: ${peticion.p_dia_fijo} ${peticion.p_hora_inicio}-${peticion.p_hora_fin}.\n` +
           `Conserva su ficha, nivel e historial. Dejará de salir en «Alumnos Baby» y aparecerá en Ocio sin grupo: después colócalo en su grupo estable.`
@@ -1103,7 +1104,7 @@ export function StudentRecordsScreen({ ctx }: StudentRecordsScreenProps) {
                                     Number(sesionesRegistradas) > 0
                                       ? `\n\nOJO: tiene ${totalReportes} reportes y ${sesionesRegistradas} sesiones registradas que también se borrarán.`
                                       : '';
-                                  const seguir = window.confirm(
+                                  const seguir = await preguntarApp(
                                     `${registro.alumno} está en ${
                                       curso?.intensivo || registro.intensivo
                                     }. Al eliminar la ficha también sale de ese intensivo y, si vuelve, habrá que añadirla de nuevo.${historial}\n\n¿Continuar?`

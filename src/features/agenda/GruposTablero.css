@@ -87,10 +87,7 @@
   #agenda-sesion-trabajo .gt-menu.gt-ment button { padding-top: 11px !important; padding-bottom: 11px !important; }
   .gt-ment-buscar { height: 40px; font-size: 16px; }
 }
-/* Barra «Tablero / Ver como antes» y ventana de ajustes. */
-.gt-vista { display: inline-flex; border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden; }
-.gt-vista button { min-height: 0; border: 0; background: #fff; padding: 6px 10px; font: inherit; font-size: 12px; font-weight: 800; color: #475569; cursor: pointer; }
-.gt-vista button.is-activa { background: #1d4ed8; color: #fff; }
+/* Ventana de ajustes. */
 .gt-col.is-abierto { border-color: #1d4ed8; box-shadow: 0 0 0 3px rgba(29, 78, 216, .18); }
 .gt-ajustes-cab { margin: 16px 0 10px; padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 12px; scroll-margin-top: 12px; }
 .gt-ajustes-cab b { font-size: 14px; font-weight: 900; color: #1e3a8a; }
@@ -106,8 +103,7 @@
    en escritorio; en móvil se mantiene el mínimo de 44px para el dedo. */
 #agenda-sesion-trabajo .gt-mas { min-height: 0; height: 28px; padding-top: 2px !important; padding-bottom: 2px !important; }
 #agenda-sesion-trabajo .gt-menu button { min-height: 0; padding-top: 7px !important; padding-bottom: 7px !important; }
-#agenda-sesion-trabajo .gt-vista button { min-height: 0; padding-top: 6px !important; padding-bottom: 6px !important; }
-#agenda-sesion-trabajo .gt-pie button { min-height: 0; padding-top: 6px !important; padding-bottom: 6px !important; }
+#agenda-sesion-trabajo #agenda-sesion-trabajo .gt-pie button { min-height: 0; padding-top: 6px !important; padding-bottom: 6px !important; }
 #agenda-sesion-trabajo .gt-chip { min-height: 0 !important; height: 28px; padding-top: 0 !important; padding-bottom: 0 !important; border-radius: 999px !important; font-weight: 800 !important; }
 
 /* ---------- 19/11: cabecera de cifras, pasos y Paso 3 en lista ---------- */

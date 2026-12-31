@@ -1,3 +1,4 @@
+import { preguntarApp } from '../../components/dialogos';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { composicionDesdeFilas, copiarComposicionADia, diaEditable, type FilaGrupoDia } from './copiarComposicionDias';
 import {
@@ -211,12 +212,12 @@ export function GruposFijosIntensivo(props: Props) {
   // el grupo original se queda con al menos un niño.
   const puedeGrupoNuevo = (g: GrupoDelDia) => Boolean(props.grupoNuevo) && g.alumnos.length >= 2;
 
-  function grupoNuevoCon(nino: { alumno_id: string; alumno: string; nivel: string }, origen: GrupoDelDia) {
+  async function grupoNuevoCon(nino: { alumno_id: string; alumno: string; nivel: string }, origen: GrupoDelDia) {
     const crear = props.grupoNuevo;
     if (!crear) return;
     const { nombre, nivel } = grupoNuevoDelDia(gruposSel, nino.nivel || nivelNino(nino.alumno_id));
     if (
-      !window.confirm(
+      !await preguntarApp(
         `¿Crear «${nombre}» con ${nino.alumno}?\n\nSe crea sin publicar y sin entrenador. Los demás se quedan en ${origen.nombre_grupo}. Luego pasa a los otros niños con «Mover a…».`
       )
     )
@@ -240,12 +241,12 @@ export function GruposFijosIntensivo(props: Props) {
     });
   }
 
-  function ponerGruposDe(origen: Dia) {
+  async function ponerGruposDe(origen: Dia) {
     const destino = diaSel;
     const tiene = (grupos[destino.intensivo_dia_id] || []).length > 0;
     if (
       tiene &&
-      !window.confirm(
+      !await preguntarApp(
         `¿Cambiar los grupos del Día ${destino.numero_dia} por los del Día ${origen.numero_dia}?\n\nSe ponen los grupos nuevos y se quitan los de ahora. Si algo falla, se dejan como estaban.`
       )
     )

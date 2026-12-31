@@ -1,3 +1,4 @@
+import { preguntarApp } from '../components/dialogos';
 import { useCallback, useEffect, useState } from 'react';
 import {
   activarRegla,
@@ -184,8 +185,8 @@ export function WhatsAppPaco({ vista, onVista, onCerrar }: { vista: WaPacoVista;
                     <button
                       type="button"
                       className="peligro"
-                      onClick={() => {
-                        if (window.confirm(`¿Borrar esta regla?\n\n«${r.regla}»`)) void accion(() => borrarRegla(r.id), 'No se ha podido borrar.');
+                      onClick={async () => {
+                        if (await preguntarApp(`¿Borrar esta regla?\n\n«${r.regla}»`)) void accion(() => borrarRegla(r.id), 'No se ha podido borrar.');
                       }}
                     >
                       Borrar
@@ -211,8 +212,8 @@ export function WhatsAppPaco({ vista, onVista, onCerrar }: { vista: WaPacoVista;
                     <button
                       type="button"
                       className="peligro"
-                      onClick={() => {
-                        if (window.confirm('¿Borrar este ejemplo? Paco dejará de aprender de él.')) void accion(() => borrarEjemplo(ej.id), 'No se ha podido borrar.');
+                      onClick={async () => {
+                        if (await preguntarApp('¿Borrar este ejemplo? Paco dejará de aprender de él.')) void accion(() => borrarEjemplo(ej.id), 'No se ha podido borrar.');
                       }}
                     >
                       Borrar

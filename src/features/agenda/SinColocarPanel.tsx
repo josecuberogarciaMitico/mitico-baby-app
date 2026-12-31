@@ -1,3 +1,6 @@
+import { nombreNivel } from './BuscarSitio';
+import { nombreTablero } from './GruposTableroAgenda';
+import { preguntarApp } from '../../components/dialogos';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { parseTechnicalLevel } from '../../core/levels/levelContract';
@@ -429,7 +432,7 @@ export function SinColocarPanel(props: Props) {
   async function aplicarUna(u: UnidadPlan) {
     const o = opcionElegida(u);
     if (!o || props.soloLectura) return;
-    if (!window.confirm(textoConfirmacion(u, o))) return;
+    if (!await preguntarApp(textoConfirmacion(u, o))) return;
     setAplicando(u.clave);
     setError('');
     setMensaje('');
@@ -463,7 +466,7 @@ export function SinColocarPanel(props: Props) {
         return `• ${u.miembros.map((m) => m.alumno).join(' + ')} → ${o.colocaciones.map((c) => c.grupo.nombre).join(' / ')} (${etiquetaTurno(o.sesion)})`;
       })
       .join('\n');
-    if (!window.confirm(`Colocar en su MISMO turno (sin cambiar de día):\n\n${resumen}\n\n¿Confirmas?`)) return;
+    if (!await preguntarApp(`Colocar en su MISMO turno (sin cambiar de día):\n\n${resumen}\n\n¿Confirmas?`)) return;
     setAplicando('todas');
     setError('');
     setMensaje('');
@@ -549,10 +552,10 @@ export function SinColocarPanel(props: Props) {
               : prop?.estado === 'RECHAZADO'
               ? `✕ No pueden en esos turnos${prop.respondido_familia_at ? ' · lo han dicho ellos' : ''}`
               : prop?.estado === 'ENVIADO' || enviadoAqui
-              ? '📤 Propuesta enviada · esperando respuesta'
+              ? 'Propuesta enviada, esperando respuesta'
               : 'Familia: proponer otro turno'}
           </strong>
-          <span>{tel ? `📞 ${tel.replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3')}` : 'Sin teléfono en la ficha'}</span>
+          <span>{tel ? `Tel. ${tel.replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3')}` : 'Sin teléfono en la ficha'}</span>
         </div>
         {!props.soloLectura && !prop?.movido_at && prop?.estado !== 'ACEPTADO' && candidatos.length > 0 && (
           <div className="ag-cf-ofrecer">
@@ -583,7 +586,7 @@ export function SinColocarPanel(props: Props) {
           <div className="ag-cf-familia-botones">
             {tel && !prop?.movido_at && marcados.length > 0 && (
               <button type="button" className="ag-boton ag-boton--whatsapp" onClick={() => void enviarPropuesta(u)}>
-                {prop || enviadoAqui ? '📲 Reenviar WhatsApp' : '📲 WhatsApp con propuesta'}
+                {prop || enviadoAqui ? 'Reenviar WhatsApp' : 'WhatsApp a la familia'}
               </button>
             )}
             {tablaPropuestasLista &&
@@ -601,7 +604,7 @@ export function SinColocarPanel(props: Props) {
             )}
             {tablaPropuestasLista && prop && prop.estado !== 'ENVIADO' && !prop.movido_at && (
               <button type="button" className="ag-boton" onClick={() => void responderPropuesta(u, 'ENVIADO')}>
-                ↺ Deshacer respuesta
+                Deshacer respuesta
               </button>
             )}
           </div>
@@ -618,13 +621,13 @@ export function SinColocarPanel(props: Props) {
       <section className="ag-colocar ag-colocar--tabla" role="dialog" aria-label="Niños sin colocar" onClick={(e) => e.stopPropagation()}>
         <header className="ag-colocar-cabecera">
           <div>
-            <h3>📌 Niños sin colocar · {totalNinos}</h3>
+            <h3>Niños sin colocar: {totalNinos}</h3>
             <p>
               Propuesta según nivel, plazas, hermanos y fin de semana. Nada se mueve hasta que pulses «Colocar».
             </p>
           </div>
-          <button type="button" className="ag-trabajo-volver" onClick={props.onCerrar}>
-            ✕ Cerrar
+          <button type="button" className="hoja-cerrar" aria-label="Cerrar" onClick={props.onCerrar}>
+            ✕
           </button>
         </header>
 
@@ -633,12 +636,12 @@ export function SinColocarPanel(props: Props) {
             <strong>{conPropuesta}</strong> con propuesta · <strong>{plan.length - conPropuesta}</strong> para decidir tú
             {(esperandoRespuesta > 0 || aceptadas > 0) && (
               <>
-                {' '}· 📤 <strong>{esperandoRespuesta}</strong> esperando respuesta · ✓ <strong>{aceptadas}</strong> aceptan
+                {' '}· <strong>{esperandoRespuesta}</strong> esperando respuesta · <strong>{aceptadas}</strong> aceptan
               </>
             )}
           </span>
           <button type="button" className="ag-boton" onClick={() => void cargar()} disabled={cargando || Boolean(aplicando)}>
-            {cargando ? 'Cargando…' : '⟳ Actualizar'}
+            {cargando ? 'Cargando…' : 'Actualizar'}
           </button>
           {!props.soloLectura && familiasPorEnviar.length > 0 && (
             <button
@@ -647,14 +650,14 @@ export function SinColocarPanel(props: Props) {
               onClick={() => void enviarPropuesta(familiasPorEnviar[0])}
               title="Abre el WhatsApp de la siguiente familia con el mensaje escrito; pulsa Enviar y vuelve para la siguiente"
             >
-              📲 WhatsApp a la siguiente familia ({familiasPorEnviar.length} por enviar)
+              WhatsApp a la siguiente familia ({familiasPorEnviar.length} por enviar)
             </button>
           )}
-          {!props.soloLectura && (
+          {!props.soloLectura && aplicablesMismoTurno.length > 0 && (
             <button
               type="button"
               className="ag-boton ag-boton--principal"
-              disabled={!aplicablesMismoTurno.length || Boolean(aplicando)}
+              disabled={ Boolean(aplicando)}
               onClick={() => void aplicarTodasMismoTurno()}
               title="Solo las que encajan en su mismo turno; los cambios de día van uno a uno"
             >
@@ -686,19 +689,19 @@ export function SinColocarPanel(props: Props) {
             return (
               <div key={u.clave} className={`ag-cf${familia ? ' is-familia' : ''}`}>
                 <div className="ag-cf-quien">
-                  {familia && <span className="ag-cf-etiqueta">👨‍👧 Hermanos · van juntos</span>}
+                  {familia && <span className="ag-cf-etiqueta">Hermanos, van juntos</span>}
                   {u.miembros.map((m) => (
                     <div key={m.sesionAlumnoId} className="ag-cf-nombre">
-                      <strong>{m.alumno}</strong>
-                      <span>Nivel {parseTechnicalLevel(m.nivel).status === 'VALID' ? parseTechnicalLevel(m.nivel).level : 'SIN NIVEL'}</span>
+                      <strong>{nombreTablero(m.alumno)}</strong>
+                      <span>{parseTechnicalLevel(m.nivel).status === 'VALID' ? `Nivel ${nombreNivel(String(parseTechnicalLevel(m.nivel).level))}` : 'Sin nivel'}</span>
                     </div>
                   ))}
                   <span className="ag-cf-origen">
-                    Apuntado: {etiquetaTurno(u.origen)} · {u.origen.modalidad}
+                    Apuntado: {etiquetaTurno(u.origen)} · {nombreTablero(u.origen.modalidad)}
                   </span>
                   {u.hermanos.map((h) => (
                     <span key={h.alumno} className="ag-cf-hermano">
-                      👨‍👧 Hermano/a: {h.alumno}
+                      Hermano/a: {h.alumno}
                       {h.sesion ? ` · ${etiquetaTurno(h.sesion)}` : ''}
                       {h.colocado ? ' · ✓ colocado' : h.sinColocar ? ' · sin colocar' : ''}
                     </span>
@@ -760,7 +763,7 @@ export function SinColocarPanel(props: Props) {
                           {u.opciones.slice(0, 8).map((op) => (
                             <option key={op.clave} value={op.clave}>
                               {ETIQUETA_ESTADO[op.estado]} · {op.mismoTurno ? 'Su turno' : etiquetaTurno(op.sesion)} ·{' '}
-                              {op.familia ? '👨‍👧 Toda la familia · ' : ''}
+                              {op.familia ? 'Toda la familia · ' : ''}
                               {op.colocaciones.map((c) => `${op.familia ? `${c.alumno.alumno.split(' ')[0]} ` : ''}${c.grupo.nombre} ${c.totalFinal}/${c.maximo}`).join(' / ')}
                             </option>
                           ))}

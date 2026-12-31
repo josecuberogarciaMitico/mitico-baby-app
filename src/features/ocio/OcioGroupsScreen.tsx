@@ -1,3 +1,4 @@
+import { preguntarApp } from '../../components/dialogos';
 import React, { useState } from 'react';
 import { botonOcio, selectOcio, tarjetaOcio } from './OcioUI';
 import type { OcioAlumnoApp, OcioGrupoApp } from './ocioTypes';
@@ -153,7 +154,7 @@ export function OcioGroupsScreen({ ctx }: OcioGroupsScreenProps) {
         startTime: turno.horaInicio,
         endTime: turno.horaFin,
       });
-      const confirmar = window.confirm(
+      const confirmar = await preguntarApp(
         `¿Pasar a ${peticion.p_nombre_completo} a Ocio?\n\n` +
           `Se usa su ficha actual (conserva nivel, fecha de nacimiento e historial). ` +
           `Turno fijo: ${peticion.p_dia_fijo} ${peticion.p_hora_inicio || ''}-${peticion.p_hora_fin || ''}.\n` +
@@ -269,7 +270,7 @@ export function OcioGroupsScreen({ ctx }: OcioGroupsScreenProps) {
     }`;
   }
 
-  function moverAlumnoPermanente(
+  async function moverAlumnoPermanente(
     alumno: OcioAlumnoApp,
     grupoOrigen: OcioGrupoApp,
     grupoDestinoId: string
@@ -280,7 +281,7 @@ export function OcioGroupsScreen({ ctx }: OcioGroupsScreenProps) {
     );
     if (!destino) return;
 
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Mover permanentemente a ${alumno.alumno} de ${grupoOrigen.nombre_grupo} a ${destino.nombre_grupo}?\n\nEste cambio modifica su grupo estable y se mantendrá para las próximas semanas.`
     );
     if (!confirmar) return;
@@ -288,7 +289,7 @@ export function OcioGroupsScreen({ ctx }: OcioGroupsScreenProps) {
     void asignarAlumnoGrupoOcio(alumno.alumno_id, destino.grupo_id);
   }
 
-  function asignarPendiente(
+  async function asignarPendiente(
     alumno: OcioAlumnoApp,
     grupoDestinoId: string
   ) {
@@ -297,7 +298,7 @@ export function OcioGroupsScreen({ ctx }: OcioGroupsScreenProps) {
       (grupo) => grupo.grupo_id === grupoDestinoId
     );
     if (!destino) return;
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Asignar permanentemente a ${alumno.alumno} a ${destino.nombre_grupo}?`
     );
     if (!confirmar) return;

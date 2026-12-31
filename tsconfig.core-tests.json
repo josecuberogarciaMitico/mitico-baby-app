@@ -42,6 +42,7 @@
     "src/services/auth/authContract.ts",
     "src/services/auth/authTypes.ts",
     "tests/core/**/*.ts",
+    "tests/components/**/*.ts",
     "tests/features/**/*.ts",
     "tests/services/aimharder/**/*.ts",
     "tests/services/imports/**/*.ts",

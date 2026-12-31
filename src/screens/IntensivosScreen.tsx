@@ -1,3 +1,4 @@
+import { avisarApp, preguntarApp } from '../components/dialogos';
 import React from 'react';
 import { InformesFamiliaIntensivo } from '../features/informesFamilia/InformesFamiliaIntensivo';
 import { GruposFijosIntensivo } from '../features/intensivos/GruposFijosIntensivo';
@@ -116,11 +117,11 @@ export function PantallaIntensivos(ctx: any) {
       }
       const nota = bloqueados.length ? `\n\nNo se tocan (ya publicados o con entrenador): ${bloqueados.join(', ')}.` : '';
       if (aCopiar.length === 0) {
-        window.alert(`Los días siguientes ya tienen la misma composición que el Día ${origen.numero_dia}.${nota}`);
+        await avisarApp(`Los días siguientes ya tienen la misma composición que el Día ${origen.numero_dia}.${nota}`);
         return;
       }
       const lista = aCopiar.map((dia) => `Día ${dia.numero_dia}`).join(', ');
-      if (!window.confirm(`¿Poner en ${lista} los mismos grupos y niños que el Día ${origen.numero_dia}?\n\nSus grupos actuales se sustituyen. El Trabajo diario y las Observaciones se regeneran al abrir cada jornada.${nota}`)) return;
+      if (!await preguntarApp(`¿Poner en ${lista} los mismos grupos y niños que el Día ${origen.numero_dia}?\n\nSus grupos actuales se sustituyen. El Trabajo diario y las Observaciones se regeneran al abrir cada jornada.${nota}`)) return;
       for (const dia of aCopiar) {
         await copiarComposicionADia(dia.intensivo_dia_id, composicion, {
           leerDia,
@@ -3461,7 +3462,7 @@ export function PantallaIntensivos(ctx: any) {
                         const confirmarTodos = async () => {
                           const conPropuesta = sinConfirmar.filter((r: any) => r.nivel_final_confirmado_id || r.nivel_final_propuesto_id || r.nivel_mas_alto_id);
                           if (!conPropuesta.length) return;
-                          if (!window.confirm(`¿Confirmar el nivel propuesto de ${conPropuesta.length} niño${conPropuesta.length === 1 ? '' : 's'} y marcarlos como revisados?`)) return;
+                          if (!await preguntarApp(`¿Confirmar el nivel propuesto de ${conPropuesta.length} niño${conPropuesta.length === 1 ? '' : 's'} y marcarlos como revisados?`)) return;
                           ctx.setCargando(true);
                           ctx.setError('');
                           try {

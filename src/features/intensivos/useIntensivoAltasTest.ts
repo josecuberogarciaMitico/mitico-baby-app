@@ -1,3 +1,4 @@
+import { preguntarApp } from '../../components/dialogos';
 import { useEffect, useRef, useState } from 'react';
 import type { VolcadoAlumnoIntensivoApp } from './intensiveTypes';
 
@@ -208,7 +209,7 @@ export function useIntensivoAltasTest({
   async function crearAltasTestIntensivo(nombres: string[]) {
     const aptos = nombres.filter(puedeCrearAlta);
     if (aptos.length === 0) return;
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       aptos.length === 1
         ? `¿Crear el Alta/Test de ${aptos[0]} (Intensivos)?`
         : `¿Crear ${aptos.length} Altas/Test de Intensivos con los datos de AimHarder?`

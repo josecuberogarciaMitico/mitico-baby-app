@@ -1,3 +1,4 @@
+import { preguntarApp } from '../../components/dialogos';
 import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { dejarCanceladoAimHarder, dejarRepetidoSemana, quitarCanceladoAimHarder, quitarRepetidoSemana } from '../../services/aimharder/canceladosAimHarderService';
@@ -197,9 +198,9 @@ export function PanelPaco({ datos, trabajo, sinTest = [], abierto, cierre, carga
       return texto;
     });
 
-  function quitarRepetido(n: NinoRepetido, t: TurnoRepetido) {
+  async function quitarRepetido(n: NinoRepetido, t: TurnoRepetido) {
     const turno = tituloTurno({ fecha: t.fecha, hora: t.hora_inicio, modalidad: t.modalidad });
-    if (!window.confirm(`¿Quitar a ${n.alumno} de ${turno}${t.grupo ? ` (y de ${t.grupo})` : ''}?\n\nQuítale también esa reserva en AimHarder: si no, volverá a salir.`)) return;
+    if (!await preguntarApp(`¿Quitar a ${n.alumno} de ${turno}${t.grupo ? ` (y de ${t.grupo})` : ''}?\n\nQuítale también esa reserva en AimHarder: si no, volverá a salir.`)) return;
     void hacer(async () => {
       await quitarRepetidoSemana(t.sesion_alumno_id);
       return `${n.alumno} quitado de ${turno}. Quítale también esa reserva en AimHarder.`;
@@ -334,7 +335,7 @@ export function PanelPaco({ datos, trabajo, sinTest = [], abierto, cierre, carga
               type="button"
               className="ppl-quitar ppl-todos"
               disabled={ocupado}
-              onClick={() => window.confirm(`¿Quitar a los ${quitables.length} niños que han cancelado y siguen en su turno?`) && void quitar(quitables)}
+              onClick={async () => await preguntarApp(`¿Quitar a los ${quitables.length} niños que han cancelado y siguen en su turno?`) && void quitar(quitables)}
             >
               Quitar a los {quitables.length} que siguen en su turno
             </button>

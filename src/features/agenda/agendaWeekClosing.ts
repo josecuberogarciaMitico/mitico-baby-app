@@ -1,3 +1,4 @@
+import { avisarApp, preguntarApp } from '../../components/dialogos';
 import { GROUP_OPERATION_RPC } from '../../core/groups/groupOperations';
 
 /**
@@ -106,11 +107,11 @@ export async function closeWeekPublishingGroups(deps: {
   runFunction: (name: string, body: object) => Promise<unknown>;
   sendClosingPush: () => Promise<ClosingPushResult>;
   reload: () => Promise<void>;
-  confirm?: (message: string) => boolean;
+  confirm?: (message: string) => boolean | Promise<boolean>;
   notify?: (message: string) => void;
 }) {
-  const confirm = deps.confirm || ((message: string) => window.confirm(message));
-  const notify = deps.notify || ((message: string) => window.alert(message));
+  const confirm = deps.confirm || ((message: string) => preguntarApp(message));
+  const notify = deps.notify || ((message: string) => avisarApp(message));
 
   try {
     const weekEnd = addDaysIso(deps.weekStart, 6);
@@ -127,7 +128,7 @@ export async function closeWeekPublishingGroups(deps: {
       : [];
     const plan = planWeekClosing(groups);
 
-    const ok = confirm(
+    const ok = await confirm(
       `¿Cerrar la semana ${deps.weekLabel} y avisar a los entrenadores?\n\n` +
         `• Se publicarán ahora ${plan.toPublish.length} grupo(s) que están listos.\n` +
         `• Ya publicados: ${plan.alreadyPublished.length}.\n` +

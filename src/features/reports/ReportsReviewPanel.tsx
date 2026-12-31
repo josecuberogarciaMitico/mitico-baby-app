@@ -1,3 +1,4 @@
+import { preguntarApp } from '../../components/dialogos';
 import React from 'react';
 import { nombreHabilidad } from '../../core/reports/skillNotes';
 import {
@@ -94,7 +95,7 @@ function EditorReporte({ fila, alGuardar, alCancelar }: { fila: ReporteCoordinac
 
   async function guardar() {
     if (!fila.reporte_id || guardando) return;
-    if (!window.confirm(`¿Guardar los cambios en el reporte de ${fila.alumno}?`)) return;
+    if (!await preguntarApp(`¿Guardar los cambios en el reporte de ${fila.alumno}?`)) return;
     setGuardando(true);
     setError('');
     try {

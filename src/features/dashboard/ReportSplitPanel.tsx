@@ -1,3 +1,4 @@
+import { preguntarApp } from '../../components/dialogos';
 import React from 'react';
 import { contarRepartoReportes, nombreCortoEntrenador } from './reportSplitLogic';
 import { resumenDestinos, ultimoRepartoGrupo, type MensajeEnviado } from '../trainers/mensajesEntrenadorLogic';
@@ -118,7 +119,7 @@ export function ReportSplitPanel({ grupo, consultarSupabase, ejecutarFuncion }: 
 
   async function pedirQueLoRepartan() {
     const nombres = entrenadores.map((e) => e.nombre).join(' y ');
-    if (!window.confirm(`¿Mandar a ${nombres} que se repartan los reportes?\n\nCada uno marcará sus niños y dará OK una sola vez. Tú lo puedes seguir cambiando aquí.`)) return;
+    if (!await preguntarApp(`¿Mandar a ${nombres} que se repartan los reportes?\n\nCada uno marcará sus niños y dará OK una sola vez. Tú lo puedes seguir cambiando aquí.`)) return;
     setEnviando(true);
     setError('');
     try {

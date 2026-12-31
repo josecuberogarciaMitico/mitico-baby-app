@@ -1,3 +1,4 @@
+import { pedirTextoApp, preguntarApp } from '../../components/dialogos';
 import React from 'react';
 import { cargarReportesCoordinacion, type ReporteCoordinacion } from '../../services/reports/coordinationReportsService';
 import {
@@ -233,7 +234,7 @@ export function CalidadReportesPanel({ esVistaMovilApp, soloLectura = false }: {
   const equipo = React.useMemo(() => notaEquipoDe(resultado), [resultado]);
 
   async function devolver(reporteId: string, alumno: string) {
-    const motivo = window.prompt(`Devolver el reporte de ${alumno} al entrenador.\n\n¿Qué le dices? (lo verá al abrir la app)`, MOTIVO_POR_DEFECTO);
+    const motivo = await pedirTextoApp(`Devolver el reporte de ${alumno} al entrenador.\n\n¿Qué le dices? (lo verá al abrir la app)`, MOTIVO_POR_DEFECTO);
     if (motivo === null) return;
     setAviso('');
     try {
@@ -246,7 +247,7 @@ export function CalidadReportesPanel({ esVistaMovilApp, soloLectura = false }: {
   }
 
   async function anular(reporteId: string) {
-    if (!window.confirm('¿Anular la devolución? Al entrenador le dejará de salir.')) return;
+    if (!await preguntarApp('¿Anular la devolución? Al entrenador le dejará de salir.')) return;
     try {
       await anularDevolucion(reporteId);
       cargarDevoluciones();

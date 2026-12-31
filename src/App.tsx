@@ -1,3 +1,4 @@
+import { avisarApp, pedirTextoApp, preguntarApp } from './components/dialogos';
 import React, { useEffect, useRef, useState } from 'react';
 import { sinAcentosMinusculas as textoSinAcentosGrupoApp } from './core/text/normalizeText';
 
@@ -3179,7 +3180,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
       : '';
 
     if (
-      !window.confirm(
+      !await preguntarApp(
         `¿Añadir a ${alta.nombre_completo} a ${destino} con nivel ${
           alta.nivel_validado || '-'
         }?${identidadTexto}`
@@ -3244,7 +3245,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
       `Se borrarán el test, teléfono, respuestas y enlace público.\n` +
       `Esta acción no se puede deshacer.`;
 
-    if (!window.confirm(mensaje)) return;
+    if (!await preguntarApp(mensaje)) return;
 
     setError('');
 
@@ -3268,7 +3269,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
   // Si el servidor aún no tiene quitar_alta_test_app, se borra como antes.
   async function quitarAltaTestApp(alta: AltaNivelInicialApp) {
     if (
-      !window.confirm(
+      !await preguntarApp(
         `¿Borrar a ${alta.nombre_completo} de Altas / Test?\n\n` +
           `Desaparece de la lista y no se volverá a crear sola aunque siga en un listado.`
       )
@@ -3294,7 +3295,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
   ) {
     if (alta.estado !== 'ANADIDO') return;
 
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Borrar el registro temporal de ${alta.nombre_completo}?\n\n` +
         `La ficha del alumno y los datos ya incorporados a ${alta.modalidad} ` +
         `no se eliminarán. Solo desaparecerá este registro de Administración/Test.`
@@ -3640,7 +3641,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
           })
           .join('\n');
 
-        const continuar = window.confirm(
+        const continuar = await preguntarApp(
           `⚠️ Posible alumno ya existente\n\n${lineas}\n\n` +
             `Revisa antes de crear otro test. Si realmente es otro niño, ` +
             `puedes continuar igualmente.\n\n¿Crear este test de todas formas?`
@@ -3717,9 +3718,9 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
     const enlace = enlacePublicoAltaNivel(alta);
     try {
       await navigator.clipboard.writeText(enlace);
-      alert('Enlace del test copiado.');
+      await avisarApp('Enlace del test copiado.');
     } catch {
-      window.prompt('Copia este enlace:', enlace);
+      await pedirTextoApp('Copia este enlace:', enlace);
     }
   }
 
@@ -3770,7 +3771,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
       return;
     }
     const nivel = nivelValidado.level;
-    if (!window.confirm(`¿Validar a ${alta.nombre_completo} con nivel ${nivel}?`)) return;
+    if (!await preguntarApp(`¿Validar a ${alta.nombre_completo} con nivel ${nivel}?`)) return;
 
     setError('');
     try {
@@ -3786,7 +3787,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
 
   async function descartarAltaNivelInicial(alta: AltaNivelInicialApp) {
     if (!esCoordinadorJefeApp) return;
-    if (!window.confirm(`¿Descartar la solicitud de ${alta.nombre_completo}?`)) return;
+    if (!await preguntarApp(`¿Descartar la solicitud de ${alta.nombre_completo}?`)) return;
 
     setError('');
     try {
@@ -4006,7 +4007,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
   }
 
   async function publicarGrupo(grupoId: string) {
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       '¿Seguro que quieres PUBLICAR este grupo? El entrenador podrá verlo como grupo publicado.'
     );
 
@@ -4036,7 +4037,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
   }
 
   async function publicarGruposTurnoAgenda(grupos: GrupoParaPublicar[]) {
-    if (!window.confirm(preguntaPublicarTurno(grupos))) return;
+    if (!await preguntarApp(preguntaPublicarTurno(grupos))) return;
 
     setCargando(true);
     setError('');
@@ -4061,7 +4062,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
   }
 
   async function despublicarGrupo(grupoId: string) {
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       '¿Seguro que quieres DESPUBLICAR este grupo? Dejará de aparecer como publicado.'
     );
 
@@ -4093,7 +4094,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
     grupoId: string,
     entrenadorId: string
   ) {
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       '¿Confirmas que este entrenador ha visto y acepta el grupo?'
     );
 
@@ -4257,7 +4258,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
     const nivelReporte: TechnicalLevel = envio.nivel;
     const observacionUtil = formReporte.observaciones.trim();
 
-    const confirmar = window.confirm(`¿Guardar reporte de ${alumno.alumno}?`);
+    const confirmar = await preguntarApp(`¿Guardar reporte de ${alumno.alumno}?`);
 
     if (!confirmar) return;
 
@@ -4631,7 +4632,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
   }
 
   async function borrarAlumnoBase(alumno: AlumnoResumen) {
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Borrar definitivamente la ficha de ${alumno.alumno}?\n\nEsto borra al alumno de listados, grupos, reportes e intensivos de prueba. No se puede deshacer.`
     );
 
@@ -4928,7 +4929,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
   async function guardarAlumnoOcio() {
     const nombre = ocioNombre.trim().toUpperCase();
     if (!nombre) {
-      alert('Pon el nombre del alumno de Ocio.');
+      await avisarApp('Pon el nombre del alumno de Ocio.');
       return;
     }
     setCargando(true);
@@ -4973,7 +4974,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
   async function eliminarAlumnoOcio(alumno: OcioAlumnoApp) {
     // «Eliminar» borra la ficha completa, igual que en Baby e Intensivos
     // (antes solo lo sacaba de Ocio y la ficha seguía existiendo).
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Borrar definitivamente la ficha de ${alumno.alumno}?\n\nSe borra de Ocio, Baby e Intensivos, con sus grupos, reportes y asistencias. No se puede deshacer.`
     );
     if (!confirmar) return;
@@ -4996,7 +4997,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
 
   async function importarOcioAimharder() {
     if (!textoImportarOcio.trim()) {
-      alert('Pega el listado de Aimharder de Ocio.');
+      await avisarApp('Pega el listado de Aimharder de Ocio.');
       return;
     }
     setCargando(true);
@@ -5359,7 +5360,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
     alumno: OcioAlumnoApp,
     grupo: OcioGrupoApp
   ) {
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Asignar a ${alumno.alumno} a ${grupo.nombre_grupo}?`
     );
     if (!confirmar) return;
@@ -5497,7 +5498,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
       textoSinAcentosGrupoApp(grupo.dia_semana || '') !==
       textoSinAcentosGrupoApp(ocioTurnoVista);
 
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `${nombre} · ${nivel}\n${grupo.dia_semana} ${horaCorta(
         grupo.hora_inicio
       )}-${horaCorta(grupo.hora_fin)} · ${grupo.nombre_grupo}\n${
@@ -5721,7 +5722,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
     const alumnosTurno = alumnosTurnoOcio(ocioTurnoVista);
 
     if (alumnosTurno.length === 0) {
-      alert(`No hay alumnos de Ocio cargados para ${ocioTurnoVista}.`);
+      avisarApp(`No hay alumnos de Ocio cargados para ${ocioTurnoVista}.`);
       return;
     }
 
@@ -5732,7 +5733,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
         )
     );
     if (alumnosSinNivelValido.length > 0) {
-      alert(
+      avisarApp(
         `No se puede generar la propuesta: revisa el nivel individual de ${alumnosSinNivelValido
           .map((alumno) => alumno.alumno)
           .join(', ')}.`
@@ -5748,7 +5749,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
     );
 
     if (gruposExistentes.length > 0) {
-      alert(
+      avisarApp(
         `Ya existen ${gruposExistentes.length} grupos estables para ${ocioTurnoVista}. Para evitar duplicados, gestiona esos grupos o elimínalos antes de generar una estructura inicial nueva.`
       );
       return;
@@ -5838,7 +5839,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
       // Mantener la frontera Pequeña / Grande para no crear mezclas técnicas
       // accidentales. El coordinador sigue pudiendo mover dentro de la misma pista.
       if (origen.pista !== destino.pista) {
-        alert(
+        avisarApp(
           'Para seguridad, el recomendador no permite mover automáticamente entre pista pequeña y grande. Si necesitas una excepción, edita después el grupo estable.'
         );
         return actuales;
@@ -5940,7 +5941,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
         (item) => item.propuesta_id === propuestaId
       );
       if (!grupo || grupo.alumnoIds.length > 0) {
-        alert('Mueve primero los alumnos de este grupo antes de eliminarlo.');
+        avisarApp('Mueve primero los alumnos de este grupo antes de eliminarlo.');
         return actuales;
       }
 
@@ -5955,7 +5956,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
 
     const invalidos = ocioPropuestaGrupos.filter((grupo) => grupo.aviso);
     if (invalidos.length > 0) {
-      alert(
+      await avisarApp(
         'Hay grupos con ratio no válido. Revisa la propuesta antes de crear los grupos estables.'
       );
       return;
@@ -5969,7 +5970,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
     );
 
     if (gruposExistentes.length > 0) {
-      alert(
+      await avisarApp(
         'Ya hay grupos estables en este turno. Se ha cancelado la creación para evitar duplicados.'
       );
       return;
@@ -5980,7 +5981,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
       0
     );
 
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `Crear ${ocioPropuestaGrupos.length} grupos estables de ${ocioTurnoVista} con ${totalAlumnos} alumnos?\n\nPodrás seguir editando puntos y alumnos después.`
     );
     if (!confirmar) return;
@@ -6034,7 +6035,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
         block: 'start',
       });
 
-      alert('Grupos estables creados correctamente.');
+      await avisarApp('Grupos estables creados correctamente.');
     } catch (err) {
       // Rollback funcional: si algo falla durante la creación inicial,
       // eliminamos únicamente los grupos NUEVOS creados en esta operación.
@@ -6056,7 +6057,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
           ? `No se pudo crear la propuesta completa: ${err.message}`
           : 'No se pudo crear la propuesta completa.'
       );
-      alert(
+      await avisarApp(
         'La creación no se completó. He intentado revertir únicamente los grupos nuevos de esta operación. Revisa la pantalla antes de repetir.'
       );
     } finally {
@@ -6157,7 +6158,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
 
   async function guardarGrupoOcio() {
     if (!ocioGrupoForm.nombre.trim()) {
-      alert('Pon un nombre al grupo estable de Ocio.');
+      await avisarApp('Pon un nombre al grupo estable de Ocio.');
       return;
     }
     setCargando(true);
@@ -6224,7 +6225,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
   }
 
   async function eliminarGrupoOcio(grupo: OcioGrupoApp) {
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Eliminar ${grupo.nombre_grupo}? Se quitarán sus alumnos del grupo estable.`
     );
     if (!confirmar) return;
@@ -6331,9 +6332,9 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
 
     try {
       await navigator.clipboard.writeText(whatsappPreview.texto);
-      alert('WhatsApp copiado. Revisa que lo pegas en el grupo correcto.');
+      await avisarApp('WhatsApp copiado. Revisa que lo pegas en el grupo correcto.');
     } catch {
-      window.prompt('Copia este WhatsApp:', whatsappPreview.texto);
+      await pedirTextoApp('Copia este WhatsApp:', whatsappPreview.texto);
     }
   }
 
@@ -6824,7 +6825,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
     );
     const errorValidacion = validarBorradorDisponibilidadEditor(normalizado);
     if (errorValidacion) {
-      alert(errorValidacion);
+      await avisarApp(errorValidacion);
       return false;
     }
 
@@ -6863,7 +6864,7 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
       const mensaje =
         err instanceof Error ? err.message : 'No se pudo guardar el borrador.';
       setMensajeDisponibilidadEditor(`Error: ${mensaje}`);
-      alert(
+      await avisarApp(
         `${mensaje}
 
 Comprueba tu conexión y que sigues con la sesión iniciada.`
@@ -6881,11 +6882,11 @@ Comprueba tu conexión y que sigues con la sesión iniciada.`
       borradorDisponibilidadEditor
     );
     if (errorValidacion) {
-      alert(errorValidacion);
+      await avisarApp(errorValidacion);
       return;
     }
 
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Publicar la disponibilidad de la semana ${rangoSemanaAgenda(
         borradorDisponibilidadEditor.semana_inicio
       )}?
@@ -6952,7 +6953,7 @@ La Vista entrenador recibirá esta publicación inmediatamente.${
       );
       setVistaPreviaDisponibilidadEditor(false);
       await cargarDisponibilidad();
-      alert(
+      await avisarApp(
         resumenPush
           ? `Disponibilidad publicada. Avisos push enviados: ${Number(
               resumenPush.sent || 0
@@ -6965,7 +6966,7 @@ La Vista entrenador recibirá esta publicación inmediatamente.${
       const mensaje =
         err instanceof Error ? err.message : 'No se pudo publicar la semana.';
       setMensajeDisponibilidadEditor(`Error publicando: ${mensaje}`);
-      alert(mensaje);
+      await avisarApp(mensaje);
     } finally {
       setPublicandoDisponibilidadEditor(false);
     }
@@ -6981,7 +6982,7 @@ La Vista entrenador recibirá esta publicación inmediatamente.${
     }
 
     const semanaInicio = borradorDisponibilidadEditor.semana_inicio;
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Retirar completamente la disponibilidad de la semana ${rangoSemanaAgenda(
         semanaInicio
       )}?
@@ -6993,7 +6994,7 @@ NO se borrarán grupos, reportes, asistencia ni cobros.`
 
     if (!confirmar) return;
 
-    const confirmarFinal = window.confirm(
+    const confirmarFinal = await preguntarApp(
       'Confirmación final: esta acción elimina la publicación, sus turnos y las respuestas recibidas. ¿Continuar?'
     );
 
@@ -7028,7 +7029,7 @@ NO se borrarán grupos, reportes, asistencia ni cobros.`
 
       await cargarDisponibilidad(semanaInicio);
 
-      alert(
+      await avisarApp(
         'Disponibilidad retirada. Los entrenadores ya no verán esa publicación.'
       );
     } catch (err) {
@@ -7037,15 +7038,15 @@ NO se borrarán grupos, reportes, asistencia ni cobros.`
           ? err.message
           : 'No se pudo retirar la disponibilidad.';
       setMensajeDisponibilidadEditor(`Error retirando: ${mensaje}`);
-      alert(mensaje);
+      await avisarApp(mensaje);
     } finally {
       setRetirandoDisponibilidadEditor(false);
     }
   }
 
-  function restaurarPlantillaDisponibilidadEditor() {
+  async function restaurarPlantillaDisponibilidadEditor() {
     if (!semanaAgendaActiva) return;
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       '¿Restaurar la plantilla habitual? Se perderán los cambios no guardados de esta semana.'
     );
     if (!confirmar) return;
@@ -7889,7 +7890,7 @@ NO se borrarán grupos, reportes, asistencia ni cobros.`
   async function deshacerPreparacionOcio(
     resultado: OcioPrepararResultadoApp
   ) {
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿DESHACER la preparación de Ocio del ${formatearFecha(
         resultado.fecha
       )} · ${horaCorta(resultado.hora_inicio)}–${horaCorta(
@@ -7954,7 +7955,7 @@ NO se borrarán grupos, reportes, asistencia ni cobros.`
       )
     ).size;
 
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Preparar ${dia}?\n\n` +
         `${gruposConAlumnos.length} grupos · ${totalAlumnosEsperados} alumnos.\n\n` +
         `Se sustituirá únicamente el Ocio anterior de ese día y turno.`
@@ -8157,7 +8158,7 @@ NO se borrarán grupos, reportes, asistencia ni cobros.`
 
   async function guardarCambioPuntualOcio() {
     if (!ocioCambioForm.diaDestino) {
-      alert('Selecciona el día solicitado por la familia.');
+      await avisarApp('Selecciona el día solicitado por la familia.');
       return;
     }
 
@@ -8174,7 +8175,7 @@ NO se borrarán grupos, reportes, asistencia ni cobros.`
         reason: ocioCambioForm.motivo,
       });
     } catch (errorValidacion) {
-      alert(
+      await avisarApp(
         errorValidacion instanceof Error
           ? errorValidacion.message
           : 'El cambio puntual no es válido.'
@@ -8206,7 +8207,7 @@ NO se borrarán grupos, reportes, asistencia ni cobros.`
   }
 
   async function eliminarCambioPuntualOcio(cambio: OcioCambioPuntualApp) {
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Eliminar el cambio puntual de ${cambio.alumno}?`
     );
     if (!confirmar) return;
@@ -8387,7 +8388,7 @@ NO se borrarán grupos, reportes, asistencia ni cobros.`
     }
 
     if (
-      !window.confirm(
+      !await preguntarApp(
         `¿Crear acceso de ${rolUsuarioTextoApp(rol)} para ${nombre}?\n\nSe enviará una invitación a ${email}.`
       )
     ) {
@@ -8418,7 +8419,7 @@ NO se borrarán grupos, reportes, asistencia ni cobros.`
       setMostrarAltaUsuarioOperativo(false);
       await cargarUsuariosOperativos();
 
-      window.alert(resultadoCrear?.message || `Invitación enviada a ${email}.`);
+      await avisarApp(resultadoCrear?.message || `Invitación enviada a ${email}.`);
     } catch (err) {
       setError(
         err instanceof Error
@@ -8447,7 +8448,7 @@ NO se borrarán grupos, reportes, asistencia ni cobros.`
       enviar_recuperacion: `¿Enviar recuperación de contraseña a ${usuario.email}?`,
     };
 
-    if (!window.confirm(textos[accion])) return;
+    if (!await preguntarApp(textos[accion])) return;
 
     setGestionandoUsuarioOperativoId(usuario.id);
     setError('');
@@ -8466,11 +8467,11 @@ NO se borrarán grupos, reportes, asistencia ni cobros.`
       await cargarUsuariosOperativos();
 
       if (accion === 'reenviar_invitacion') {
-        window.alert(`Invitación reenviada a ${usuario.email}.`);
+        await avisarApp(`Invitación reenviada a ${usuario.email}.`);
       }
 
       if (accion === 'enviar_recuperacion') {
-        window.alert(`Recuperación enviada a ${usuario.email}.`);
+        await avisarApp(`Recuperación enviada a ${usuario.email}.`);
       }
     } catch (err) {
       setError(
@@ -8578,7 +8579,7 @@ NO se borrarán grupos, reportes, asistencia ni cobros.`
       enviar_recuperacion: `¿Enviar un email de recuperación de contraseña a ${entrenador.email}?`,
     };
 
-    if (!window.confirm(textos[accion])) return;
+    if (!await preguntarApp(textos[accion])) return;
 
     setGestionandoAccesoEntrenadorId(entrenador.entrenador_id);
     setError('');
@@ -8597,11 +8598,11 @@ NO se borrarán grupos, reportes, asistencia ni cobros.`
       await cargarEstadosAccesoEntrenadores();
 
       if (accion === 'reenviar_invitacion') {
-        window.alert(`Invitación reenviada a ${entrenador.email}.`);
+        await avisarApp(`Invitación reenviada a ${entrenador.email}.`);
       }
 
       if (accion === 'enviar_recuperacion') {
-        window.alert(
+        await avisarApp(
           `Email de recuperación enviado a ${entrenador.email}.`
         );
       }
@@ -8630,7 +8631,7 @@ NO se borrarán grupos, reportes, asistencia ni cobros.`
       return;
     }
 
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Crear acceso app para ${entrenador.nombre_completo}?\n\n${email}\n\nSupabase enviará un email para que configure su contraseña.`
     );
     if (!confirmar) return;
@@ -8675,7 +8676,7 @@ NO se borrarán grupos, reportes, asistencia ni cobros.`
 
       await cargarEstadosAccesoEntrenadores();
 
-      window.alert(
+      await avisarApp(
         `Invitación enviada a ${email}.\n\nCuando abra el correo podrá configurar su contraseña y la cuenta quedará vinculada a la ficha de ${entrenador.nombre_completo}.`
       );
     } catch (err) {
@@ -8763,7 +8764,7 @@ Gracias!`;
 
   async function guardarEntrenadorGestion() {
     if (!formEntrenador.nombre.trim()) {
-      alert('Pon el nombre del entrenador.');
+      await avisarApp('Pon el nombre del entrenador.');
       return;
     }
 
@@ -8802,7 +8803,7 @@ Gracias!`;
   }
 
   async function eliminarEntrenadorGestion(entrenador: EntrenadorResumen) {
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Eliminar la ficha de ${entrenador.nombre_completo}? Si tiene grupos históricos, primero se quitarán sus asignaciones para no bloquear la app.`
     );
     if (!confirmar) return;
@@ -9061,7 +9062,7 @@ Gracias!`;
       tarifasEditadasCobros[cobro.entrenador_id] ?? cobro.tarifa_por_turno ?? 0
     );
     if (Number.isNaN(valor) || valor < 0) {
-      alert('La tarifa tiene que ser un número válido.');
+      await avisarApp('La tarifa tiene que ser un número válido.');
       return;
     }
 
@@ -9080,13 +9081,13 @@ Gracias!`;
   }
 
   async function crearAjusteCobro(cobro: CobroMensual) {
-    const concepto = window.prompt(
+    const concepto = await pedirTextoApp(
       `Concepto del ajuste para ${cobro.entrenador}`,
       'Ajuste manual'
     );
     if (concepto === null) return;
 
-    const importeTexto = window.prompt(
+    const importeTexto = await pedirTextoApp(
       'Importe del ajuste. Usa negativo si quieres descontar. Ejemplo: 15 o -10',
       '0'
     );
@@ -9094,12 +9095,12 @@ Gracias!`;
 
     const importe = Number(importeTexto.replace(',', '.'));
     if (Number.isNaN(importe)) {
-      alert('Importe no válido.');
+      await avisarApp('Importe no válido.');
       return;
     }
 
     const observaciones =
-      window.prompt('Observación para dirección, si hace falta:', '') || '';
+      await pedirTextoApp('Observación para dirección, si hace falta:', '') || '';
 
     setCargando(true);
     setError('');
@@ -9121,7 +9122,7 @@ Gracias!`;
 
   async function limpiarAjustesCobro(cobro: CobroMensual) {
     if (
-      !window.confirm(
+      !await preguntarApp(
         `¿Eliminar todos los ajustes manuales de ${
           cobro.entrenador
         } en ${nombreMes(cobro.mes)} ${cobro.anio}?`
@@ -9146,7 +9147,7 @@ Gracias!`;
 
   async function cambiarEstadoCobro(cobro: CobroMensual, estado: string) {
     const nota =
-      window.prompt(
+      await pedirTextoApp(
         `Nota para dirección en ${estado}:`,
         cobro.nota_direccion || ''
       ) || '';
@@ -9412,7 +9413,7 @@ Gracias!`;
 
   function abrirPdfCobrosConjunto() {
     if (cobrosFiltrados.length === 0) {
-      alert('No hay cobros para generar PDF.');
+      avisarApp('No hay cobros para generar PDF.');
       return;
     }
 
@@ -9459,7 +9460,7 @@ Gracias!`;
 
   async function crearEntrenoManualCobro() {
     if (!formCobroManual.entrenadorId) {
-      alert('Elige un entrenador.');
+      await avisarApp('Elige un entrenador.');
       return;
     }
 
@@ -9468,7 +9469,7 @@ Gracias!`;
       !formCobroManual.horaInicio ||
       !formCobroManual.horaFin
     ) {
-      alert('Completa fecha y horario.');
+      await avisarApp('Completa fecha y horario.');
       return;
     }
 
@@ -9479,12 +9480,12 @@ Gracias!`;
       : null;
 
     if (Number.isNaN(totalAlumnos) || totalAlumnos < 0) {
-      alert('Número de niños no válido.');
+      await avisarApp('Número de niños no válido.');
       return;
     }
 
     if (importeOverride !== null && Number.isNaN(importeOverride)) {
-      alert(
+      await avisarApp(
         'Importe manual no válido. Déjalo vacío para usar la tarifa del entrenador.'
       );
       return;
@@ -9519,7 +9520,7 @@ Gracias!`;
     const entrenoId = detalleCobro.entreno_manual_id || detalleCobro.grupo_id;
     if (!entrenoId) return;
     if (
-      !window.confirm(
+      !await preguntarApp(
         `¿Eliminar este entreno manual de ${detalleCobro.entrenador}?`
       )
     )
@@ -9672,7 +9673,7 @@ Gracias!`;
       return;
     }
 
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Crear intensivo ${formIntensivo.nombre} en ${temporadaActivaCierre || 'la temporada activa'}?`
     );
 
@@ -9706,7 +9707,7 @@ Gracias!`;
       return;
     }
 
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Añadir día al intensivo ${intensivo.intensivo}?`
     );
 
@@ -9759,13 +9760,13 @@ Gracias!`;
     }
 
     if (diasExistentes.length > 0) {
-      const confirmarAñadir = window.confirm(
+      const confirmarAñadir = await preguntarApp(
         `Este intensivo ya tiene ${diasExistentes.length} día(s). ¿Quieres añadir igualmente estas 4 sesiones?`
       );
       if (!confirmarAñadir) return;
     }
 
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Crear 4 sesiones para ${
         intensivo.intensivo
       }?\n${nombreTipoCuatroSesionesIntensivo(
@@ -9824,7 +9825,7 @@ Gracias!`;
       return;
     }
 
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Actualizar el día ${dia.numero_dia} del intensivo? Si ya tiene grupo, también se actualizará su sesión.`
     );
 
@@ -9860,7 +9861,7 @@ Gracias!`;
   }
 
   async function borrarDiaIntensivoDesdeApp(dia: IntensivoDiaApp) {
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Borrar el día ${dia.numero_dia} del intensivo? Se borrarán también sus grupos, alumnos de esos grupos, reportes y trabajo diario asociados a ese día.`
     );
 
@@ -9929,7 +9930,7 @@ Gracias!`;
       return;
     }
 
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Añadir a ${alumnoNombre} a ${intensivo.intensivo}?` +
         `\n\nSe reutilizará su misma ficha maestra, nivel, historial y observaciones.`
     );
@@ -9970,7 +9971,7 @@ Gracias!`;
       setError('No he detectado ningún alumno válido en el listado pegado.');
       return;
     }
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Volcar ${listado.names.length} alumno(s) en ${intensivo.intensivo}? Los que ya están inscritos no se duplican; los que no tengan ficha quedarán pendientes de Alta/Test.`
     );
 
@@ -10007,7 +10008,7 @@ Gracias!`;
   }
 
   async function quitarAlumnoDeIntensivo(registro: IntensivoAlumnoApp) {
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Quitar a ${registro.alumno} de este intensivo?`
     );
 
@@ -10092,7 +10093,7 @@ Gracias!`;
       return;
     }
 
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿REHACER LOS GRUPOS DEL DÍA ${dia.numero_dia} · ${formatearFecha(
         dia.fecha
       )}?\n\nSe eliminarán los grupos, entrenadores asignados, Trabajo diario y Observaciones de ESTE DÍA, pero se conservarán la fecha, el Intensivo y sus alumnos inscritos.\n\nPor seguridad, Supabase bloqueará la operación si ya existen reportes, asistencia real o recuperaciones relacionadas.`
@@ -10138,7 +10139,7 @@ Gracias!`;
   async function borrarGrupoIntensivo(grupo: GrupoIntensivoDiaApp) {
     if (!grupo.grupo_id) return;
 
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Borrar el grupo ${
         grupo.nombre_grupo || 'sin nombre'
       }? Se eliminarán sus alumnos, entrenador, reportes y trabajo diario asociados.`
@@ -10163,13 +10164,13 @@ Gracias!`;
   }
 
   async function borrarIntensivoCompleto(intensivo: IntensivoApp) {
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Borrar COMPLETO el intensivo ${intensivo.intensivo}? Se eliminarán días, grupos, alumnos inscritos, asistencias, reportes, recuperaciones y diplomas de este intensivo.`
     );
 
     if (!confirmar) return;
 
-    const segundaConfirmacion = window.confirm(
+    const segundaConfirmacion = await preguntarApp(
       'Confirmación final: esto es para borrar pruebas. ¿Seguro que quieres continuar?'
     );
 
@@ -10229,7 +10230,7 @@ Gracias!`;
   }
 
   async function generarMásDesdeAsistencias(intensivo: IntensivoApp) {
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Generar recuperaciones pendientes desde las faltas marcadas de ${intensivo.intensivo}?`
     );
 
@@ -10279,7 +10280,7 @@ Gracias!`;
   async function eliminarRecuperacionIntensivo(
     registro: IntensivoRecuperacionApp
   ) {
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Eliminar la recuperación de ${registro.alumno}?`
     );
 
@@ -10324,13 +10325,13 @@ Gracias!`;
       nivel_resumen: formGrupoIntensivo.nivel_grupo,
       pista_recomendada: formGrupoIntensivo.pista,
     }));
-    const validacionOk = confirmarCrearGrupoConValidacionPedagogicaApp(
+    const validacionOk = await confirmarCrearGrupoConValidacionPedagogicaApp(
       alumnosValidacionManual,
       formGrupoIntensivo.nombre_grupo.trim()
     );
     if (!validacionOk) return;
 
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Preparar ${formGrupoIntensivo.nombre_grupo} para ${
         intensivo.intensivo
       } el ${formatearFecha(
@@ -10735,7 +10736,7 @@ Gracias!`;
         p_enlace_whatsapp: limpio,
       });
       await cargarWhatsappGruposApp();
-      alert(`WhatsApp guardado: ${contexto.nombre}.`);
+      await avisarApp(`WhatsApp guardado: ${contexto.nombre}.`);
     } catch (err) {
       setError(
         err instanceof Error
@@ -10762,7 +10763,7 @@ Gracias!`;
     const actual = enlaceWhatsappPorClaveApp(contexto.clave);
     if (!actual) return;
 
-    if (!window.confirm(`¿Eliminar el enlace de ${contexto.nombre}?`)) return;
+    if (!await preguntarApp(`¿Eliminar el enlace de ${contexto.nombre}?`)) return;
 
     setCargando(true);
     setError('');
@@ -11495,7 +11496,7 @@ Gracias!`;
       )
       .join('\n');
 
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Confirmar cambio de grupo para ${alumnoNombre}?\n\n${resumenPlan}\n\nEl cambio empieza en el Día ${diaInicio.numero_dia} y se mantiene en los días siguientes. Los días anteriores NO se modifican.`
     );
 
@@ -11581,15 +11582,15 @@ Gracias!`;
             a.alumno.localeCompare(b.alumno)
         );
 
-      const textoAlumnos = alumnos
-        .map(
-          (fila, indice) =>
-            `${indice + 1}. ${fila.alumno} · ${fila.nivel_resumen || 'SIN NIVEL'} · ${fila.nombre_grupo}`
-        )
-        .join('\n');
+      const listaAlumnos = alumnos.map((fila, indice) => ({
+        valor: String(indice + 1),
+        texto: `${fila.alumno} · ${fila.nivel_resumen || 'SIN NIVEL'} · ${fila.nombre_grupo}`,
+      }));
 
-      const seleccionAlumno = window.prompt(
-        `Mover manualmente desde el Día ${dia.numero_dia}\n\nElige alumno:\n${textoAlumnos}`
+      const seleccionAlumno = await pedirTextoApp(
+        `Mover a un niño desde el Día ${dia.numero_dia}`,
+        '',
+        listaAlumnos
       );
 
       if (!seleccionAlumno) return;
@@ -11634,15 +11635,15 @@ Gracias!`;
         throw new Error('No hay otro grupo de destino en este día.');
       }
 
-      const textoDestinos = destinos
-        .map(
-          (grupo, indice) =>
-            `${indice + 1}. ${grupo.nombre_grupo} · ${grupo.nivel_grupo || 'SIN NIVEL'} · ${grupo.pista || '-'} · ${grupo.total} niños`
-        )
-        .join('\n');
+      const listaDestinos = destinos.map((grupo, indice) => ({
+        valor: String(indice + 1),
+        texto: `${grupo.nombre_grupo} · ${grupo.nivel_grupo || 'SIN NIVEL'} · ${grupo.pista || '-'} · ${grupo.total} niños`,
+      }));
 
-      const seleccionDestino = window.prompt(
-        `${alumno.alumno}\nGrupo actual: ${alumno.nombre_grupo}\n\nElige nuevo grupo desde el Día ${dia.numero_dia}:\n${textoDestinos}`
+      const seleccionDestino = await pedirTextoApp(
+        `¿A qué grupo pasa ${alumno.alumno}?\n\nAhora está en ${alumno.nombre_grupo}. El cambio vale desde el Día ${dia.numero_dia}.`,
+        '',
+        listaDestinos
       );
 
       if (!seleccionDestino) return;
@@ -11990,7 +11991,7 @@ async function abrirGestionOperativaIntensivoDia(
     }
 
     for (const grupo of gruposPlantilla) {
-      const validacionOk = confirmarCrearGrupoConValidacionPedagogicaApp(
+      const validacionOk = await confirmarCrearGrupoConValidacionPedagogicaApp(
         grupo.alumnosGrupo,
         grupo.nombreGrupo
       );
@@ -12020,7 +12021,7 @@ async function abrirGestionOperativaIntensivoDia(
       return;
     }
 
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Crear los 4 días usando la composición inicial del Día 1?\n\nSe copiarán únicamente los grupos y los alumnos. El Trabajo diario y las Observaciones NO se copiarán a los días 2, 3 y 4: quedarán pendientes para generarse con el motor nuevo cuando prepares cada jornada con la evolución y los reportes disponibles.`
     );
     if (!confirmar) return;
@@ -12173,14 +12174,14 @@ async function abrirGestionOperativaIntensivoDia(
     }
 
     for (const grupo of propuesta) {
-      const validacionOk = confirmarCrearGrupoConValidacionPedagogicaApp(
+      const validacionOk = await confirmarCrearGrupoConValidacionPedagogicaApp(
         grupo.alumnosGrupo,
         grupo.nombreGrupo
       );
       if (!validacionOk) return;
     }
 
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿${diaVacio ? 'Crear los grupos' : 'Guardar la nueva composición'} del Día ${dia.numero_dia}? Los otros días no cambian.`
     );
     if (!confirmar) return;
@@ -12481,14 +12482,14 @@ async function abrirGestionOperativaIntensivoDia(
     ).join(' / ');
 
     if (!esGrupoParticularAgenda(nombreGrupo)) {
-      const validacionOk = confirmarCrearGrupoConValidacionPedagogicaApp(
+      const validacionOk = await confirmarCrearGrupoConValidacionPedagogicaApp(
         alumnosGrupo,
         nombreGrupo
       );
       if (!validacionOk) return;
     }
 
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Preparar ${nombreGrupo} con ${alumnosGrupo.length} alumnos? Después asignarás entrenador, segundo entrenador y punto en Días de entrenamiento.`
     );
 
@@ -12565,14 +12566,14 @@ async function abrirGestionOperativaIntensivoDia(
         return;
       }
 
-      const validacionOk = confirmarCrearGrupoConValidacionPedagogicaApp(
+      const validacionOk = await confirmarCrearGrupoConValidacionPedagogicaApp(
         grupo.alumnosGrupo,
         grupo.nombreGrupo
       );
       if (!validacionOk) return;
     }
 
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Crear los ${grupos.length} grupos tal como están ahora?\n\nSe respetarán movimientos de niños, trabajo diario y observaciones. Después asignarás recursos en Días de entrenamiento.`
     );
     if (!confirmar) return;
@@ -12658,7 +12659,7 @@ async function abrirGestionOperativaIntensivoDia(
     estado: 'Abierto' | 'Cerrado'
   ) {
     const cerrar = estado === 'Cerrado';
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       cerrar
         ? `¿FINALIZAR ${intensivo.intensivo}?\n\nSolo se puede cerrar cuando todas las evaluaciones estén revisadas. Las recuperaciones pendientes se conservan y pueden seguir gestionándose.`
         : `¿REABRIR ${intensivo.intensivo}?\n\nVolverá a aparecer como curso abierto para coordinación.`
@@ -12692,7 +12693,7 @@ async function abrirGestionOperativaIntensivoDia(
   }
 
   async function autoproponerNivelesDiploma(intensivo: IntensivoApp) {
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Autoproponer niveles finales para ${intensivo.intensivo} según los reportes de los entrenadores?`
     );
 
@@ -13660,7 +13661,7 @@ async function abrirGestionOperativaIntensivoDia(
       ? `${opcion.estado === 'NO_ENCAJA' ? `NO ENCAJA: ${opcion.motivo}` : 'Este encaje requiere revisión manual.'}\n\n${nombre} · ${nivel}\n${opcion.grupo} · ${opcion.total_actual} → ${opcion.total_final} niños\n\n¿Quieres añadirlo igualmente a este grupo?`
       : `${nombre} · ${nivel}\n${opcion.grupo} · ${opcion.total_actual} → ${opcion.total_final} niños\n${opcion.entrenador || 'Sin entrenador'} · Punto ${opcion.punto}\n\n¿Confirmas que quieres añadirlo a este grupo?`;
 
-    if (!window.confirm(mensaje)) return;
+    if (!await preguntarApp(mensaje)) return;
 
     setIncorporandoFueraPlazo(true);
     setError('');
@@ -14039,14 +14040,14 @@ async function abrirGestionOperativaIntensivoDia(
     );
   }
 
-  function crearGrupoManualAgenda() {
+  async function crearGrupoManualAgenda() {
     if (!agendaSesionActivaId) {
       setError('Primero abre una sesión antes de crear un grupo manual.');
       return;
     }
 
     const sugerido = `Grupo manual ${gruposAgendaManuales.length + 1}`;
-    const nombre = window.prompt(
+    const nombre = await pedirTextoApp(
       'Nombre del nuevo grupo manual. Ejemplo: Grupo B+ o Grupo C/D',
       sugerido
     );
@@ -14128,7 +14129,7 @@ async function abrirGestionOperativaIntensivoDia(
       return;
     }
 
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Mover a ${alumno.alumno} a ${etiquetaDiaFechaAgenda(opcion.fecha)} · ${opcion.hora_inicio.slice(0, 5)}–${opcion.hora_fin.slice(0, 5)}?
 
 ${opcion.grupo} · ${opcion.total_actual} → ${opcion.total_final} niños
@@ -14557,7 +14558,7 @@ Confirma solo si los padres han aceptado el cambio de día/horario.`
     return salida;
   }
 
-  function confirmarCrearGrupoConValidacionPedagogicaApp(
+  async function confirmarCrearGrupoConValidacionPedagogicaApp(
     alumnosGrupo: {
       nivel_resumen?: string | null;
       alumno?: string | null;
@@ -14578,7 +14579,7 @@ Confirma solo si los padres han aceptado el cambio de día/horario.`
       return false;
     }
     if (validacion.estado !== 'OK') {
-      return window.confirm(
+      return await preguntarApp(
         `${validacion.titulo}\n\n${validacion.mensajes.join('\n')}\n\nHay una excepción o revisión pedagógica. ¿Continuar con este grupo?`
       );
     }
@@ -15287,7 +15288,7 @@ Confirma solo si los padres han aceptado el cambio de día/horario.`
 
     if (
       !esParticular &&
-      !confirmarCrearGrupoConValidacionPedagogicaApp(alumnosGrupo, nombreGrupo)
+      !(await confirmarCrearGrupoConValidacionPedagogicaApp(alumnosGrupo, nombreGrupo))
     ) return;
 
     setCargando(true);
@@ -15386,11 +15387,11 @@ Confirma solo si los padres han aceptado el cambio de día/horario.`
     for (const [nombreGrupo, alumnosGrupo] of grupos) {
       if (
         !esGrupoParticularAgenda(nombreGrupo) &&
-        !confirmarCrearGrupoConValidacionPedagogicaApp(alumnosGrupo, nombreGrupo)
+        !(await confirmarCrearGrupoConValidacionPedagogicaApp(alumnosGrupo, nombreGrupo))
       ) return;
     }
 
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Crear los ${grupos.length} grupos propuestos?\n\nSe guardarán como pendientes de publicar. Después podrás asignar entrenador, segundo entrenador y punto de encuentro desde cada grupo.`
     );
     if (!confirmar) return;
@@ -15770,7 +15771,7 @@ Confirma solo si los padres han aceptado el cambio de día/horario.`
     const contexto = contextoIntensivoSesionAgenda(grupo.sesion_id);
     if (!contexto) return;
 
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Marcar que ${alumno.alumno} NO VIENE el Día ${contexto.dia.numero_dia}?\n\nSe mantendrá en el intensivo y en su histórico, se marcará la falta para recuperación y el Trabajo diario del grupo se recalculará sin contar con este niño.`
     );
     if (!confirmar) return;
@@ -15820,7 +15821,7 @@ Confirma solo si los padres han aceptado el cambio de día/horario.`
     const contexto = contextoIntensivoSesionAgenda(grupo.sesion_id);
     if (!contexto) return;
 
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Volver a dejar a ${alumno.alumno} como previsto para este día?\n\nLa asistencia volverá a pendiente. Si la recuperación aún no estaba gestionada, se retirará automáticamente.`
     );
     if (!confirmar) return;
@@ -15885,7 +15886,7 @@ Confirma solo si los padres han aceptado el cambio de día/horario.`
       return;
     }
 
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Mover a ${alumno.alumno} de ${nombreGrupoEnSesionAgenda(grupoOrigen)} a ${nombreGrupoEnSesionAgenda(grupoDestino)}?\n\nEl cambio es solo de composición: no cambia el entrenador ni su confirmación.`
     );
     if (!confirmar) return;
@@ -16020,7 +16021,7 @@ Confirma solo si los padres han aceptado el cambio de día/horario.`
         return;
       }
 
-      const confirmarQuitar = window.confirm(
+      const confirmarQuitar = await preguntarApp(
         `¿Dejar ${grupo.nombre_grupo} sin entrenador asignado?
 
 ` +
@@ -16067,7 +16068,7 @@ Confirma solo si los padres han aceptado el cambio de día/horario.`
       ? 'ASIGNACIÓN EXCEPCIONAL: no modifica ni republica la disponibilidad semanal.'
       : '';
 
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       grupo.publicado
         ? `¿Cambiar el entrenador de ${grupo.nombre_grupo} a ${
             nuevoEntrenador?.nombre_completo || 'este entrenador'
@@ -16083,8 +16084,9 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
 
     if (!confirmar) return;
 
-    const yaHablado = Boolean(grupo.publicado) && window.confirm(
-      `¿Ya lo has hablado con ${nuevoEntrenador?.nombre_completo || 'el nuevo entrenador'} y te ha confirmado que viene?\n\nAceptar: no se envía ningún Push y queda ya confirmado.\nCancelar: se avisa por Push a los dos y el nuevo tendrá que confirmar.`
+    const yaHablado = Boolean(grupo.publicado) && await preguntarApp(
+      `¿Ya lo has hablado con ${nuevoEntrenador?.nombre_completo || 'el nuevo entrenador'} y te ha confirmado que viene?\n\nSi ya lo sabe, no se envía ningún Push y queda confirmado. Si no, se avisa por Push a los dos y el nuevo tendrá que confirmar.`,
+      { si: 'Ya lo sabe', no: 'Avisar por Push' }
     );
 
     const planCambio = primaryTrainerChangePlan({
@@ -16200,7 +16202,7 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
         )?.nombre_completo || 'este entrenador'
       : 'ninguno';
 
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       nuevoEntrenadorApoyoId
         ? `¿Cambiar el segundo entrenador de ${grupo.nombre_grupo} a ${nombreNuevo}?\n\nSe conservará el reparto de reportes y se actualizarán Vista entrenador y Cobros.`
         : `¿Quitar el segundo entrenador de ${grupo.nombre_grupo}?\n\nLos reportes que tenía asignados volverán al entrenador principal y Cobros se recalculará.`
@@ -16286,7 +16288,7 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
   }
 
   async function editarNivelAlumnoAgenda(alumno: AgendaAlumnoSesionApp) {
-    const nuevoNivel = window.prompt(
+    const nuevoNivel = await pedirTextoApp(
       `Nuevo nivel real de ficha para ${alumno.alumno} (INICIACION, A, A+, B, B+, C, C+, D, D+). Se aplicará en toda la app.`,
       alumno.nivel_usado || ''
     );
@@ -16299,7 +16301,7 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
       );
       return;
     }
-    const motivo = window.prompt(
+    const motivo = await pedirTextoApp(
       'Motivo de la corrección manual (obligatorio para dejar el origen trazable):',
       ''
     );
@@ -16330,7 +16332,7 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
   }
 
   async function editarNombreAlumnoAgenda(alumno: AgendaAlumnoSesionApp) {
-    const nuevoNombre = window.prompt(
+    const nuevoNombre = await pedirTextoApp(
       'Corrige el nombre del alumno',
       alumno.alumno
     );
@@ -16376,7 +16378,7 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
       ? `\n\nAtención: ${nombreGrupoVisualApp(grupo)} se quedará con 1 solo niño. Revisa el grupo después.`
       : '';
 
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Quitar a ${alumno.alumno} de esta sesión/listado?${avisoGrupo}`
     );
     if (!confirmar) return;
@@ -16435,12 +16437,12 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
   }
 
   async function borrarAlumnoBaseAgenda(alumno: AgendaAlumnoSesionApp) {
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿BORRAR la ficha completa de ${alumno.alumno}? Esto elimina al alumno de la base y de las pruebas donde esté metido.`
     );
     if (!confirmar) return;
 
-    const confirmarFinal = window.confirm(
+    const confirmarFinal = await preguntarApp(
       'Confirmación final: esta acción no es solo quitarlo del listado, borra la ficha del alumno.'
     );
     if (!confirmarFinal) return;
@@ -16509,7 +16511,7 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
   async function borrarGrupoAgenda(grupo: AgendaGrupoSesionApp) {
     if (!grupo.grupo_id) return;
 
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Borrar el grupo ${grupo.nombre_grupo}? Se quitarán sus alumnos del grupo, pero no se borran sus fichas.`
     );
     if (!confirmar) return;
@@ -16531,7 +16533,7 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
           ? err.message
           : 'No se pudo borrar el grupo.';
       setError(mensaje);
-      window.alert(mensaje);
+      await avisarApp(mensaje);
     } finally {
       setCargando(false);
     }
@@ -16560,7 +16562,7 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
         }
       }
 
-      const confirmar = window.confirm(
+      const confirmar = await preguntarApp(
         '¿Borrar esta sesión? Se borran sus grupos y asignaciones. Las fichas de alumnos no se borran.'
       );
       if (!confirmar) return;
@@ -17003,13 +17005,13 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
     return limpio ? `https://wa.me/${limpio}` : '';
   }
 
-  function copiarTelefonoAlumnoResumenDia(telefono: string) {
+  async function copiarTelefonoAlumnoResumenDia(telefono: string) {
     if (!telefono) return;
     if (navigator.clipboard?.writeText) {
       void navigator.clipboard.writeText(telefono);
       return;
     }
-    window.prompt('Copia el teléfono', telefono);
+    await pedirTextoApp('Copia el teléfono', telefono);
   }
 
   function alumnosGrupoResumenDia(grupo: any) {
@@ -17178,7 +17180,7 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
       sourcePublished: grupoOrigen.publicado,
       sourceTotalStudents: grupoOrigen.total_alumnos,
     });
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Mover a ${alumno.alumno} de ${nombreGrupoVisualApp(grupoOrigen)} a ${nombreGrupoVisualApp(grupoDestino)}?\n\n` +
         `El cambio se aplicará a la sesión de hoy. Se moverán asistencia, observaciones operativas y responsable del reporte. El alumno trabajará con el trabajo diario ya revisado del grupo destino.` +
         (origenQuedaSolo
@@ -17253,7 +17255,7 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
       ? '\nAviso: existe una discrepancia de nivel pendiente; se usa el último reporte válido y seguirá marcada para revisión.'
       : '';
 
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Añadir HOY a ${alumno.alumno} al grupo ${nombreGrupoVisualApp(grupoDestino)}?\n\n` +
         `Nivel usado: ${nivelUsado}. Se añadirá a esta sesión para asistencia y reporte. No cambia por sí solo su grupo estable.${avisoRevision}`
     );
@@ -17942,33 +17944,33 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
       }
 
       if (datos?.no_pending) {
-        alert(`${entrenadorNombre} ya no tiene reportes pendientes en esta semana.`);
+        await avisarApp(`${entrenadorNombre} ya no tiene reportes pendientes en esta semana.`);
         await cargarReportesPendientes();
         return;
       }
 
       if (Number(datos?.sent || 0) > 0) {
-        alert(`Recordatorio Push enviado a ${entrenadorNombre}.`);
+        await avisarApp(`Recordatorio Push enviado a ${entrenadorNombre}.`);
         return;
       }
 
       if (Number(datos?.without_subscription || 0) > 0) {
-        alert(
+        await avisarApp(
           `${entrenadorNombre} todavía no tiene las notificaciones activadas en ningún dispositivo.`
         );
         return;
       }
 
       if (Number(datos?.duplicate || 0) > 0) {
-        alert(
+        await avisarApp(
           `Ya se ha enviado un recordatorio Push a ${entrenadorNombre} durante esta hora.`
         );
         return;
       }
 
-      alert(`No se ha enviado ningún Push a ${entrenadorNombre}. Revisa su estado de notificaciones.`);
+      await avisarApp(`No se ha enviado ningún Push a ${entrenadorNombre}. Revisa su estado de notificaciones.`);
     } catch (errorPush) {
-      alert(
+      await avisarApp(
         errorPush instanceof Error
           ? errorPush.message
           : 'No se pudo enviar el recordatorio Push.'
@@ -18433,7 +18435,7 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
     registro: IntensivoRecuperacionApp,
     recomendacion: RecuperacionRecomendacionApp
   ) {
-    const confirmar = window.confirm(
+    const confirmar = await preguntarApp(
       `¿Aprobar la recuperación de ${registro.alumno} en ${recomendacion.intensivo_destino} · ${recomendacion.nombre_grupo} · ${formatearFecha(recomendacion.fecha)}?`
     );
     if (!confirmar) return;
@@ -19116,7 +19118,7 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
       ? `Ya hay ${existentes} evaluaciones guardadas en el corte ${corteValidado}. Si continúas se actualizará ese mismo corte con la información actual. ¿Continuar?`
       : `Se guardará el corte ${corteValidado} de todos los alumnos de Ocio de la temporada activa. El filtro de día solo organiza la pantalla y no limita el guardado. ¿Continuar?`;
 
-    if (!window.confirm(mensaje)) return;
+    if (!await preguntarApp(mensaje)) return;
 
     setGuardandoCorteEvaluacionOcio(corteValidado);
     setCortesEvaluacionOcioError('');
@@ -19126,7 +19128,7 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
         { p_corte: corteValidado }
       );
       await cargarCortesEvaluacionOcio();
-      alert(
+      await avisarApp(
         `Corte ${corteValidado} guardado correctamente · ${Number(
           resultado[0]?.guardados || 0
         )} alumnos.`
@@ -20385,198 +20387,73 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
 
 
       {whatsappPreview && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(0,0,0,0.45)',
-            zIndex: 9999,
-            padding: 16,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <article
-            style={{
-              background: '#fff',
-              borderRadius: 22,
-              padding: 18,
-              width: 'min(920px, 100%)',
-              maxHeight: '90vh',
-              overflow: 'auto',
-              boxShadow: '0 24px 80px rgba(0,0,0,0.30)',
-              border: '1px solid #e5e7eb',
-            }}
+        <div className="hoja-fondo">
+          <section
+            className="hoja"
+            role="dialog"
+            aria-modal="true"
+            aria-label={whatsappPreview.titulo}
           >
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                gap: 12,
-                alignItems: 'flex-start',
-                marginBottom: 10,
-              }}
-            >
-              <div>
-                <p style={etiquetaSuperior}>PREVISUALIZACIÓN WHATSAPP</p>
-                <h2 style={{ margin: 0 }}>{whatsappPreview.titulo}</h2>
-              </div>
-              <button
-                onClick={() => setWhatsappPreview(null)}
-                style={botonSecundario}
-              >
-                Cerrar
+            <header>
+              <h3>{whatsappPreview.titulo}</h3>
+              <button type="button" className="hoja-cerrar" aria-label="Cerrar" onClick={() => setWhatsappPreview(null)}>
+                ✕
               </button>
+            </header>
+            <div className="hoja-cuerpo">
+              {whatsappPreview.claveGrupoWhatsapp && !whatsappPreview.enlaceGrupoWhatsapp && (
+                <p className="hoja-aviso is-ojo">
+                  Falta el enlace del grupo de WhatsApp de este turno. Guárdalo en Dirección, WhatsApp. Mientras, puedes
+                  elegir tú el grupo.
+                </p>
+              )}
+              <textarea
+                aria-label="Mensaje"
+                value={whatsappPreview.texto}
+                onChange={(e) =>
+                  setWhatsappPreview({
+                    ...whatsappPreview,
+                    texto: e.target.value,
+                    mensajeGrupoCopiado: false,
+                  })
+                }
+                rows={12}
+              />
+              {whatsappPreview.mensajeGrupoCopiado && (
+                <p className="hoja-aviso is-bien">
+                  Mensaje copiado. En el grupo, mantén pulsado y elige Pegar (en ordenador, Cmd+V o Ctrl+V).
+                </p>
+              )}
             </div>
-
-            <div style={{ ...avisoNeutral, marginBottom: 12 }}>
-              {whatsappPreview.claveGrupoWhatsapp
-                ? 'Revisa el mensaje. Al pulsar enviar, se copiará y se abrirá directamente el grupo de WhatsApp configurado para este turno.'
-                : whatsappPreview.titulo.startsWith('Alta entrenador')
-                ? 'Edita el mensaje si necesitas cambiar algo y después copia el texto para enviarlo por WhatsApp.'
-                : 'Revisa y modifica aquí el texto antes de copiarlo.'}
-            </div>
-
-            {whatsappPreview.claveGrupoWhatsapp && (
-              <div
-                style={{
-                  display: 'grid',
-                  gap: 5,
-                  marginBottom: 12,
-                  padding: 12,
-                  borderRadius: 14,
-                  border: whatsappPreview.enlaceGrupoWhatsapp
-                    ? '1px solid #bbf7d0'
-                    : '1px solid #fed7aa',
-                  background: whatsappPreview.enlaceGrupoWhatsapp
-                    ? '#f0fdf4'
-                    : '#fff7ed',
-                }}
-              >
-                <strong
-                  style={{
-                    color: whatsappPreview.enlaceGrupoWhatsapp
-                      ? '#166534'
-                      : '#9a3412',
-                  }}
-                >
-                  {whatsappPreview.enlaceGrupoWhatsapp
-                    ? 'Grupo de WhatsApp configurado ✓'
-                    : 'Falta configurar el grupo de WhatsApp'}
-                </strong>
-                <span style={{ fontSize: 12, color: '#64748b' }}>
-                  {whatsappPreview.enlaceGrupoWhatsapp
-                    ? 'El enlace se gestiona únicamente desde Dirección → WhatsApp.'
-                    : 'Ve a Dirección → WhatsApp, guarda el enlace y vuelve a abrir este mensaje.'}
-                </span>
-              </div>
-            )}
-
-            <textarea
-              value={whatsappPreview.texto}
-              onChange={(e) =>
-                setWhatsappPreview({
-                  ...whatsappPreview,
-                  texto: e.target.value,
-                  mensajeGrupoCopiado: false,
-                })
-              }
-              rows={18}
-              style={{
-                width: '100%',
-                boxSizing: 'border-box',
-                borderRadius: 16,
-                border: '1px solid #d1d5db',
-                padding: 14,
-                fontSize: 15,
-                lineHeight: 1.45,
-                fontFamily:
-                  'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
-                whiteSpace: 'pre-wrap',
-              }}
-            />
-
-            {whatsappPreview.claveGrupoWhatsapp && (
-              <div
-                style={{
-                  marginTop: 10,
-                  padding: '10px 12px',
-                  borderRadius: 12,
-                  border: whatsappPreview.mensajeGrupoCopiado
-                    ? '1px solid #86efac'
-                    : '1px solid #dbeafe',
-                  background: whatsappPreview.mensajeGrupoCopiado
-                    ? '#f0fdf4'
-                    : '#eff6ff',
-                  color: whatsappPreview.mensajeGrupoCopiado
-                    ? '#166534'
-                    : '#1e3a8a',
-                  fontSize: 12,
-                  fontWeight: 800,
-                }}
-              >
-                {whatsappPreview.mensajeGrupoCopiado
-                  ? 'Mensaje copiado ✓ WhatsApp no deja escribirlo solo: en el grupo pulsa Cmd+V (en el móvil, mantén pulsado → Pegar) y envía.'
-                  : 'Opción 1: copia el mensaje y abre el grupo (luego pegas). Opción 2: «Escribir mensaje y elegir grupo» lo deja ya escrito y tú eliges el grupo.'}
-              </div>
-            )}
-
-            <div
-              style={{
-                display: 'flex',
-                gap: 8,
-                flexWrap: 'wrap',
-                marginTop: 12,
-              }}
-            >
-              {whatsappPreview.claveGrupoWhatsapp && (
-                <button
-                  onClick={() => void abrirGrupoWhatsappDesdePreview()}
-                  disabled={!whatsappPreview.enlaceGrupoWhatsapp}
-                  style={
-                    whatsappPreview.enlaceGrupoWhatsapp
-                      ? botonPrincipal
-                      : { ...botonPrincipal, opacity: 0.5, cursor: 'not-allowed' }
-                  }
-                >
-                  Enviar a grupo WhatsApp
+            <footer>
+              {whatsappPreview.enlaceGrupoWhatsapp && whatsappPreview.claveGrupoWhatsapp && (
+                <button type="button" className="is-si" onClick={() => void abrirGrupoWhatsappDesdePreview()}>
+                  Copiar y abrir el grupo
                 </button>
               )}
               {whatsappPreview.claveGrupoWhatsapp && (
                 <button
+                  type="button"
+                  className={whatsappPreview.enlaceGrupoWhatsapp ? '' : 'is-si'}
                   onClick={abrirWhatsappConMensajeElegirChat}
-                  style={botonSecundario}
                 >
-                  Escribir mensaje y elegir grupo
+                  Elegir grupo, ya escrito
                 </button>
               )}
               {whatsappPreview.telefonoDestino && (
-                <button
-                  onClick={abrirWhatsappDesdePrevisualizacion}
-                  style={botonPrincipal}
-                >
+                <button type="button" className="is-si" onClick={abrirWhatsappDesdePrevisualizacion}>
                   Abrir WhatsApp
                 </button>
               )}
               <button
+                type="button"
+                className={whatsappPreview.telefonoDestino || whatsappPreview.claveGrupoWhatsapp ? '' : 'is-si'}
                 onClick={copiarWhatsappPrevisualizado}
-                style={
-                  whatsappPreview.telefonoDestino
-                    ? botonSecundario
-                    : botonPrincipal
-                }
               >
                 Copiar texto
               </button>
-              <button
-                onClick={() => setWhatsappPreview(null)}
-                style={botonSecundario}
-              >
-                Cerrar
-              </button>
-            </div>
-          </article>
+            </footer>
+          </section>
         </div>
       )}
 
@@ -21017,6 +20894,7 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
             contextoIntensivoSesionAgenda,
             copiarMensajeWhatsAppPapisSesionActual,
             crearGrupoAgendaDesdeRecomendacion,
+            error,
             crearGrupoManualAgenda,
             crearTodosGruposAgendaDesdeRecomendacion,
             datosAimHarderAlumnoAgenda,

@@ -1,3 +1,4 @@
+import { avisarApp, preguntarApp } from '../../components/dialogos';
 import { GROUP_OPERATION_RPC } from '../../core/groups/groupOperations';
 
 /**
@@ -38,13 +39,13 @@ export async function notifyGroupChangedAndRequestReconfirmation(deps: {
   runFunction: <T>(name: string, body: object) => Promise<T>;
   sendPush: (action: string, payload: Record<string, unknown>) => Promise<unknown>;
   reload: () => Promise<void>;
-  confirm?: (message: string) => boolean;
+  confirm?: (message: string) => boolean | Promise<boolean>;
   notify?: (message: string) => void;
 }): Promise<{ skipped: boolean; trainerIds: string[]; pushFailed: boolean }> {
-  const confirm = deps.confirm || ((message: string) => window.confirm(message));
-  const notify = deps.notify || ((message: string) => window.alert(message));
+  const confirm = deps.confirm || ((message: string) => preguntarApp(message));
+  const notify = deps.notify || ((message: string) => avisarApp(message));
 
-  if (!confirm(GROUP_CHANGE_CONFIRM_MESSAGE)) {
+  if (!(await confirm(GROUP_CHANGE_CONFIRM_MESSAGE))) {
     return { skipped: true, trainerIds: [], pushFailed: false };
   }
 

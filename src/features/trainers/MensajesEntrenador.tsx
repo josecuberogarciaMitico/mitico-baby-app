@@ -1,3 +1,4 @@
+import { preguntarApp } from '../../components/dialogos';
 import React, { useCallback, useEffect, useState } from 'react';
 import { vistaReparto, type MensajeEntrenador } from './mensajesEntrenadorLogic';
 import { cargarMisMensajes, marcarMensajeLeido, responderReparto } from '../../services/trainers/mensajesEntrenadorService';
@@ -72,7 +73,7 @@ export function MensajesEntrenador({ onRepartoHecho }: { onRepartoHecho?: () => 
 
   async function confirmar(m: MensajeEntrenador, ids: string[], nombres: string[]) {
     const texto = nombres.length ? nombres.join(', ') : 'ningún niño';
-    if (!window.confirm(`¿Confirmas que haces los reportes de: ${texto}?\n\nSolo se puede hacer una vez.`)) return;
+    if (!await preguntarApp(`¿Confirmas que haces los reportes de: ${texto}?\n\nSolo se puede hacer una vez.`)) return;
     setOcupado(m.mensaje_id);
     setError('');
     try {

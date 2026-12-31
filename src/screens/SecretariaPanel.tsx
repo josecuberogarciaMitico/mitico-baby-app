@@ -1,3 +1,4 @@
+import { preguntarApp } from '../components/dialogos';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   actualizarEntradaSecretaria,
@@ -357,7 +358,7 @@ export function SecretariaPanel() {
   };
 
   const eliminar = async (item: SecretariaRegistro) => {
-    const confirmado = window.confirm(
+    const confirmado = await preguntarApp(
       `¿Eliminar definitivamente “${item.titulo}”?\n\nEsta acción no se puede deshacer.`
     );
     if (!confirmado) return;
@@ -372,7 +373,7 @@ export function SecretariaPanel() {
 
   const eliminarResueltas = async () => {
     if (!resumen.resueltas) return;
-    const confirmado = window.confirm(
+    const confirmado = await preguntarApp(
       `Vas a eliminar definitivamente ${resumen.resueltas} tarea${
         resumen.resueltas === 1 ? '' : 's'
       } resuelta${resumen.resueltas === 1 ? '' : 's'}.\n\n¿Continuar?`

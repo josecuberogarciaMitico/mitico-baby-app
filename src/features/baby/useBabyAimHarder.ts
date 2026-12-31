@@ -1,3 +1,4 @@
+import { preguntarApp } from '../../components/dialogos';
 import { useEffect, useRef, useState } from 'react';
 import {
   assessRosterRefresh,
@@ -892,7 +893,7 @@ export function useBabyAimHarder(ctx: BabyAimHarderDependencies) {
     // Un listado pegado a mano puede traer basura: se enseña qué se va a hacer
     // antes de escribir nada. La lectura automática de AimHarder no pregunta.
     if (safety.sourceKey === 'manual-paste' && typeof window !== 'undefined') {
-      const confirmado = window.confirm(
+      const confirmado = await preguntarApp(
         describirConfirmacionSoloAnadirBaby({
           additions: plan.additions,
           keptMissing: siguenSinSalir,

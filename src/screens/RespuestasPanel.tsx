@@ -1,3 +1,4 @@
+import { preguntarApp } from '../components/dialogos';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { comprobarAccesoPaco } from '../lib/pacoClient';
 import { normalizeWhatsappPhone, whatsappDirectUrl } from '../core/communications/whatsappContract';
@@ -366,13 +367,13 @@ export function RespuestasPanel({ inicio, onCerrar }: RespuestasPanelProps = {})
     }, 'No se pudo guardar la regla.');
   };
 
-  const quitarRegla = (regla: RespRegla) => {
-    if (!window.confirm(`¿Borrar esta regla?\n\n«${regla.regla}»`)) return;
+  const quitarRegla = async (regla: RespRegla) => {
+    if (!await preguntarApp(`¿Borrar esta regla?\n\n«${regla.regla}»`)) return;
     void accionApr(() => borrarRegla(regla.id), 'No se pudo borrar la regla.');
   };
 
-  const quitarEjemplo = (ejemplo: RespEjemplo) => {
-    if (!window.confirm('¿Borrar este ejemplo? Paco dejará de aprender de él.')) return;
+  const quitarEjemplo = async (ejemplo: RespEjemplo) => {
+    if (!await preguntarApp('¿Borrar este ejemplo? Paco dejará de aprender de él.')) return;
     void accionApr(() => borrarEjemplo(ejemplo.id), 'No se pudo borrar el ejemplo.');
   };
 

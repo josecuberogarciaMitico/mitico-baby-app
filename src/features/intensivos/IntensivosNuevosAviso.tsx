@@ -1,3 +1,4 @@
+import { preguntarApp } from '../../components/dialogos';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { cargarIntensivosNuevos, prepararAltasIntensivo } from '../../services/aimharder/listaAutomaticaService';
 import { altasPorPreparar, textoAlta, type IntensivoNuevos } from './intensivosNuevosLogic';
@@ -56,7 +57,7 @@ export function IntensivosNuevosAviso({ soloLectura, onAltas, onAnadir }: Props)
   if (!conNuevos.length) return null;
 
   async function anadir(intensivo: IntensivoNuevos, alumnoId: string, nombre: string) {
-    if (!onAnadir || !window.confirm(`¿Añadir a ${nombre} a ${intensivo.intensivo}?`)) return;
+    if (!onAnadir || !await preguntarApp(`¿Añadir a ${nombre} a ${intensivo.intensivo}?`)) return;
     setOcupado(alumnoId);
     setError('');
     try {

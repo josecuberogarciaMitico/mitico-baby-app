@@ -5,6 +5,7 @@
  * Lee el HTML ya generado para la previsualización (no recalcula importes),
  * lo convierte en bloques y genera un PDF real con `generarPdfSimple`.
  */
+import { avisarApp } from '../../components/dialogos';
 import { generarPdfSimple, type PdfBlock, type PdfRun } from './simplePdf';
 
 const ID_PREVIEW = 'cobro-pdf-preview';
@@ -204,7 +205,7 @@ function descargarBlob(blob: Blob, nombre: string) {
 export async function descargarPdfCobroPreview(titulo: string) {
   const preview = document.getElementById(ID_PREVIEW);
   if (!preview) {
-    alert('No encuentro la previsualización del PDF. Ciérrala y vuelve a abrirla.');
+    await avisarApp('No encuentro la previsualización del PDF. Ciérrala y vuelve a abrirla.');
     return;
   }
 
@@ -235,6 +236,6 @@ export async function descargarPdfCobroPreview(titulo: string) {
     descargarBlob(blob, nombre);
   } catch (error) {
     console.error('Error generando PDF de cobros', error);
-    alert('No se pudo generar el PDF. Prueba con "Imprimir" y "Guardar como PDF".');
+    await avisarApp('No se pudo generar el PDF. Prueba con "Imprimir" y "Guardar como PDF".');
   }
 }
