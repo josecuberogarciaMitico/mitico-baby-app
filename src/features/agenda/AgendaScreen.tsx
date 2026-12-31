@@ -2380,8 +2380,12 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
 
                   {esCoordinadorApp && (
                     <PacoNotasSesion
+                      key={`notas-${agendaSesionActivaId}`}
                       sesionId={agendaSesionActivaId}
                       firma={`${firmaGruposAgenda}#${agendaAlumnosSesion.length}`}
+                      ninos={agendaAlumnosSesion}
+                      soloLectura={Boolean(ctx.esSoloConsultaUsuarioApp)}
+                      onCambio={() => void cargarExtrasTableroSemana()}
                     />
                   )}
 

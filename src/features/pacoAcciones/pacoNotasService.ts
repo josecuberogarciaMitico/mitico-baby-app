@@ -36,6 +36,34 @@ export async function notasPacoDeSesion(sesionId: string): Promise<NotaPacoSesio
   });
 }
 
+/** Las notas de un niño (su ficha). Aquí no hay turno: ni grupo ni aviso de entrenador. */
+export async function notasPacoDeAlumno(alumnoId: string): Promise<NotaPacoSesion[]> {
+  const filas = await supabase.rpcRows<Omit<NotaPacoSesion, 'grupo' | 'conflicto'>>('notas_paco_alumnos_app', { p_alumno_ids: [alumnoId] });
+  return (Array.isArray(filas) ? filas : []).map((n) => ({ ...n, grupo: null, conflicto: false }));
+}
+
+export async function crearNotaPaco(alumnoId: string, texto: string): Promise<void> {
+  await supabase.rpcJson<string>('guardar_nota_paco_app', { p_alumno_id: alumnoId, p_texto: texto.trim(), p_entrenador_id: null, p_una_vez: false });
+}
+
+export class NotaAntiguaSinQuitar extends Error {}
+
+/** Cambiar = guardar la nueva y cerrar la antigua, en ese orden: si algo falla, nunca se pierde el texto. */
+export async function cambiarNotaPaco(nota: NotaPacoSesion, texto: string): Promise<void> {
+  if (texto.trim() === nota.texto.trim()) return;
+  await supabase.rpcJson<string>('guardar_nota_paco_app', {
+    p_alumno_id: nota.alumno_id,
+    p_texto: texto.trim(),
+    p_entrenador_id: nota.entrenador_id,
+    p_una_vez: nota.una_vez,
+  });
+  try {
+    await cerrarNotaPaco(nota.id);
+  } catch {
+    throw new NotaAntiguaSinQuitar('La nota nueva está guardada, pero la antigua sigue aquí. Bórrala.');
+  }
+}
+
 export async function cerrarNotaPaco(id: string): Promise<void> {
   await supabase.rpcJson<unknown>('cerrar_nota_paco_app', { p_id: id });
 }

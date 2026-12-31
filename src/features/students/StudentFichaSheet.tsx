@@ -15,13 +15,14 @@ import {
 } from '../../core/reports/skillProgress';
 import { cerrarFichaAlumno, abrirFichaAlumno, useFichaAlumnoAbierta } from './studentFichaStore';
 import { InformesFamiliaTemporada } from '../informesFamilia/InformesFamiliaTemporada';
+import { PacoNotasSesion } from '../pacoAcciones/PacoNotasSesion';
 import { BibliotecaInformes } from '../informesFamilia/BibliotecaInformes';
 import { claveMinusculas as normalizar } from '../../core/text/normalizeText';
 
 /**
  * Ficha única del alumno (fase 2, 01/10/2026). La misma para Baby, Ocio e
  * Intensivos; se abre como panel encima de la pantalla actual desde cualquier
- * sitio con abrirFichaAlumno(alumnoId). Solo lectura.
+ * sitio con abrirFichaAlumno(alumnoId). Solo lectura, salvo las notas (31/12).
  */
 type Props = {
   alumnos: AlumnoResumen[];
@@ -32,6 +33,8 @@ type Props = {
   formatDate: (fecha: string) => string;
   /** Carga la lista de alumnos si todavía no está (p. ej. al abrir desde la Agenda). */
   cargarAlumnos?: () => Promise<unknown> | void;
+  /** Usuario de «solo consulta»: ve las notas, no las toca. */
+  soloConsulta?: boolean;
 };
 
 const nombreNivel = (nivel: string | null | undefined) => (nivel === 'INICIACION' ? 'Iniciación' : nivel || '');
@@ -161,6 +164,8 @@ export function StudentFichaSheet(props: Props) {
           <div><b>{reportes[0]?.fecha ? props.formatDate(reportes[0].fecha) : '—'}</b><span>último</span></div>
           <div><b>{nivel ? `${resumen.focosConseguidos}/${resumen.focos}` : '—'}</b><span>focos conseguidos</span></div>
         </div>
+
+        <PacoNotasSesion key={`notas-${alumnoId}`} alumnoId={alumnoId} ninos={[{ alumno_id: alumnoId, alumno: nombre }]} soloLectura={props.soloConsulta} />
 
         {/* 03/12 (Jose): el informe para la familia con el sistema nuevo (IA → revisar → PDF → WhatsApp).
             Sustituye a «Carta para la familia» (ChatGPT) y «Todo en bruto». En Baby solo se hace si lo piden. */}

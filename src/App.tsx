@@ -19974,7 +19974,7 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
     >
       {esCoordinadorApp && !esAdministracionApp && <CoordinationAlerts onNivelCambiado={() => void cargarAlumnos()} soloLectura={esSoloConsultaUsuarioApp} />}
       {esCoordinadorApp && (
-        <StudentFichaSheet alumnos={alumnos} ocioAlumnos={ocioAlumnos} historialPorAlumno={historialReportesFichaPorAlumno} cargandoHistorialId={historialReportesFichaCargandoId} cargarHistorial={cargarHistorialReportesAlumnoFichaApp} formatDate={formatearFecha} cargarAlumnos={cargarAlumnos} />
+        <StudentFichaSheet alumnos={alumnos} ocioAlumnos={ocioAlumnos} historialPorAlumno={historialReportesFichaPorAlumno} cargandoHistorialId={historialReportesFichaCargandoId} cargarHistorial={cargarHistorialReportesAlumnoFichaApp} formatDate={formatearFecha} cargarAlumnos={cargarAlumnos} soloConsulta={esSoloConsultaUsuarioApp} />
       )}
       <AltasRespondidasAviso
         aviso={avisoAltasRespondidas}

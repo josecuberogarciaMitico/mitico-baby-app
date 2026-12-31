@@ -45,3 +45,33 @@ export function pareceNotaDeNino(mensaje: string): boolean {
     /\b(que no (este|vaya|coincida)|con el entrenador|con la entrenadora|pista grande|pista pequena|proximo dia|la proxima vez|prefiere|mejor (el|los) )/.test(n)
   );
 }
+
+type NotaVista = { id: string; alumno: string; grupo: string | null; entrenador: string | null; conflicto: boolean };
+
+/** Un niño en dos grupos del turno trae su nota dos veces: se enseña una, y manda la que avisa. */
+export function notasSinRepetir<T extends NotaVista>(notas: T[]): T[] {
+  const porId = new Map<string, T>();
+  for (const n of notas) if (!porId.has(n.id) || (n.conflicto && !porId.get(n.id)!.conflicto)) porId.set(n.id, n);
+  return [...porId.values()];
+}
+
+/** Lo que se lee con el desplegable cerrado. null = todavía no se han podido leer. */
+export function resumenNotas(notas: NotaVista[] | null, nombre: (x: string) => string): { texto: string; ojo: boolean } {
+  if (!notas) return { texto: 'Leyendo…', ojo: false };
+  const lista = notasSinRepetir(notas);
+  const choque = lista.find((n) => n.conflicto);
+  const corto = (n: NotaVista) => nombre(n.alumno).split(/\s+/).slice(0, 2).join(' ');
+  if (choque) return { texto: `Ojo: ${corto(choque)} está con ${nombre(choque.entrenador || '')}`, ojo: true };
+  if (!lista.length) return { texto: 'Ninguna todavía', ojo: false };
+  const ninos = [...new Set(lista.map(corto))];
+  return {
+    texto: `${lista.length} ${lista.length === 1 ? 'nota' : 'notas'}: ${ninos.slice(0, 3).join(', ')}${ninos.length > 3 ? ` y ${ninos.length - 3} más` : ''}`,
+    ojo: false,
+  };
+}
+
+/** Niños con ficha (los que están a la espera de alta no la tienen), sin repetir y por orden. */
+export function ninosParaNota<T extends { alumno_id: string; alumno: string }>(ninos: T[]): T[] {
+  const porId = new Map(ninos.filter((n) => UUID.test(String(n.alumno_id || ''))).map((n) => [n.alumno_id, n]));
+  return [...porId.values()].sort((a, b) => a.alumno.localeCompare(b.alumno, 'es'));
+}

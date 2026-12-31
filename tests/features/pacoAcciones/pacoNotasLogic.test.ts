@@ -1,4 +1,4 @@
-import { esPropuestaNotaAgente, pareceNotaDeNino } from '../../../src/features/pacoAcciones/pacoNotasLogic';
+import { esPropuestaNotaAgente, ninosParaNota, notasSinRepetir, pareceNotaDeNino, resumenNotas } from '../../../src/features/pacoAcciones/pacoNotasLogic';
 
 function equal<T>(actual: T, expected: T, label: string) {
   if (actual !== expected) throw new Error(`${label}: esperado ${String(expected)}, recibido ${String(actual)}`);
@@ -41,4 +41,26 @@ test('notas de niños van al agente; tareas a Secretaría', () => {
   equal(pareceNotaDeNino('Recuerda que el próximo día Hugo López va a pista grande'), true, 'pista grande');
   equal(pareceNotaDeNino('Apunta llamar a la tienda de esquís el jueves'), false, 'tarea');
   equal(pareceNotaDeNino('¿Qué grupos tiene Nico el sábado?'), false, 'pregunta');
+});
+
+const nota = (id: string, alumno: string, conflicto = false, grupo: string | null = null) => ({ id, alumno, grupo, entrenador: conflicto ? 'NICO' : null, conflicto });
+
+test('resumen del desplegable: cuántas, de quién y el aviso de entrenador', () => {
+  const igual = (x: string) => x;
+  equal(resumenNotas(null, igual).texto, 'Leyendo…', 'sin leer no dice que no hay');
+  equal(resumenNotas([], igual).texto, 'Ninguna todavía', 'vacío');
+  equal(resumenNotas([nota('1', 'LIAM VALDES BOUZAS')], igual).texto, '1 nota: LIAM VALDES', 'una');
+  equal(resumenNotas(['A A', 'B B', 'C C', 'D D'].map((n) => nota(n, n)), igual).texto, '4 notas: A A, B B, C C y 1 más', 'varias');
+  const r = resumenNotas([nota('1', 'ANA'), nota('2', 'LEO GIL', true)], igual);
+  equal(`${r.ojo} ${r.texto}`, 'true Ojo: LEO GIL está con NICO', 'conflicto');
+});
+
+test('un niño en dos grupos: una sola nota, la que avisa', () => {
+  const r = notasSinRepetir([nota('1', 'ANA', false, 'G1'), nota('1', 'ANA', true, 'G2')]);
+  equal(`${r.length} ${r[0].grupo}`, '1 G2', 'sin repetir');
+});
+
+test('solo se puede poner nota a niños con ficha', () => {
+  const r = ninosParaNota([{ alumno_id: E, alumno: 'ZOE' }, { alumno_id: '', alumno: 'SIN FICHA' }, { alumno_id: A, alumno: 'ANA' }, { alumno_id: A, alumno: 'ANA' }]);
+  equal(r.map((n) => n.alumno).join(','), 'ANA,ZOE', 'ordenados y sin repetir');
 });
