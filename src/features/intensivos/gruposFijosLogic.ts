@@ -104,15 +104,6 @@ export function grupoRecomendado(nivel: string | null | undefined, grupos: Grupo
   )[0];
 }
 
-/**
- * «El mismo grupo» en otro día: mismo nombre; si no existe, el que mejor encaja
- * con el nivel del niño. Sirve para aplicar un cambio a los días siguientes.
- */
-export function grupoEquivalente(nombreGrupo: string, nivelNino: string | null | undefined, grupos: GrupoDelDia[]) {
-  const n = nombreGrupo.trim().toLowerCase();
-  return grupos.find((g) => g.nombre_grupo.trim().toLowerCase() === n) || grupoRecomendado(nivelNino, grupos);
-}
-
 /** Grupo en el que está un niño ese día (o null). */
 export function grupoDeNino(alumnoId: string, grupos: GrupoDelDia[]) {
   return grupos.find((g) => g.alumnos.some((a) => a.alumno_id === alumnoId)) || null;

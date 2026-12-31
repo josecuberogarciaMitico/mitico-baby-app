@@ -16,13 +16,8 @@ import {
   grupoEdadIntensivo,
   grupoIntensivoInicial,
   intensivoInicial,
-  planIntensiveFutureMove,
   plantillaCuatroSesionesInicial,
 } from '../../src/features/intensivos/intensiveOperations';
-import type {
-  GrupoEditableIntensivoDiaApp,
-  IntensivoDiaApp,
-} from '../../src/features/intensivos/intensiveTypes';
 
 function equal<T>(actual: T, expected: T, label: string) {
   if (!Object.is(actual, expected)) throw new Error(`${label}: esperado ${String(expected)}, recibido ${String(actual)}`);
@@ -126,30 +121,4 @@ test('Intensivos clasifica edad con una fecha de referencia explícita', () => {
   equal(grupoEdadIntensivo('2020-09-16', new Date('2026-09-15T12:00:00')), 'Pequeños', 'seis años');
   equal(grupoEdadIntensivo('2019-09-15', new Date('2026-09-15T12:00:00')), 'Mayores', 'siete años');
   equal(grupoEdadIntensivo('fecha'), 'Sin edad', 'sin fecha');
-});
-
-function intensiveDay(id: string, number: number): IntensivoDiaApp {
-  return { intensivo_dia_id: id, intensivo_id: 'i', numero_dia: number, fecha: `2026-09-${String(number).padStart(2, '0')}`, hora_inicio: '10:00', hora_fin: '12:00', sesion_id: `s${number}`, created_at: '' };
-}
-
-function intensiveRow(dayId: string, studentId: string, groupId: string, groupName: string): GrupoEditableIntensivoDiaApp {
-  return { intensivo_dia_id: dayId, intensivo_id: 'i', numero_dia: Number(dayId.slice(1)), fecha: '2026-09-01', grupo_id: groupId, nombre_grupo: groupName, nivel_grupo: 'A', pista: 'Pequeña', publicado: false, entrenador_id: null, trabajo_diario: null, observaciones_importantes: null, alumno_id: studentId, alumno: studentId, nivel_resumen: 'A', nivel_orden: 1, fuente_nivel: 'FICHA', edad: 7, estado_ficha: 'OK', observacion_visible_entrenador: null, orden_en_grupo: 1 };
-}
-
-test('Intensivos prepara todos los movimientos futuros antes de mutar', () => {
-  const days = [intensiveDay('d1', 1), intensiveDay('d2', 2)];
-  const rows = new Map<string, GrupoEditableIntensivoDiaApp[]>([
-    ['d1', [intensiveRow('d1', 'a', 'g1', 'Origen'), intensiveRow('d1', 'b', 'g2', 'Destino')]],
-    ['d2', [intensiveRow('d2', 'a', 'g1b', 'Origen'), intensiveRow('d2', 'b', 'g2b', 'Déstino')]],
-  ]);
-  const plan = planIntensiveFutureMove({ studentId: 'a', studentName: 'Ana', targetGroupName: 'Destino', days, rowsByDay: rows });
-  equal(plan.length, 2, 'movimientos');
-  equal(plan[1].grupo_destino_id, 'g2b', 'destino futuro');
-});
-
-test('Intensivos bloquea el plan completo si falta un día o se supera ratio', () => {
-  const day = intensiveDay('d1', 1);
-  rejects(() => planIntensiveFutureMove({ studentId: 'a', studentName: 'Ana', targetGroupName: 'Destino', days: [day], rowsByDay: new Map() }), 'día sin grupos');
-  const rows = new Map([['d1', [intensiveRow('d1', 'a', 'g1', 'Origen'), intensiveRow('d1', 'b', 'g2', 'Destino')]]]);
-  rejects(() => planIntensiveFutureMove({ studentId: 'a', studentName: 'Ana', targetGroupName: 'Destino', days: [day], rowsByDay: rows, maximumForGroup: () => 1 }), 'ratio');
 });

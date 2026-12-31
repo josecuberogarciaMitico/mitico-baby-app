@@ -2,13 +2,10 @@ import { parsePastedRoster, rosterTextForServerImport } from '../../core/imports
 import { normalizeRosterName } from '../../core/sessions/rosterSync';
 import type {
   DiaIntensivoFormState,
-  GrupoEditableIntensivoDiaApp,
   GrupoIntensivoFormState,
-  IntensivoDiaApp,
   IntensivoFormState,
   PlantillaCuatroSesionesIntensivoState,
 } from './intensiveTypes';
-import { claveMayusculas as normalizeGroupName } from '../../core/text/normalizeText';
 
 export function intensivoInicial(): IntensivoFormState {
   return { temporada: '', nombre: '', lugar: 'Madrid SnowZone', estado: 'Abierto' };
@@ -81,61 +78,6 @@ export function grupoEdadIntensivo(
   const diferenciaMes = fechaReferencia.getMonth() - nacimiento.getMonth();
   if (diferenciaMes < 0 || (diferenciaMes === 0 && fechaReferencia.getDate() < nacimiento.getDate())) edad -= 1;
   return edad >= 7 ? 'Mayores' : 'Pequeños';
-}
-
-export type IntensiveFutureMove = {
-  dia: IntensivoDiaApp;
-  grupo_origen_id: string;
-  grupo_origen: string;
-  grupo_destino_id: string;
-  grupo_destino: string;
-};
-
-export function planIntensiveFutureMove(input: {
-  studentId: string;
-  studentName: string;
-  targetGroupName: string;
-  days: IntensivoDiaApp[];
-  rowsByDay: ReadonlyMap<string, GrupoEditableIntensivoDiaApp[]>;
-  maximumForGroup?: (row: GrupoEditableIntensivoDiaApp) => number;
-}): IntensiveFutureMove[] {
-  if (input.days.length === 0) throw new Error('No hay sesiones futuras donde aplicar el cambio.');
-  const targetName = normalizeGroupName(input.targetGroupName);
-  if (!targetName) throw new Error('No se ha indicado un grupo de destino.');
-  const plan: IntensiveFutureMove[] = [];
-
-  for (const day of input.days) {
-    const rows = input.rowsByDay.get(day.intensivo_dia_id) || [];
-    if (rows.length === 0) {
-      throw new Error(`Día ${day.numero_dia}: todavía no tiene grupos creados. No aplico ningún cambio para evitar dejar el intensivo a medias.`);
-    }
-    const studentRow = rows.find((row) => row.alumno_id === input.studentId);
-    if (!studentRow) {
-      throw new Error(`Día ${day.numero_dia}: ${input.studentName} no aparece en ningún grupo. No aplico ningún cambio.`);
-    }
-    const targetRow = rows.find((row) => normalizeGroupName(row.nombre_grupo) === targetName);
-    if (!targetRow) {
-      throw new Error(`Día ${day.numero_dia}: no existe el grupo destino “${input.targetGroupName}”. No aplico ningún cambio.`);
-    }
-    if (studentRow.grupo_id === targetRow.grupo_id) continue;
-    const finalSize = rows.filter((row) => row.grupo_id === targetRow.grupo_id).length + 1;
-    const maximum = input.maximumForGroup?.(targetRow) ?? 7;
-    if (finalSize > maximum) {
-      throw new Error(`Día ${day.numero_dia}: ${targetRow.nombre_grupo} quedaría con ${finalSize} niños y supera el ratio máximo (${maximum}). No aplico ningún cambio.`);
-    }
-    plan.push({
-      dia: day,
-      grupo_origen_id: studentRow.grupo_id,
-      grupo_origen: studentRow.nombre_grupo,
-      grupo_destino_id: targetRow.grupo_id,
-      grupo_destino: targetRow.nombre_grupo,
-    });
-  }
-
-  if (plan.length === 0) {
-    throw new Error(`${input.studentName} ya está en ${input.targetGroupName} desde el día seleccionado en adelante.`);
-  }
-  return plan;
 }
 
 // Listado pegado de un intensivo: se limpia igual que en Baby antes de enviarlo a

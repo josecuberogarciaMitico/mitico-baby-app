@@ -49,6 +49,8 @@ import { pendingAgendaStudents, studentsWithoutGroupMates } from './agendaSessio
 import { SinColocarPanel } from './SinColocarPanel';
 import { ReportSplitPanel } from '../dashboard/ReportSplitPanel';
 import { avisoRatioGrupoBaby, nivelesDe } from './dividirGrupoLogic';
+import { CambiosIntensivoAgenda, type SolicitudIntensivo } from '../intensivos/CambiosIntensivoAgenda';
+import type { InscritoCurso } from '../intensivos/cambiosCursoLogic';
 import { CifrasSesionAgenda, GruposTableroAgenda, PublicarListaAgenda, VentanaAjustesTablero, nombreTablero, type GrupoPublicarFila, type GrupoTablero, type ControlesGrupoTablero, type SelectTablero, type AccionGrupoTablero } from './GruposTableroAgenda';
 import { ApuntadosAimHarder, useApuntadosSemana } from './ApuntadosAimHarder';
 import { apuntadosDelDia, listadoBabyAMano } from './listaAutomaticaLogic';
@@ -129,6 +131,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
     alumnoFueraPlazoNivel,
     alumnoFueraPlazoAlumnoId,
     cargarDetalleSesionAgenda,
+    cursoIntensivoAgenda,
     alumnoFueraPlazoNombre,
     anadirAlumnoSinFichaASesionBabyApp,
     alumnos,
@@ -1102,7 +1105,6 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
               ? noViene ? 'No viene · recuperación' : estadoAsis === 'PRESENTE' ? 'Presente' : estadoAsis === 'LLEGA_TARDE' ? 'Llega tarde' : null
               : null,
             noViene,
-            puedeMarcarNoViene: Boolean(contexto) && estadoAsis !== 'PRESENTE' && estadoAsis !== 'LLEGA_TARDE',
             // 20/11: pinchar el nombre abre el WhatsApp de la familia (teléfono de la ficha).
             whatsapp: alumnoSesion
               ? familyWhatsappUrl(
@@ -1134,6 +1136,16 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
       };
     });
   }
+
+  // 31/12 (Jose): en Intensivos, cualquier cambio de grupo abre la hoja «¿hasta cuándo?».
+  const [solicitudIntensivo, setSolicitudIntensivo] = useState<SolicitudIntensivo | null>(null);
+  const contextoIntensivoAbierto = contextoIntensivoSesionAgenda(agendaSesionActivaId);
+  const inscritosIntensivoAbierto: InscritoCurso[] = contextoIntensivoAbierto
+    ? cursoIntensivoAgenda.inscritos(contextoIntensivoAbierto.dia.intensivo_id)
+    : [];
+  const quedanDiasIntensivoAbierto = Boolean(contextoIntensivoAbierto) &&
+    cursoIntensivoAgenda.dias(contextoIntensivoAbierto.dia.intensivo_id).some((d: { numero_dia: number }) => d.numero_dia > contextoIntensivoAbierto.dia.numero_dia);
+  useEffect(() => setSolicitudIntensivo(null), [agendaSesionActivaId]);
 
   function accionTableroAgenda(grupoId: string, alumnoId: string) {
     const grupo = agendaGruposSesion.find((g: AgendaGrupoSesionApp) => g.grupo_id === grupoId);
@@ -1254,6 +1266,10 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
         const [, otroId, otroRol] = valor.split(':');
         void intercambiarEntrenadorGrupoAgenda(grupo, rol, otroId, otroRol === 'segundo' ? 'segundo' : 'principal');
       }
+    } else if (accion === 'juntar' || accion === 'partir') {
+      setSolicitudIntensivo({ tipo: accion, grupoId });
+    } else if (accion === 'entrenador' && valor !== '__quitar' && quedanDiasIntensivoAbierto) {
+      setSolicitudIntensivo({ tipo: 'entrenador', grupoId, entrenadorId: valor.replace(/^x:/, ''), excepcional: valor.startsWith('x:') });
     } else if (accion === 'entrenador') {
       if (valor === '__quitar') void cambiarEntrenadorGrupoAgenda(grupo, '', false);
       else if (valor.startsWith('x:')) void cambiarEntrenadorGrupoAgenda(grupo, valor.slice(2), true);
@@ -1447,11 +1463,12 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
   // grupo ya creado. La comparación usa el MISMO normalizador de alumnos que
   // el resto de Agenda, para ignorar metadatos persistidos en alumnos_lista
   // (nivel, pista, etiquetas TEST, etc.) y no generar falsos pendientes.
+  // En Intensivos, los del curso salen en su franja («sin colocar»); aquí, solo los que no son del curso.
   const alumnosPendientesColocar: any[] = pendingAgendaStudents(
     agendaAlumnosSesion as any[],
     agendaGruposSesion as any[],
     normalizarNombreAlumnoAgendaApp
-  );
+  ).filter((a: any) => !inscritosIntensivoAbierto.some((n) => n.alumno_id === a.alumno_id));
 
   // Reutiliza el mismo recomendador de "alumno fuera de plazo" (grupos ya
   // creados de este turno y de otros turnos de la semana) para un alumno que
@@ -2382,7 +2399,8 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                       },
                       { clave: 'test', valor: agendaAlumnosSesion.filter((a) => a.estado_en_listado === 'PENDIENTE_TEST').length, texto: 'pendientes test', onClick: () => abrirDetectados('NUEVO') },
                       { clave: 'conocidos', valor: agendaAlumnosSesion.filter((a) => a.estado_en_listado === 'CONOCIDO').length, texto: 'conocidos', onClick: () => abrirDetectados('CONOCIDO') },
-                      ...(agendaGruposSesion.length > 0
+                      // En Intensivos ya lo dice la franja de días, justo debajo.
+                      ...(agendaGruposSesion.length > 0 && (!contextoIntensivoAbierto || alumnosPendientesColocar.length > 0)
                         ? [{
                             clave: 'colocar', valor: alumnosPendientesColocar.length, texto: 'sin colocar',
                             tono: alumnosPendientesColocar.length ? ('aviso' as const) : undefined,
@@ -2409,6 +2427,36 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                       ninos={agendaAlumnosSesion}
                       soloLectura={Boolean(ctx.esSoloConsultaUsuarioApp)}
                       onCambio={() => void cargarExtrasTableroSemana()}
+                    />
+                  )}
+
+                  {esCoordinadorApp && contextoIntensivoAbierto && (
+                    <CambiosIntensivoAgenda
+                      diaId={contextoIntensivoAbierto.dia.intensivo_dia_id}
+                      dias={cursoIntensivoAgenda.dias(contextoIntensivoAbierto.dia.intensivo_id)}
+                      firma={agendaGruposSesion.map((g: AgendaGrupoSesionApp) => `${g.grupo_id}:${g.entrenador_id || ''}:${g.publicado}:${g.alumnos_lista}`).join('|')}
+                      vacios={agendaGruposSesion.filter((g: AgendaGrupoSesionApp) => !Number(g.total_alumnos || 0)).map((g: AgendaGrupoSesionApp) => ({
+                        grupo_id: g.grupo_id, nombre_grupo: g.nombre_grupo, nivel_grupo: g.nivel_grupo, pista: g.pista,
+                        publicado: Boolean(g.publicado), conEntrenador: Boolean(g.entrenador_id), entrenadorId: g.entrenador_id, alumnos: [],
+                      }))}
+                      inscritos={inscritosIntensivoAbierto}
+                      nombreEntrenador={(id) => nombreEntrenadorAgenda(id)}
+                      leerDias={() => cursoIntensivoAgenda.leerDias(contextoIntensivoAbierto.dia.intensivo_id)}
+                      conReporte={cursoIntensivoAgenda.conReporte}
+                      vino={cursoIntensivoAgenda.vino}
+                      noViene={cursoIntensivoAgenda.noViene}
+                      sugerencias={cursoIntensivoAgenda.sugerencias}
+                      aplicar={cursoIntensivoAgenda.aplicar}
+                      dejarCurso={(alumnoId, desde, debeDias) => cursoIntensivoAgenda.dejarCurso(contextoIntensivoAbierto.dia.intensivo_id, alumnoId, desde, debeDias)}
+                      abrirDia={cursoIntensivoAgenda.abrirDia}
+                      marcarNoViene={(grupoId, alumnoId, noVieneAhora) => {
+                        const r = accionTableroAgenda(grupoId, alumnoId);
+                        if (r) void (noVieneAhora ? restaurarVieneIntensivoDesdeAgenda : marcarNoVieneIntensivoDesdeAgenda)(r.alumnoSesion, r.grupo);
+                      }}
+                      solicitud={solicitudIntensivo}
+                      pedir={setSolicitudIntensivo}
+                      soloLectura={Boolean(ctx.esSoloConsultaUsuarioApp)}
+                      conAvisos={agendaPestanaProceso !== 'publicar' && agendaGruposSesion.length > 0}
                     />
                   )}
 
@@ -3525,6 +3573,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                           grupos={gruposParaTableroAgenda()}
                           cargando={Boolean(cargando)}
                           grupoAbierto={grupoAjustesTablero}
+                          onCambiarIntensivo={(alumnoId, destino) => setSolicitudIntensivo({ tipo: 'nino', alumnoId, destino })}
                           onMover={(origenId, alumnoId, destinoId) => {
                             const r = accionTableroAgenda(origenId, alumnoId);
                             if (r) void moverAlumnoEntreGruposAgenda(r.alumnoSesion, r.grupo, destinoId);
@@ -3536,12 +3585,6 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                           onQuitar={(grupoId, alumnoId) => {
                             const r = accionTableroAgenda(grupoId, alumnoId);
                             if (r) void quitarAlumnoAgenda(r.alumnoSesion, r.grupo);
-                          }}
-                          onNoViene={(grupoId, alumnoId, noVieneAhora) => {
-                            const r = accionTableroAgenda(grupoId, alumnoId);
-                            if (!r) return;
-                            if (noVieneAhora) void restaurarVieneIntensivoDesdeAgenda(r.alumnoSesion, r.grupo);
-                            else void marcarNoVieneIntensivoDesdeAgenda(r.alumnoSesion, r.grupo);
                           }}
                           onAjustes={(grupoId) => setGrupoAjustesTablero(grupoId)}
                           onTrabajo={abrirTrabajoTableroAgenda}
@@ -3797,7 +3840,9 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                                                   onChange={(e) => {
                                                     const destino =
                                                       e.target.value;
-                                                    if (destino === '__NUEVO__') {
+                                                    if (contextoIntensivo) {
+                                                      if (destino) setSolicitudIntensivo({ tipo: 'nino', alumnoId: alumnoSesion.alumno_id, destino: destino === '__NUEVO__' ? 'nuevo' : destino });
+                                                    } else if (destino === '__NUEVO__') {
                                                       // 18/11: crea un grupo nuevo con este niño (divide el grupo).
                                                       void dividirGrupoAgenda(grupo, [alumnoSesion.alumno_id]);
                                                     } else if (destino) {

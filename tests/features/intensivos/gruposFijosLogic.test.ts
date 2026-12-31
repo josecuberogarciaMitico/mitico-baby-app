@@ -1,4 +1,4 @@
-import { codigoNivel, grupoDeNino, grupoNuevoDelDia, grupoEquivalente, grupoRecomendado, gruposDelDia, idsColocados, nivelesDelGrupo, type FilaDiaGrupos } from '../../../src/features/intensivos/gruposFijosLogic';
+import { codigoNivel, grupoDeNino, grupoNuevoDelDia, grupoRecomendado, gruposDelDia, idsColocados, nivelesDelGrupo, type FilaDiaGrupos } from '../../../src/features/intensivos/gruposFijosLogic';
 
 function equal<T>(actual: T, expected: T, label: string) {
   if (actual !== expected) throw new Error(`${label}: esperado ${String(expected)}, recibido ${String(actual)}`);
@@ -41,8 +41,6 @@ test('recomendado: un B+ va al grupo que cubre B+, no al de solo B', () => {
 
 test('equivalente: mismo nombre en otro día; si no existe, por nivel', () => {
   const dia3 = gruposDelDia([f('h2', 'Grupo 2 · Nivel B / B+', 'B / B+', 'BEA', 'B+'), f('h9', 'Otro', 'C', 'CARLA', 'C')]);
-  equal(grupoEquivalente('grupo 2 · nivel b / b+', 'B+', dia3)?.grupo_id, 'h2', 'por nombre');
-  equal(grupoEquivalente('Grupo 4 · Nivel C / D', 'C', dia3)?.grupo_id, 'h9', 'por nivel');
   equal(grupoDeNino('CARLA', dia3)?.grupo_id, 'h9', 'grupo del niño');
   equal(grupoDeNino('NADIE', dia3), null, 'no está');
 });

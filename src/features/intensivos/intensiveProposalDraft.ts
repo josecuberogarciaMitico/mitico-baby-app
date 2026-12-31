@@ -9,7 +9,6 @@ export type BorradorPropuestaIntensivo<R> = {
   destino: Record<string, string>;
   trabajo: Record<string, string>;
   observaciones: Record<string, string>;
-  extra: Record<string, string[]>;
   guardado: number;
 };
 
@@ -56,7 +55,6 @@ export function leerBorradorPropuestaIntensivo<R>(
       destino: datos.destino || {},
       trabajo: datos.trabajo || {},
       observaciones: datos.observaciones || {},
-      extra: datos.extra || {},
       guardado: datos.guardado,
     };
   } catch {

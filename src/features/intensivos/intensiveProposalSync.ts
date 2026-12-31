@@ -129,3 +129,11 @@ export function pendientesColocarPropuestaIntensivo(
     )
     .sort((a, b) => a.alumno.localeCompare(b.alumno, 'es'));
 }
+
+/** La pista con la que el servidor guarda el grupo (`pista_por_niveles_grupo_app`), para enseñar la misma. */
+export function pistaPorNivelesPropuesta(codigos: string[]) {
+  const altos = codigos.filter((c) => c && !['INICIACION', 'A', 'A+'].includes(c)).length;
+  if (altos * 2 > codigos.filter(Boolean).length) return 'Grande';
+  if (codigos.some((c) => c === 'INICIACION' || c === 'A')) return 'Pequeña';
+  return codigos.some(Boolean) ? 'Pequeña/Grande' : null;
+}

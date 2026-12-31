@@ -326,3 +326,5 @@ export type GrupoIntensivoFormState = {
   publicado: boolean;
 };
 
+/** Niño que ha dejado el curso: `baja_desde` es el primer día que ya no viene. */
+export type BajaIntensivoApp = { intensivo_id: string; alumno_id: string; baja_desde: string };

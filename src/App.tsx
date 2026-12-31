@@ -329,10 +329,11 @@ import {
   intensiveRosterNamesNotRead,
   intensivoInicial,
   nombreTipoCuatroSesionesIntensivo,
-  planIntensiveFutureMove,
   plantillaCuatroSesionesInicial,
   prepareIntensiveRosterImport,
 } from './features/intensivos/intensiveOperations';
+import type { CambioIntensivo, DiaCurso, InscritoCurso } from './features/intensivos/cambiosCursoLogic';
+import { gruposDelDia } from './features/intensivos/gruposFijosLogic';
 import type {
   AlumnoParaIntensivoApp,
   AlumnoResumenParaVolcadoApp,
@@ -352,6 +353,7 @@ import type {
   RecomendacionGrupoIntensivoDiaApp,
   RecuperacionRecomendacionApp,
   ResumenReportesIntensivoApp,
+  BajaIntensivoApp,
   RevisionEntreSesionesIntensivoApp,
   VolcadoAlumnoIntensivoApp,
 } from './features/intensivos/intensiveTypes';
@@ -2145,26 +2147,18 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
     observacionesPorGrupoRecomendado,
     setObservacionesPorGrupoRecomendado,
   ] = useState<Record<string, string>>({});
-  const [gruposExtraIntensivoPorDia, setGruposExtraIntensivoPorDia] =
-    useState<Record<string, string[]>>({});
 
   useEffect(() => {
     if (!gestionarGruposIntensivoId) return;
     guardarBorradorPropuestaIntensivo(gestionarGruposIntensivoId, intensivoDias.filter((d: IntensivoDiaApp) => d.intensivo_id === gestionarGruposIntensivoId).map((d: IntensivoDiaApp) => d.intensivo_dia_id), {
       recomendaciones: recomendacionesGrupoIntensivo, destino: destinoAlumnoRecomendado, trabajo: trabajoDiarioPorGrupoRecomendado,
-      observaciones: observacionesPorGrupoRecomendado, extra: gruposExtraIntensivoPorDia,
+      observaciones: observacionesPorGrupoRecomendado,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gestionarGruposIntensivoId, recomendacionesGrupoIntensivo, destinoAlumnoRecomendado, trabajoDiarioPorGrupoRecomendado, observacionesPorGrupoRecomendado, gruposExtraIntensivoPorDia]);
+  }, [gestionarGruposIntensivoId, recomendacionesGrupoIntensivo, destinoAlumnoRecomendado, trabajoDiarioPorGrupoRecomendado, observacionesPorGrupoRecomendado]);
 
-  const [revisionIntensivoId, setRevisionIntensivoId] = useState('');
-  const [revisionIntensivoDiaId, setRevisionIntensivoDiaId] = useState('');
-  const [revisionIntensivoSugerencias, setRevisionIntensivoSugerencias] =
-    useState<RevisionEntreSesionesIntensivoApp[]>([]);
-  const [revisionIntensivoAnalizando, setRevisionIntensivoAnalizando] =
-    useState(false);
-  const [revisionIntensivoAnalizado, setRevisionIntensivoAnalizado] =
-    useState(false);
+  // 31/12: niños que han dejado un curso (primer día en que ya no vienen).
+  const [bajasIntensivo, setBajasIntensivo] = useState<BajaIntensivoApp[]>([]);
 
   const [listados, setListados] = useState<ListadoApp[]>([]);
 
@@ -9580,6 +9574,10 @@ Gracias!`;
       setAlumnosResumenVolcado(alumnosResumenVolcadoData);
       setIntensivoDias(intensivoDiasData);
       setIntensivoAsistencias(intensivoAsistenciasData);
+      if (esCoordinadorApp) {
+        const bajas = await ejecutarFuncionConRespuesta<BajaIntensivoApp>('bajas_intensivo_app').catch(() => null);
+        if (bajas) setBajasIntensivo(bajas);
+      }
       setIntensivoMás(intensivoMásData);
       setRecomendacionesRecuperacion(recomendacionesRecuperacionData);
       setGruposDestinoRecuperacion(gruposDestinoRecuperacionData);
@@ -10031,59 +10029,6 @@ Gracias!`;
     setCargando(false);
   }
 
-  async function reiniciarGruposDiaIntensivoDesdeApp(
-    dia: IntensivoDiaApp
-  ) {
-    const gruposDia = gruposNormalesDelDiaIntensivo(dia.intensivo_dia_id);
-
-    if (gruposDia.length === 0) {
-      setError('Este día todavía no tiene grupos que rehacer.');
-      return;
-    }
-
-    const confirmar = await preguntarApp(
-      `¿REHACER LOS GRUPOS DEL DÍA ${dia.numero_dia} · ${formatearFecha(
-        dia.fecha
-      )}?\n\nSe eliminarán los grupos, entrenadores asignados, Trabajo diario y Observaciones de ESTE DÍA, pero se conservarán la fecha, el Intensivo y sus alumnos inscritos.\n\nPor seguridad, Supabase bloqueará la operación si ya existen reportes, asistencia real o recuperaciones relacionadas.`
-    );
-
-    if (!confirmar) return;
-
-    setCargando(true);
-    setError('');
-
-    try {
-      await ejecutarFuncion('reiniciar_grupos_intensivo_dia_app', {
-        p_intensivo_dia_id: dia.intensivo_dia_id,
-      });
-
-      setRecomendacionesGrupoIntensivo((anteriores) =>
-        anteriores.filter(
-          (registro) => registro.intensivo_dia_id !== dia.intensivo_dia_id
-        )
-      );
-      setDestinoAlumnoRecomendado({});
-      setTrabajoDiarioPorGrupoRecomendado({});
-      setObservacionesPorGrupoRecomendado({});
-
-      await cargarIntensivos();
-      await cargarAgendaOperativaDirecta();
-      await cargarPlanning();
-      await cargarGruposEntrenador();
-
-      setDiaGrupoSeleccionadoId(dia.intensivo_dia_id);
-      await generarRecomendacionGruposIntensivo(dia);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'No se pudieron rehacer los grupos de este día.'
-      );
-    } finally {
-      setCargando(false);
-    }
-  }
-
   async function borrarGrupoIntensivo(grupo: GrupoIntensivoDiaApp) {
     if (!grupo.grupo_id) return;
 
@@ -10340,38 +10285,6 @@ Gracias!`;
         claveAlumnoRecomendado(diaId, alumno.alumno_id)
       ] || alumno.grupo_recomendado
     );
-  }
-
-  function nombresGruposBaseRecomendados(diaId: string) {
-    return Array.from(
-      new Set([
-        ...recomendacionesDelDiaIntensivo(diaId)
-          .map((registro) => registro.grupo_recomendado)
-          .filter((nombre: string) => nombre && nombre !== '__NO_CREAR__'),
-        ...(gruposExtraIntensivoPorDia[diaId] || []),
-      ])
-    );
-  }
-
-  function crearGrupoVacioPropuestaIntensivo(diaId: string) {
-    const existentes = nombresGruposBaseRecomendados(diaId);
-    const siguienteNumero =
-      existentes.reduce((maximo, nombre) => {
-        const coincidencia = nombre.match(/Grupo\s+(\d+)/i);
-        return Math.max(
-          maximo,
-          coincidencia ? Number(coincidencia[1]) : 0
-        );
-      }, 0) + 1;
-
-    const nombre = `Grupo ${siguienteNumero}`;
-
-    setGruposExtraIntensivoPorDia((anteriores) => ({
-      ...anteriores,
-      [diaId]: Array.from(
-        new Set([...(anteriores[diaId] || []), nombre])
-      ),
-    }));
   }
 
   function recomendacionesDelDiaIntensivo(diaId: string) {
@@ -11025,7 +10938,7 @@ Gracias!`;
 
     if (dias.length !== 4) {
       setError(
-        `Este intensivo debe tener 4 días antes de generar la plantilla. Ahora tiene ${dias.length}.`
+        `Este intensivo debe tener 4 días para hacer los grupos. Ahora tiene ${dias.length}.`
       );
       return;
     }
@@ -11037,15 +10950,12 @@ Gracias!`;
       )
     ) {
       setError(
-        'Ya hay grupos creados. Para modificar un día usa “Editar composición del día”.'
+        'Este curso ya tiene grupos. Los cambios se hacen en Entrenamientos.'
       );
       return;
     }
 
-    const diaBase =
-      dias.find(
-        (dia) => dia.intensivo_dia_id === diaGrupoSeleccionadoId
-      ) || dias[0];
+    const diaBase = dias[0];
 
     setCargando(true);
     setError('');
@@ -11062,7 +10972,7 @@ Gracias!`;
 
       if (resultadoPedagogico.length === 0) {
         throw new Error(
-          'No hay alumnos disponibles para generar la plantilla.'
+          'No hay niños para hacer los grupos.'
         );
       }
 
@@ -11103,20 +11013,12 @@ Gracias!`;
         return copia;
       });
 
-      setGruposExtraIntensivoPorDia((anteriores) => {
-        const copia = { ...anteriores };
-        dias.forEach((dia) => {
-          copia[dia.intensivo_dia_id] = [];
-        });
-        return copia;
-      });
-
       setTrabajoDiarioPorGrupoRecomendado({});
       setObservacionesPorGrupoRecomendado({});
       setDiaGrupoSeleccionadoId(dias[0].intensivo_dia_id);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Error generando plantilla'
+        err instanceof Error ? err.message : 'No se ha podido hacer la propuesta de grupos.'
       );
     }
 
@@ -11200,424 +11102,302 @@ Gracias!`;
     return `${partes.join(' · ')} → ${grupoDestino}`;
   }
 
-  async function analizarRevisionEntreSesionesIntensivo() {
-    if (!revisionIntensivoId || !revisionIntensivoDiaId) {
-      setError('Selecciona intensivo y día a revisar.');
-      return;
+  // Sugerencias para un día según los últimos reportes. Solo propone: no mueve a nadie.
+  async function sugerenciasCambioIntensivo(diaId: string): Promise<RevisionEntreSesionesIntensivoApp[]> {
+    const [filas, perfilesActualizados] = await Promise.all([
+      ejecutarFuncionConRespuesta<GrupoEditableIntensivoDiaApp>(
+        'obtener_grupos_intensivo_dia_editables_app',
+        { p_intensivo_dia_id: diaId }
+      ),
+      ejecutarFuncionConRespuesta<PerfilOperativoAlumnoApp>(
+        'obtener_perfil_operativo_alumnos_app',
+        {}
+      ).catch(() => [] as PerfilOperativoAlumnoApp[]),
+    ]);
+
+    if (filas.length === 0) {
+      throw new Error(
+        'Este día todavía no tiene grupos creados para revisar.'
+      );
     }
 
-    setRevisionIntensivoAnalizando(true);
-    setRevisionIntensivoAnalizado(false);
-    setRevisionIntensivoSugerencias([]);
-    setError('');
+    const perfiles = Array.isArray(perfilesActualizados)
+      ? perfilesActualizados
+      : perfilesOperativosAlumnos;
 
-    try {
-      const [filas, perfilesActualizados] = await Promise.all([
-        ejecutarFuncionConRespuesta<GrupoEditableIntensivoDiaApp>(
-          'obtener_grupos_intensivo_dia_editables_app',
-          { p_intensivo_dia_id: revisionIntensivoDiaId }
-        ),
-        ejecutarFuncionConRespuesta<PerfilOperativoAlumnoApp>(
-          'obtener_perfil_operativo_alumnos_app',
-          {}
-        ).catch(() => [] as PerfilOperativoAlumnoApp[]),
-      ]);
+    if (perfiles.length > 0) {
+      setPerfilesOperativosAlumnos(perfiles);
+    }
 
-      if (filas.length === 0) {
-        throw new Error(
-          'Este día todavía no tiene grupos creados para revisar.'
-        );
-      }
+    const porGrupo = new Map<string, GrupoEditableIntensivoDiaApp[]>();
+    filas.forEach((fila) => {
+      const existentes = porGrupo.get(fila.grupo_id) || [];
+      existentes.push(fila);
+      porGrupo.set(fila.grupo_id, existentes);
+    });
 
-      const perfiles = Array.isArray(perfilesActualizados)
-        ? perfilesActualizados
-        : perfilesOperativosAlumnos;
+    const mediaGrupo = new Map<string, number>();
 
-      if (perfiles.length > 0) {
-        setPerfilesOperativosAlumnos(perfiles);
-      }
-
-      const porGrupo = new Map<string, GrupoEditableIntensivoDiaApp[]>();
-      filas.forEach((fila) => {
-        const existentes = porGrupo.get(fila.grupo_id) || [];
-        existentes.push(fila);
-        porGrupo.set(fila.grupo_id, existentes);
-      });
-
-      const mediaGrupo = new Map<string, number>();
-
-      porGrupo.forEach((miembros, grupoId) => {
-        const puntuaciones = miembros.map((fila) => {
-          const convertido =
-            convertirFilaEditableARecomendacionIntensivoApp(
-              fila,
-              miembros.length
-            );
-          return puntuacionFuncionalIntensivoApp(convertido, perfiles);
-        });
-
-        mediaGrupo.set(
-          grupoId,
-          puntuaciones.reduce((suma, valor) => suma + valor, 0) /
-            Math.max(1, puntuaciones.length)
-        );
-      });
-
-      const sugerencias: RevisionEntreSesionesIntensivoApp[] = [];
-
-      filas.forEach((fila) => {
-        const grupoOrigen = porGrupo.get(fila.grupo_id) || [];
+    porGrupo.forEach((miembros, grupoId) => {
+      const puntuaciones = miembros.map((fila) => {
         const convertido =
           convertirFilaEditableARecomendacionIntensivoApp(
             fila,
-            grupoOrigen.length
+            miembros.length
           );
-
-        const puntuacionAlumno =
-          puntuacionFuncionalIntensivoApp(convertido, perfiles);
-
-        const mediaOrigen = mediaGrupo.get(fila.grupo_id);
-        if (mediaOrigen === undefined) return;
-
-        const diferenciaActual = Math.abs(
-          puntuacionAlumno - mediaOrigen
-        );
-
-        let mejor:
-          | {
-              grupoId: string;
-              grupo: GrupoEditableIntensivoDiaApp[];
-              diferencia: number;
-            }
-          | undefined;
-
-        porGrupo.forEach((grupoDestino, grupoDestinoId) => {
-          if (grupoDestinoId === fila.grupo_id) return;
-          if (grupoDestino.length === 0) return;
-
-          const representante = grupoDestino[0];
-          const maxRatio =
-            maxRatioGrupoRevisionIntensivoApp(representante);
-
-          if (grupoDestino.length + 1 > maxRatio) return;
-          if (grupoOrigen.length - 1 < 3) return;
-
-          const ordenAlumno =
-            nivelOrdenPedagogicoApp(fila.nivel_resumen);
-
-          const ordenesDestino = grupoDestino.map((item) =>
-            nivelOrdenPedagogicoApp(item.nivel_resumen)
-          );
-          const mediaOrdenDestino =
-            ordenesDestino.reduce((suma, valor) => suma + valor, 0) /
-            Math.max(1, ordenesDestino.length);
-
-          // Solo niveles iguales o adyacentes: no inventar saltos.
-          if (Math.abs(ordenAlumno - mediaOrdenDestino) > 1.25) return;
-
-          const mediaDestino = mediaGrupo.get(grupoDestinoId);
-          if (mediaDestino === undefined) return;
-
-          const diferencia = Math.abs(
-            puntuacionAlumno - mediaDestino
-          );
-
-          if (!mejor || diferencia < mejor.diferencia) {
-            mejor = {
-              grupoId: grupoDestinoId,
-              grupo: grupoDestino,
-              diferencia,
-            };
-          }
-        });
-
-        if (!mejor) return;
-
-        const mejora = diferenciaActual - mejor.diferencia;
-
-        // Solo sugerimos si el destino es claramente mejor.
-        if (mejora < 3) return;
-
-        const perfil = perfiles.find(
-          (item) => item.alumno_id === fila.alumno_id
-        );
-
-        const estado =
-          mejora >= 6 &&
-          (perfil?.confianza_ritmo === 'ALTA' ||
-            perfil?.confianza_ritmo === 'MEDIA' ||
-            Number(perfil?.reportes_ritmo || 0) >= 2)
-            ? 'CAMBIO_RECOMENDADO'
-            : 'REVISAR';
-
-        sugerencias.push({
-          alumno_id: fila.alumno_id,
-          alumno: fila.alumno,
-          nivel: fila.nivel_resumen,
-          grupo_origen_id: fila.grupo_id,
-          grupo_origen: fila.nombre_grupo,
-          grupo_destino_id: mejor.grupoId,
-          grupo_destino: mejor.grupo[0].nombre_grupo,
-          estado,
-          motivo: textoMotivoRevisionIntensivoApp(
-            perfil,
-            mejor.grupo[0].nombre_grupo
-          ),
-          diferencia_actual: Number(diferenciaActual.toFixed(1)),
-          diferencia_destino: Number(mejor.diferencia.toFixed(1)),
-        });
+        return puntuacionFuncionalIntensivoApp(convertido, perfiles);
       });
 
-      sugerencias.sort((a, b) => {
-        const prioridad = {
-          CAMBIO_RECOMENDADO: 0,
-          REVISAR: 1,
-          MANTENER: 2,
-        } as const;
-
-        return (
-          prioridad[a.estado] - prioridad[b.estado] ||
-          a.diferencia_destino - b.diferencia_destino ||
-          a.alumno.localeCompare(b.alumno)
-        );
-      });
-
-      setRevisionIntensivoSugerencias(sugerencias);
-      setRevisionIntensivoAnalizado(true);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'No se pudo revisar el intensivo.'
+      mediaGrupo.set(
+        grupoId,
+        puntuaciones.reduce((suma, valor) => suma + valor, 0) /
+          Math.max(1, puntuaciones.length)
       );
-    } finally {
-      setRevisionIntensivoAnalizando(false);
-    }
-  }
-
-  async function aplicarCambioAlumnoIntensivoDesdeDia(
-    alumnoId: string,
-    alumnoNombre: string,
-    grupoDestinoNombre: string
-  ) {
-    const diaInicio = intensivoDias.find(
-      (item) => item.intensivo_dia_id === revisionIntensivoDiaId
-    );
-
-    if (!diaInicio) {
-      throw new Error('No encuentro el día desde el que debe aplicarse el cambio.');
-    }
-
-    const diasAfectados = intensivoDias
-      .filter(
-        (item) =>
-          item.intensivo_id === diaInicio.intensivo_id &&
-          item.numero_dia >= diaInicio.numero_dia
-      )
-      .slice()
-      .sort((a, b) => a.numero_dia - b.numero_dia);
-
-    const filasPorDia = new Map(
-      await Promise.all(
-        diasAfectados.map(async (dia) => [
-          dia.intensivo_dia_id,
-          await ejecutarFuncionConRespuesta<GrupoEditableIntensivoDiaApp>(
-            'obtener_grupos_intensivo_dia_editables_app',
-            { p_intensivo_dia_id: dia.intensivo_dia_id }
-          ),
-        ] as const)
-      )
-    );
-    const plan = planIntensiveFutureMove({
-      studentId: alumnoId,
-      studentName: alumnoNombre,
-      targetGroupName: grupoDestinoNombre,
-      days: diasAfectados,
-      rowsByDay: filasPorDia,
-      maximumForGroup: maxRatioGrupoRevisionIntensivoApp,
     });
 
-    const resumenPlan = plan
-      .map(
-        (item) =>
-          `Día ${item.dia.numero_dia}: ${item.grupo_origen} → ${item.grupo_destino}`
-      )
-      .join('\n');
+    const sugerencias: RevisionEntreSesionesIntensivoApp[] = [];
 
-    const confirmar = await preguntarApp(
-      `¿Confirmar cambio de grupo para ${alumnoNombre}?\n\n${resumenPlan}\n\nEl cambio empieza en el Día ${diaInicio.numero_dia} y se mantiene en los días siguientes. Los días anteriores NO se modifican.`
+    filas.forEach((fila) => {
+      const grupoOrigen = porGrupo.get(fila.grupo_id) || [];
+      const convertido =
+        convertirFilaEditableARecomendacionIntensivoApp(
+          fila,
+          grupoOrigen.length
+        );
+
+      const puntuacionAlumno =
+        puntuacionFuncionalIntensivoApp(convertido, perfiles);
+
+      const mediaOrigen = mediaGrupo.get(fila.grupo_id);
+      if (mediaOrigen === undefined) return;
+
+      const diferenciaActual = Math.abs(
+        puntuacionAlumno - mediaOrigen
+      );
+
+      let mejor:
+        | {
+            grupoId: string;
+            grupo: GrupoEditableIntensivoDiaApp[];
+            diferencia: number;
+          }
+        | undefined;
+
+      porGrupo.forEach((grupoDestino, grupoDestinoId) => {
+        if (grupoDestinoId === fila.grupo_id) return;
+        if (grupoDestino.length === 0) return;
+
+        const representante = grupoDestino[0];
+        const maxRatio =
+          maxRatioGrupoRevisionIntensivoApp(representante);
+
+        if (grupoDestino.length + 1 > maxRatio) return;
+        if (grupoOrigen.length - 1 < 3) return;
+
+        const ordenAlumno =
+          nivelOrdenPedagogicoApp(fila.nivel_resumen);
+
+        const ordenesDestino = grupoDestino.map((item) =>
+          nivelOrdenPedagogicoApp(item.nivel_resumen)
+        );
+        const mediaOrdenDestino =
+          ordenesDestino.reduce((suma, valor) => suma + valor, 0) /
+          Math.max(1, ordenesDestino.length);
+
+        // Solo niveles iguales o adyacentes: no inventar saltos.
+        if (Math.abs(ordenAlumno - mediaOrdenDestino) > 1.25) return;
+
+        const mediaDestino = mediaGrupo.get(grupoDestinoId);
+        if (mediaDestino === undefined) return;
+
+        const diferencia = Math.abs(
+          puntuacionAlumno - mediaDestino
+        );
+
+        if (!mejor || diferencia < mejor.diferencia) {
+          mejor = {
+            grupoId: grupoDestinoId,
+            grupo: grupoDestino,
+            diferencia,
+          };
+        }
+      });
+
+      if (!mejor) return;
+
+      const mejora = diferenciaActual - mejor.diferencia;
+
+      // Solo sugerimos si el destino es claramente mejor.
+      if (mejora < 3) return;
+
+      const perfil = perfiles.find(
+        (item) => item.alumno_id === fila.alumno_id
+      );
+
+      const estado =
+        mejora >= 6 &&
+        (perfil?.confianza_ritmo === 'ALTA' ||
+          perfil?.confianza_ritmo === 'MEDIA' ||
+          Number(perfil?.reportes_ritmo || 0) >= 2)
+          ? 'CAMBIO_RECOMENDADO'
+          : 'REVISAR';
+
+      sugerencias.push({
+        alumno_id: fila.alumno_id,
+        alumno: fila.alumno,
+        nivel: fila.nivel_resumen,
+        grupo_origen_id: fila.grupo_id,
+        grupo_origen: fila.nombre_grupo,
+        grupo_destino_id: mejor.grupoId,
+        grupo_destino: mejor.grupo[0].nombre_grupo,
+        estado,
+        motivo: textoMotivoRevisionIntensivoApp(
+          perfil,
+          mejor.grupo[0].nombre_grupo
+        ),
+        diferencia_actual: Number(diferenciaActual.toFixed(1)),
+        diferencia_destino: Number(mejor.diferencia.toFixed(1)),
+      });
+    });
+
+    sugerencias.sort((a, b) => {
+      const prioridad = {
+        CAMBIO_RECOMENDADO: 0,
+        REVISAR: 1,
+        MANTENER: 2,
+      } as const;
+
+      return (
+        prioridad[a.estado] - prioridad[b.estado] ||
+        a.diferencia_destino - b.diferencia_destino ||
+        a.alumno.localeCompare(b.alumno)
+      );
+    });
+
+    return sugerencias;
+  }
+
+  // 31/12 (Jose): los grupos de un intensivo se cambian solo desde Entrenamientos, para uno
+  // o varios días a la vez. La base de datos lo guarda todo o nada.
+  async function leerDiasCursoIntensivo(intensivoId: string): Promise<DiaCurso[]> {
+    return Promise.all(
+      diasDelIntensivo(intensivoId).map(async (dia) => {
+        const filas = dia.sesion_id
+          ? await ejecutarFuncionConRespuesta<GrupoEditableIntensivoDiaApp>('obtener_grupos_intensivo_dia_editables_app', { p_intensivo_dia_id: dia.intensivo_dia_id })
+          : [];
+        return {
+          diaId: dia.intensivo_dia_id,
+          numero: dia.numero_dia,
+          fecha: dia.fecha,
+          sesionId: dia.sesion_id,
+          grupos: gruposDelDia(filas).map((g) => ({ ...g, entrenadorId: filas.find((f) => f.grupo_id === g.grupo_id)?.entrenador_id || null })),
+        };
+      })
     );
+  }
 
-    if (!confirmar) return false;
-
-    for (const item of plan) {
-      const movimiento = requireValidGroupMove({
-        studentId: alumnoId,
-        sourceGroupId: item.grupo_origen_id,
-        targetGroupId: item.grupo_destino_id,
-      });
-      await ejecutarFuncion(GROUP_OPERATION_RPC.moveStudent, {
-        p_alumno_id: movimiento.studentId,
-        p_grupo_origen_id: movimiento.sourceGroupId,
-        p_grupo_destino_id: movimiento.targetGroupId,
-      });
+  async function regenerarTrabajoGruposIntensivo(tocados: { grupo_id: string; sesion_id: string }[]) {
+    for (const sesionId of new Set(tocados.map((g) => g.sesion_id))) {
+      const filtro = encodeURIComponent(`eq.${sesionId}`);
+      const [alumnosDia, gruposDia] = await Promise.all([
+        consultarSupabase<AgendaAlumnoSesionApp>('v_sesion_alumnos_operativa_app', `select=*&sesion_id=${filtro}&order=orden.asc`),
+        consultarSupabase<AgendaGrupoSesionApp>('v_grupos_sesion_operativa_app', `select=*&sesion_id=${filtro}&order=nombre_grupo.asc`),
+      ]);
+      for (const grupo of gruposDia.filter((g) => tocados.some((t) => t.grupo_id === g.grupo_id))) {
+        const todos = alumnosDelGrupoCreadoAgenda(grupo, alumnosDia);
+        const vienen = alumnosEfectivosDelGrupoIntensivoAgenda(grupo, todos);
+        if (vienen.length === 0) continue;
+        const contenido = contenidoTrabajoGrupoCreadoAgendaApp(grupo, vienen, observacionesManualesGrupoAgendaPersistentesApp(grupo.observaciones_importantes, todos));
+        await ejecutarFuncion(GROUP_OPERATION_RPC.updateDailyWork, {
+          p_grupo_id: grupo.grupo_id,
+          p_trabajo_diario: contenido.trabajo,
+          p_observaciones_importantes: contenido.observaciones,
+        });
+      }
     }
+  }
 
+  // El cambio ya está guardado: si falla esto, se avisa aparte y no se da el cambio por perdido.
+  async function trasCambioIntensivo(tocados: { grupo_id: string; sesion_id: string }[], aviso = '') {
+    try {
+      await regenerarTrabajoGruposIntensivo(tocados);
+    } catch {
+      aviso = 'El cambio de grupo está guardado, pero no se ha podido rehacer el Trabajo diario. Revísalo en cada grupo.';
+    }
     await cargarIntensivos();
-    await cargarGruposEntrenador();
+    if (agendaSesionActivaId) await cargarDetalleSesionAgenda(agendaSesionActivaId, { preservarScroll: true });
+    await cargarAgendaOperativaDirecta();
     await cargarPlanning();
+    await cargarGruposEntrenador();
     await cargarReportesPendientes();
-
-    setRevisionIntensivoSugerencias([]);
-    setRevisionIntensivoAnalizado(false);
-
-    return true;
+    if (aviso) setError(aviso);
   }
 
-  async function prepararCambioRevisionIntensivo(
-    sugerencia: RevisionEntreSesionesIntensivoApp
-  ) {
-    setCargando(true);
-    setError('');
-
-    try {
-      await aplicarCambioAlumnoIntensivoDesdeDia(
-        sugerencia.alumno_id,
-        sugerencia.alumno,
-        sugerencia.grupo_destino
-      );
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'No se pudo aplicar el cambio recomendado.'
-      );
-    } finally {
-      setCargando(false);
-    }
-  }
-
-  async function moverAlumnoManualRevisionIntensivo() {
-    const dia = intensivoDias.find(
-      (item) => item.intensivo_dia_id === revisionIntensivoDiaId
+  async function aplicarCambiosIntensivo(cambios: CambioIntensivo[], dias: DiaCurso[]) {
+    // Entrenador en grupos ya publicados: la misma pregunta y los mismos avisos que al cambiar un solo día.
+    const grupos = dias.flatMap((d) => d.grupos);
+    const relevos = cambios.flatMap((c) => {
+      const grupo = c.tipo === 'entrenador' ? grupos.find((g) => g.grupo_id === c.destino) : undefined;
+      return c.tipo === 'entrenador' && grupo?.publicado ? [{ cambio: c, anterior: grupo.entrenadorId }] : [];
+    });
+    const yaHablado = relevos.length > 0 && await preguntarApp(
+      '¿Ya lo has hablado con el nuevo entrenador y te ha confirmado que viene?\n\nSi ya lo sabe, no se envía ningún Push y queda confirmado. Si no, se avisa por Push a los dos y el nuevo tendrá que confirmar.',
+      { si: 'Ya lo sabe', no: 'Avisar por Push' }
     );
-
-    if (!dia) {
-      setError('Selecciona primero el día desde el que quieres hacer el cambio.');
-      return;
-    }
-
-    setCargando(true);
-    setError('');
-
-    try {
-      const filas =
-        await ejecutarFuncionConRespuesta<GrupoEditableIntensivoDiaApp>(
-          'obtener_grupos_intensivo_dia_editables_app',
-          { p_intensivo_dia_id: dia.intensivo_dia_id }
-        );
-
-      if (filas.length === 0) {
-        throw new Error('Este día todavía no tiene grupos creados.');
-      }
-
-      const alumnos = filas
-        .slice()
-        .sort(
-          (a, b) =>
-            a.nombre_grupo.localeCompare(b.nombre_grupo) ||
-            a.orden_en_grupo - b.orden_en_grupo ||
-            a.alumno.localeCompare(b.alumno)
-        );
-
-      const listaAlumnos = alumnos.map((fila, indice) => ({
-        valor: String(indice + 1),
-        texto: `${fila.alumno} · ${fila.nivel_resumen || 'SIN NIVEL'} · ${fila.nombre_grupo}`,
-      }));
-
-      const seleccionAlumno = await pedirTextoApp(
-        `Mover a un niño desde el Día ${dia.numero_dia}`,
-        '',
-        listaAlumnos
-      );
-
-      if (!seleccionAlumno) return;
-
-      const alumno = alumnos[Number(seleccionAlumno) - 1];
-
-      if (!alumno) {
-        throw new Error('La selección de alumno no es válida.');
-      }
-
-      const gruposMapa = new Map<
-        string,
-        {
-          grupo_id: string;
-          nombre_grupo: string;
-          nivel_grupo: string | null;
-          pista: string | null;
-          total: number;
-        }
-      >();
-
-      filas.forEach((fila) => {
-        const actual = gruposMapa.get(fila.grupo_id);
-        if (actual) {
-          actual.total += 1;
-        } else {
-          gruposMapa.set(fila.grupo_id, {
-            grupo_id: fila.grupo_id,
-            nombre_grupo: fila.nombre_grupo,
-            nivel_grupo: fila.nivel_grupo,
-            pista: fila.pista,
-            total: 1,
-          });
-        }
+    const hecho = await ejecutarFuncionAuthJson<{ grupos: { grupo_id: string; sesion_id: string }[] }>('aplicar_cambios_intensivo_app', { p_cambios: cambios });
+    let aviso = '';
+    for (const { cambio, anterior } of relevos) {
+      const plan = primaryTrainerChangePlan({
+        groupId: cambio.destino, published: true, previousTrainerId: anterior, newTrainerId: cambio.entrenador_id,
+        exceptional: cambio.excepcional, alreadyAgreed: yaHablado,
       });
-
-      const destinos = Array.from(gruposMapa.values()).filter(
-        (grupo) => grupo.grupo_id !== alumno.grupo_id
-      );
-
-      if (destinos.length === 0) {
-        throw new Error('No hay otro grupo de destino en este día.');
+      try {
+        if (plan.confirmParams) await ejecutarFuncion('confirmar_grupo_entrenador_app', plan.confirmParams);
+        if (plan.notifyPublishedChange) await notificarCambioEntrenadorGrupoPublicadoPushApp(cambio.destino, plan.previousTrainerId);
+      } catch {
+        aviso = 'El entrenador está cambiado, pero no se ha podido confirmar o avisar en todos los días. Díselo tú.';
       }
-
-      const listaDestinos = destinos.map((grupo, indice) => ({
-        valor: String(indice + 1),
-        texto: `${grupo.nombre_grupo} · ${grupo.nivel_grupo || 'SIN NIVEL'} · ${grupo.pista || '-'} · ${grupo.total} niños`,
-      }));
-
-      const seleccionDestino = await pedirTextoApp(
-        `¿A qué grupo pasa ${alumno.alumno}?\n\nAhora está en ${alumno.nombre_grupo}. El cambio vale desde el Día ${dia.numero_dia}.`,
-        '',
-        listaDestinos
-      );
-
-      if (!seleccionDestino) return;
-
-      const destino = destinos[Number(seleccionDestino) - 1];
-
-      if (!destino) {
-        throw new Error('La selección de grupo destino no es válida.');
-      }
-
-      await aplicarCambioAlumnoIntensivoDesdeDia(
-        alumno.alumno_id,
-        alumno.alumno,
-        destino.nombre_grupo
-      );
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'No se pudo hacer el cambio manual.'
-      );
-    } finally {
-      setCargando(false);
     }
+    await trasCambioIntensivo(hecho?.grupos || [], aviso);
+    if (cambios.some((c) => c.tipo === 'entrenador')) await cargarCobros();
   }
 
+  async function dejarCursoIntensivo(intensivoId: string, alumnoId: string, desde: string, debeDias: boolean) {
+    const hecho = await ejecutarFuncionAuthJson<{ grupos: { grupo_id: string; sesion_id: string }[] }>('dejar_curso_intensivo_app', {
+      p_intensivo_id: intensivoId, p_alumno_id: alumnoId, p_desde: desde, p_debe_dias: debeDias,
+    });
+    await trasCambioIntensivo(hecho?.grupos || []);
+  }
+
+  function inscritosCursoIntensivo(intensivoId: string): InscritoCurso[] {
+    return alumnosDelIntensivo(intensivoId).map((a) => ({
+      alumno_id: a.alumno_id,
+      alumno: a.alumno,
+      nivel: String(resumenAlumnoIntensivo(a.alumno_id)?.nivel_resumen || ''),
+      desde: String(a.created_at || '').slice(0, 10) || null,
+      baja: bajasIntensivo.find((b) => b.intensivo_id === intensivoId && b.alumno_id === a.alumno_id)?.baja_desde || null,
+    }));
+  }
+
+  const estadoAsistenciaIntensivo = (diaId: string, alumnoId: string) =>
+    String(intensivoAsistencias.find((r) => r.intensivo_dia_id === diaId && r.alumno_id === alumnoId)?.estado || '');
+
+  // Todo lo que necesita la pantalla de Entrenamientos para cambiar grupos de un intensivo.
+  const cursoIntensivoAgenda = {
+    leerDias: leerDiasCursoIntensivo,
+    dias: diasDelIntensivo,
+    inscritos: inscritosCursoIntensivo,
+    aplicar: aplicarCambiosIntensivo,
+    dejarCurso: dejarCursoIntensivo,
+    sugerencias: sugerenciasCambioIntensivo,
+    conReporte: (diaId: string, alumnoId: string) => reportesDetalleIntensivo.some((r) => r.intensivo_dia_id === diaId && r.alumno_id === alumnoId),
+    vino: (diaId: string, alumnoId: string) => ['PRESENTE', 'LLEGA_TARDE'].includes(estadoAsistenciaIntensivo(diaId, alumnoId)),
+    noViene: (diaId: string, alumnoId: string) => ['NO_PRESENTADO', 'BAJA_AVISADA'].includes(estadoAsistenciaIntensivo(diaId, alumnoId)),
+    abrirDia: (diaId: string) => {
+      const dia = intensivoDias.find((d) => d.intensivo_dia_id === diaId);
+      if (dia) void abrirIntensivoDiaEnEntrenamientosApp(dia);
+    },
+  };
   // Día de intensivo en Entrenamientos igual que Baby/Ocio: prepara su sesión y le copia
   // los alumnos del curso (idempotente) y la abre con el panel normal de la sesión.
   async function abrirIntensivoDiaEnEntrenamientosApp(dia: IntensivoDiaApp) {
@@ -11689,154 +11469,6 @@ async function abrirGestionOperativaIntensivoDia(
         .getElementById('agenda-grupos-creados')
         ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 520);
-  }
-
-  async function cargarEdicionGruposIntensivoDia(
-    dia: IntensivoDiaApp | undefined
-  ) {
-    if (!dia) {
-      setError('Selecciona un día.');
-      return;
-    }
-
-    setCargando(true);
-    setError('');
-
-    try {
-      const filas =
-        await ejecutarFuncionConRespuesta<GrupoEditableIntensivoDiaApp>(
-          'obtener_grupos_intensivo_dia_editables_app',
-          { p_intensivo_dia_id: dia.intensivo_dia_id }
-        );
-
-      if (filas.length === 0) {
-        throw new Error('Este día todavía no tiene grupos creados.');
-      }
-
-      if (filas.some((fila) => fila.publicado)) {
-        throw new Error(
-          'Este día ya está publicado. Los cambios operativos se hacen desde Días de entrenamiento.'
-        );
-      }
-
-      if (filas.some((fila) => Boolean(fila.entrenador_id))) {
-        throw new Error(
-          'Este día ya tiene entrenador asignado. Quita primero los recursos en Días de entrenamiento.'
-        );
-      }
-
-      const tamanios = new Map<string, number>();
-      filas.forEach((fila) =>
-        tamanios.set(
-          fila.grupo_id,
-          Number(tamanios.get(fila.grupo_id) || 0) + 1
-        )
-      );
-
-      const convertidas: RecomendacionGrupoIntensivoDiaApp[] =
-        filas.map((fila) => ({
-          intensivo_dia_id: fila.intensivo_dia_id,
-          intensivo_id: fila.intensivo_id,
-          numero_dia: fila.numero_dia,
-          fecha: fila.fecha,
-          grupo_recomendado: fila.nombre_grupo,
-          bloque_tecnico: fila.nivel_grupo || 'REVISIÓN MANUAL',
-          orden_bloque:
-            Number(fila.nivel_orden || 0) <= 1
-              ? 1
-              : Number(fila.nivel_orden || 0) <= 3
-                ? 2
-                : 3,
-          pista_recomendada: fila.pista || 'Pequeña/Grande',
-          tamanio_grupo: tamanios.get(fila.grupo_id) || 1,
-          alerta_grupo: 'OK',
-          alumno_id: fila.alumno_id,
-          alumno: fila.alumno,
-          nivel_resumen: fila.nivel_resumen,
-          nivel_orden: fila.nivel_orden,
-          fuente_nivel: fila.fuente_nivel,
-          edad: fila.edad,
-          estado_ficha: fila.estado_ficha,
-          observacion_visible_entrenador:
-            fila.observacion_visible_entrenador,
-          orden_en_grupo: fila.orden_en_grupo,
-        }));
-
-      setRecomendacionesGrupoIntensivo((anteriores) => [
-        ...anteriores.filter(
-          (registro) =>
-            registro.intensivo_dia_id !== dia.intensivo_dia_id
-        ),
-        ...convertidas,
-      ]);
-
-      setDestinoAlumnoRecomendado((anteriores) => {
-        const copia = { ...anteriores };
-        convertidas.forEach((registro) => {
-          copia[
-            claveAlumnoRecomendado(
-              dia.intensivo_dia_id,
-              registro.alumno_id
-            )
-          ] = registro.grupo_recomendado;
-        });
-        return copia;
-      });
-
-      setGruposExtraIntensivoPorDia((anteriores) => ({
-        ...anteriores,
-        [dia.intensivo_dia_id]: Array.from(
-          new Set(filas.map((fila) => fila.nombre_grupo))
-        ),
-      }));
-
-      const primeras = Array.from(
-        new Map(filas.map((fila) => [fila.nombre_grupo, fila])).values()
-      );
-
-      setTrabajoDiarioPorGrupoRecomendado((anteriores) => {
-        const copia = { ...anteriores };
-        primeras.forEach((fila) => {
-          copia[
-            claveGrupoRecomendado(
-              dia.intensivo_dia_id,
-              fila.nombre_grupo
-            )
-          ] = fila.trabajo_diario || '';
-        });
-        return copia;
-      });
-
-      setObservacionesPorGrupoRecomendado((anteriores) => {
-        const copia = { ...anteriores };
-        primeras.forEach((fila) => {
-          copia[
-            claveGrupoRecomendado(
-              dia.intensivo_dia_id,
-              fila.nombre_grupo
-            )
-          ] = fila.observaciones_importantes || '';
-        });
-        return copia;
-      });
-
-      window.setTimeout(() => {
-        document
-          .getElementById(
-            `intensivo-editor-grupos-${dia.intensivo_dia_id}`
-          )
-          ?.scrollIntoView({
-            behavior: 'smooth',
-            block: 'start',
-          });
-      }, 100);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Error cargando composición'
-      );
-    }
-
-    setCargando(false);
   }
 
   async function crearGrupoIntensivoPropuestaPersistida(
@@ -11917,7 +11549,7 @@ async function abrirGestionOperativaIntensivoDia(
       )
     ) {
       setError(
-        'Ya hay grupos creados en uno o más días. Usa la edición por día.'
+        'Algún día ya tiene grupos. Los cambios se hacen en Entrenamientos.'
       );
       return;
     }
@@ -11933,17 +11565,9 @@ async function abrirGestionOperativaIntensivoDia(
 
     if (gruposPlantilla.length === 0) {
       setError(
-        'Primero genera la plantilla y deja el día seleccionado como quieres que empiecen los 4 días.'
+        'Todavía no hay grupos en la propuesta.'
       );
       return;
-    }
-
-    for (const grupo of gruposPlantilla) {
-      const validacionOk = await confirmarCrearGrupoConValidacionPedagogicaApp(
-        grupo.alumnosGrupo,
-        grupo.nombreGrupo
-      );
-      if (!validacionOk) return;
     }
 
     const alumnosPlantilla = gruposPlantilla.flatMap(
@@ -11964,15 +11588,39 @@ async function abrirGestionOperativaIntensivoDia(
       Array.from(idsInscritos).some((id) => !idsPlantilla.has(id))
     ) {
       setError(
-        'Hay niños inscritos sin colocar en un grupo. Colócalos en «Pendientes de colocar» (Día 1) antes de confirmar los 4 días.'
+        'Hay niños del curso sin colocar. Ponlos en un grupo antes de seguir.'
       );
       return;
     }
 
-    const confirmar = await preguntarApp(
-      `¿Crear los 4 días usando la composición inicial del Día 1?\n\nSe copiarán únicamente los grupos y los alumnos. El Trabajo diario y las Observaciones NO se copiarán a los días 2, 3 y 4: quedarán pendientes para generarse con el motor nuevo cuando prepares cada jornada con la evolución y los reportes disponibles.`
-    );
-    if (!confirmar) return;
+    // 31/12: una sola pregunta con lo que hay que mirar, y solo si hay algo.
+    const avisos = ordenarGruposPorNivel(
+      gruposPlantilla.map(({ nombreGrupo, alumnosGrupo }) => ({
+        nombre_grupo: nombreGrupo,
+        nivel_grupo: alumnosGrupo.map((alumno) => alumno.nivel_resumen).join(' / '),
+        pista: alumnosGrupo[0].pista_recomendada,
+        alumnosGrupo,
+      }))
+    ).map((grupo, indice) => ({
+      ...textoValidacionPedagogicaGrupoApp(grupo.alumnosGrupo),
+      numero: indice + 1,
+    }));
+    const bloqueado = avisos.find((aviso) => aviso.estado === 'BLOQUEADO');
+    if (bloqueado) {
+      setError(`Grupo ${bloqueado.numero}: ${bloqueado.mensajes.join(' ')}`);
+      return;
+    }
+    const conAviso = avisos.filter((aviso) => aviso.estado !== 'OK');
+    if (
+      conAviso.length > 0 &&
+      !(await preguntarApp(
+        `Mira esto antes de crear los grupos:\n\n${conAviso
+          .map((aviso) => `Grupo ${aviso.numero}: ${aviso.mensajes.join(' ')}`)
+          .join('\n')}\n\n¿Los creo así los 4 días?`
+      ))
+    ) {
+      return;
+    }
 
     setCargando(true);
     setError('');
@@ -12052,14 +11700,6 @@ async function abrirGestionOperativaIntensivoDia(
         return copia;
       });
 
-      setGruposExtraIntensivoPorDia((anteriores) => {
-        const copia = { ...anteriores };
-        dias.forEach((dia) => {
-          copia[dia.intensivo_dia_id] = [];
-        });
-        return copia;
-      });
-
       await cargarIntensivos();
       await cargarAgendaOperativaDirecta();
     } catch (err) {
@@ -12079,251 +11719,6 @@ async function abrirGestionOperativaIntensivoDia(
           ? `No se ha completado la creación de los 4 días. Se han retirado los grupos creados por esta operación. ${err.message}`
           : 'No se ha completado la creación de los 4 días.'
       );
-    }
-
-    setCargando(false);
-  }
-
-  async function guardarComposicionDiaIntensivo(
-    intensivo: IntensivoApp,
-    dia: IntensivoDiaApp | undefined
-  ) {
-    if (!dia) {
-      setError('Selecciona un día.');
-      return;
-    }
-
-    const actuales = gruposNormalesDelDiaIntensivo(
-      dia.intensivo_dia_id
-    );
-
-    // 10/11: un día vacío (p. ej. tras borrar sus grupos) también se puede crear aquí.
-    const diaVacio = actuales.length === 0;
-
-    if (actuales.some((grupo) => grupo.publicado)) {
-      setError('Este día ya tiene grupos publicados.');
-      return;
-    }
-
-    if (actuales.some((grupo) => Boolean(grupo.entrenador_id))) {
-      setError(
-        'Este día ya tiene entrenador asignado. Quita primero los recursos.'
-      );
-      return;
-    }
-
-    const propuesta = agruparRecomendacionesDia(
-      dia.intensivo_dia_id
-    ).filter((grupo) => grupo.alumnosGrupo.length > 0);
-
-    if (propuesta.length === 0) {
-      setError('La propuesta de este día está vacía.');
-      return;
-    }
-
-    for (const grupo of propuesta) {
-      const validacionOk = await confirmarCrearGrupoConValidacionPedagogicaApp(
-        grupo.alumnosGrupo,
-        grupo.nombreGrupo
-      );
-      if (!validacionOk) return;
-    }
-
-    const confirmar = await preguntarApp(
-      `¿${diaVacio ? 'Crear los grupos' : 'Guardar la nueva composición'} del Día ${dia.numero_dia}? Los otros días no cambian.`
-    );
-    if (!confirmar) return;
-
-    setCargando(true);
-    setError('');
-
-    let snapshot: GrupoEditableIntensivoDiaApp[] = [];
-    const nuevosIds: string[] = [];
-    let guardado = false;
-
-    try {
-      snapshot =
-        await ejecutarFuncionConRespuesta<GrupoEditableIntensivoDiaApp>(
-          'obtener_grupos_intensivo_dia_editables_app',
-          { p_intensivo_dia_id: dia.intensivo_dia_id }
-        );
-
-      for (const grupo of actuales) {
-        if (!grupo.grupo_id) continue;
-        await ejecutarFuncion('borrar_grupo_intensivo_app', {
-          p_grupo_id: grupo.grupo_id,
-        });
-      }
-
-      for (const grupo of propuesta) {
-        const id = await crearGrupoIntensivoPropuestaPersistida(
-          dia,
-          grupo.nombreGrupo,
-          grupo.alumnosGrupo
-        );
-        if (id) nuevosIds.push(id);
-      }
-
-      setRecomendacionesGrupoIntensivo((anteriores) =>
-        anteriores.filter(
-          (registro) =>
-            registro.intensivo_dia_id !== dia.intensivo_dia_id
-        )
-      );
-
-      setGestionarGruposIntensivoId(intensivo.intensivo_id);
-      setDiaGrupoSeleccionadoId(dia.intensivo_dia_id);
-
-      await cargarIntensivos();
-      await cargarAgendaOperativaDirecta();
-      guardado = true;
-    } catch (err) {
-      for (const grupoId of [...nuevosIds].reverse()) {
-        try {
-          await ejecutarFuncion('borrar_grupo_intensivo_app', {
-            p_grupo_id: grupoId,
-          });
-        } catch {}
-      }
-
-      const porGrupo = new Map<string, GrupoEditableIntensivoDiaApp[]>();
-      snapshot.forEach((fila) => {
-        const grupo = porGrupo.get(fila.grupo_id) || [];
-        grupo.push(fila);
-        porGrupo.set(fila.grupo_id, grupo);
-      });
-
-      for (const filas of porGrupo.values()) {
-        if (!filas.length) continue;
-        const primera = filas[0];
-        try {
-          await ejecutarFuncionAuthJson<string>(
-            'crear_grupo_intensivo_dia_app',
-            {
-              p_intensivo_dia_id: dia.intensivo_dia_id,
-              p_nombre_grupo: primera.nombre_grupo,
-              p_nivel_grupo: primera.nivel_grupo,
-              p_pista: primera.pista,
-              p_punto_encuentro: '',
-              p_trabajo_diario: primera.trabajo_diario || '',
-              p_observaciones_importantes:
-                primera.observaciones_importantes || '',
-              p_entrenador_id: null,
-              p_alumnos_ids: filas.map((fila) => fila.alumno_id),
-              p_publicado: false,
-            }
-          );
-        } catch {}
-      }
-
-      await cargarIntensivos();
-      await cargarAgendaOperativaDirecta();
-
-      setError(
-        err instanceof Error
-          ? `No se ha podido guardar. Se ha intentado restaurar la composición anterior. ${err.message}`
-          : 'No se ha podido guardar.'
-      );
-    }
-
-    setCargando(false);
-    return guardado;
-  }
-
-  async function generarRecomendacionGruposIntensivo(
-    dia: IntensivoDiaApp | undefined
-  ) {
-    if (!dia) {
-      setError('Primero selecciona un día del intensivo.');
-      return;
-    }
-
-    setCargando(true);
-    setError('');
-
-    try {
-      const resultado =
-        await ejecutarFuncionConRespuesta<RecomendacionGrupoIntensivoDiaApp>(
-          'recomendar_grupos_intensivo_dia_app',
-          {
-            p_intensivo_dia_id: dia.intensivo_dia_id,
-          }
-        );
-
-      let perfilesParaIntensivo = perfilesOperativosAlumnos;
-
-      try {
-        const perfilesActualizados =
-          await ejecutarFuncionConRespuesta<PerfilOperativoAlumnoApp>(
-            'obtener_perfil_operativo_alumnos_app',
-            {}
-          );
-
-        perfilesParaIntensivo = Array.isArray(perfilesActualizados)
-          ? perfilesActualizados
-          : [];
-
-        setPerfilesOperativosAlumnos(perfilesParaIntensivo);
-      } catch (errorPerfil) {
-        console.warn(
-          'No se pudo refrescar el perfil operativo para Intensivos. Se mantiene el recomendador base.',
-          errorPerfil
-        );
-        perfilesParaIntensivo = [];
-      }
-
-      const resultadoPedagogico =
-        aplicarCinturonPedagogicoAutomaticoIntensivo(
-          resultado,
-          perfilesParaIntensivo
-        );
-
-      setRecomendacionesGrupoIntensivo((anteriores) => [
-        ...anteriores.filter(
-          (registro) => registro.intensivo_dia_id !== dia.intensivo_dia_id
-        ),
-        ...resultadoPedagogico,
-      ]);
-
-      setDestinoAlumnoRecomendado((anteriores) => {
-        const copia = { ...anteriores };
-        Object.keys(copia).forEach((clave) => {
-          if (clave.startsWith(`${dia.intensivo_dia_id}__alumno__`))
-            delete copia[clave];
-        });
-        resultadoPedagogico.forEach((registro) => {
-          copia[
-            claveAlumnoRecomendado(dia.intensivo_dia_id, registro.alumno_id)
-          ] = registro.grupo_recomendado;
-        });
-        return copia;
-      });
-
-      setTrabajoDiarioPorGrupoRecomendado((anteriores) => {
-        const copia = { ...anteriores };
-        Object.keys(copia).forEach((clave) => {
-          if (clave.startsWith(`${dia.intensivo_dia_id}__`))
-            delete copia[clave];
-        });
-        return copia;
-      });
-
-      setObservacionesPorGrupoRecomendado((anteriores) => {
-        const copia = { ...anteriores };
-        Object.keys(copia).forEach((clave) => {
-          if (clave.startsWith(`${dia.intensivo_dia_id}__`))
-            delete copia[clave];
-        });
-        return copia;
-      });
-
-      if (resultadoPedagogico.length === 0) {
-        setError(
-          'No hay alumnos pendientes para recomendar en este día. Puede que ya estén todos metidos en grupos.'
-        );
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error desconocido');
     }
 
     setCargando(false);
@@ -18430,37 +17825,6 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
     );
   }
 
-  function diaRevisionSugeridoIntensivoApp(intensivoId: string) {
-    const dias = diasDelIntensivo(intensivoId)
-      .slice()
-      .sort((a, b) => a.numero_dia - b.numero_dia);
-
-    const revisables = dias.filter((dia) => dia.numero_dia >= 2);
-    if (revisables.length === 0) return '';
-
-    const reportesCurso = reportesDetalleIntensivo.filter(
-      (reporte) => reporte.intensivo_id === intensivoId
-    );
-
-    const ultimoDiaReportado = reportesCurso.reduce(
-      (maximo, reporte) =>
-        Math.max(maximo, Number(reporte.numero_dia || 0)),
-      0
-    );
-
-    const numeroObjetivo =
-      ultimoDiaReportado <= 0
-        ? 2
-        : Math.min(4, ultimoDiaReportado + 1);
-
-    return (
-      revisables.find((dia) => dia.numero_dia === numeroObjetivo)
-        ?.intensivo_dia_id ||
-      revisables[0]?.intensivo_dia_id ||
-      ''
-    );
-  }
-
   function panelControlDelIntensivo(intensivoId: string) {
     return panelControlIntensivo.find(
       (registro) => registro.intensivo_id === intensivoId
@@ -18477,10 +17841,6 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
     setGestionarAsistenciaIntensivoId(null);
     setGestionarMásIntensivoId(null);
     setGestionarDiplomasIntensivoId(null);
-    setRevisionIntensivoId('');
-    setRevisionIntensivoDiaId('');
-    setRevisionIntensivoSugerencias([]);
-    setRevisionIntensivoAnalizado(false);
     setTextoVolcadoIntensivo('');
     setResultadoVolcadoIntensivo([]);
   }
@@ -18503,7 +17863,6 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
       | 'dias'
       | 'alumnos'
       | 'grupos'
-      | 'revision'
       | 'asistencia'
       | 'recuperaciones'
       | 'diplomas'
@@ -18515,7 +17874,6 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
       (panel === 'dias' && diaActivoIntensivoId === intensivoId) ||
       (panel === 'alumnos' && gestionarAlumnosIntensivoId === intensivoId) ||
       (panel === 'grupos' && gestionarGruposIntensivoId === intensivoId) ||
-      (panel === 'revision' && revisionIntensivoId === intensivoId) ||
       (panel === 'asistencia' &&
         gestionarAsistenciaIntensivoId === intensivoId) ||
       (panel === 'recuperaciones' && gestionarMásIntensivoId === intensivoId) ||
@@ -18568,19 +17926,7 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
         setDestinoAlumnoRecomendado(borrador?.destino || {});
         setTrabajoDiarioPorGrupoRecomendado(borrador?.trabajo || {});
         setObservacionesPorGrupoRecomendado(borrador?.observaciones || {});
-        setGruposExtraIntensivoPorDia(borrador?.extra || {});
       }
-      scrollPanelIntensivoApp(intensivoId);
-      return;
-    }
-
-    if (panel === 'revision') {
-      setRevisionIntensivoId(intensivoId);
-      setRevisionIntensivoDiaId(
-        diaRevisionSugeridoIntensivoApp(intensivoId)
-      );
-      setRevisionIntensivoSugerencias([]);
-      setRevisionIntensivoAnalizado(false);
       scrollPanelIntensivoApp(intensivoId);
       return;
     }
@@ -20636,6 +19982,7 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
             alumnoFueraPlazoNivel,
             alumnoFueraPlazoAlumnoId,
             cargarDetalleSesionAgenda,
+            cursoIntensivoAgenda,
             alumnoFueraPlazoNombre,
             alumnos,
             alumnosDelGrupoCreadoApp,
@@ -21923,12 +21270,9 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
           crearGrupoDesdeRecomendacion,
           crearTodosGruposDesdeRecomendacionIntensivo,
           crearGrupoNormalIntensivo,
-          crearGrupoVacioPropuestaIntensivo,
           generarPlantillaCuatroDiasIntensivo,
           crearPlantillaCuatroDiasIntensivo,
-          cargarEdicionGruposIntensivoDia,
           abrirGestionOperativaIntensivoDia,
-          guardarComposicionDiaIntensivo,
           crearIntensivoDesdeApp,
           destinoAlumnoRecomendado,
           diaActivoIntensivoId,
@@ -21960,7 +21304,6 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
           formatearObservaciones,
           formularioCaja,
           generarMásDesdeAsistencias,
-          generarRecomendacionGruposIntensivo,
           generarTrabajoDiarioAutomaticoGrupo,
           gestionarAlumnosIntensivoId,
           gestionarAsistenciaIntensivoId,
@@ -21979,7 +21322,6 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
           intensivosFiltrados,
           labelCampo,
           marcarAsistenciaIntensivo,
-          reiniciarGruposDiaIntensivoDesdeApp,
           mesIntensivos,
           miniTarjetaBlanca,
           mostrarFormularioIntensivo,
@@ -21988,7 +21330,6 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
           necesitaDosEntrenadoresGrupoApp,
           nivelesDiplomaIntensivo,
           nombreGrupoVisualApp,
-          nombresGruposBaseRecomendados,
           observacionesAutomaticasGrupoIntensivo,
           observacionesAutomaticasGrupoIntensivoManual,
           observacionesPorGrupoRecomendado,
@@ -22003,17 +21344,10 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
           plantillaCuatroSesionesInicial,
           plantillaCuatroSesionesIntensivo,
           prepararEdicionDiaIntensivo,
-          prepararCambioRevisionIntensivo,
-          moverAlumnoManualRevisionIntensivo,
-          analizarRevisionEntreSesionesIntensivo,
-          revisionIntensivoId,
-          revisionIntensivoDiaId,
-          revisionIntensivoSugerencias,
-          revisionIntensivoAnalizando,
-          revisionIntensivoAnalizado,
-          setRevisionIntensivoDiaId,
-          setRevisionIntensivoSugerencias,
-          setRevisionIntensivoAnalizado,
+          cursoIntensivoAgenda,
+          volverCursoIntensivo: async (intensivoId: string, alumnoId: string) => {
+            await ejecutarFuncionAuthJson('volver_curso_intensivo_app', { p_intensivo_id: intensivoId, p_alumno_id: alumnoId });
+          },
           quitarAlumnoDeIntensivo,
           recomendacionesDelDiaIntensivo,
           recuperacionesDelIntensivo,

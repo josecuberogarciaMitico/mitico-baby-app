@@ -17,7 +17,6 @@ export type NinoTablero = {
   /** Solo Intensivos: texto de asistencia y si «No viene» está marcado. */
   asistencia?: string | null;
   noViene?: boolean;
-  puedeMarcarNoViene?: boolean;
   /** Enlace de WhatsApp de la familia (si la ficha tiene teléfono). */
   whatsapp?: string | null;
 };
@@ -43,9 +42,10 @@ type Props = {
   grupos: GrupoTablero[];
   cargando: boolean;
   onMover: (grupoOrigenId: string, alumnoId: string, grupoDestinoId: string) => void;
+  /** 31/12: en Intensivos, «⋯» y arrastrar abren la hoja del curso (grupo y hasta cuándo) en vez del menú. */
+  onCambiarIntensivo: (alumnoId: string, grupoDestinoId?: string) => void;
   onGrupoNuevo: (grupoId: string, alumnoId: string) => void;
   onQuitar: (grupoId: string, alumnoId: string) => void;
-  onNoViene: (grupoId: string, alumnoId: string, noVieneAhora: boolean) => void;
   onAjustes: (grupoId: string) => void;
   onTrabajo: (grupoId: string) => void;
   /** Grupo cuya tarjeta completa está abierta debajo (se resalta). */
@@ -81,7 +81,7 @@ export type ControlesGrupoTablero = {
   masOpciones: boolean;
   soloConsulta: boolean;
 };
-export type AccionGrupoTablero = 'entrenador' | 'segundo' | 'punto' | 'pista' | 'particular' | 'borrar' | 'mas';
+export type AccionGrupoTablero = 'entrenador' | 'segundo' | 'punto' | 'pista' | 'particular' | 'borrar' | 'mas' | 'partir' | 'juntar';
 
 type CampoChip = 'entrenador' | 'segundo' | 'punto' | 'pista';
 
@@ -97,7 +97,7 @@ const IconoFlecha = () => (
 
 type Menu = { grupoId: string; nino?: NinoTablero; campo?: CampoChip; top: number; left: number; arriba: number; abajo: number };
 
-export function GruposTableroAgenda({ grupos, cargando, grupoAbierto, onMover, onGrupoNuevo, onQuitar, onNoViene, onAjustes, onTrabajo, controlesGrupo, onAccionGrupo }: Props) {
+export function GruposTableroAgenda({ grupos, cargando, grupoAbierto, onMover, onCambiarIntensivo, onGrupoNuevo, onQuitar, onAjustes, onTrabajo, controlesGrupo, onAccionGrupo }: Props) {
   const [menu, setMenu] = useState<Menu | null>(null);
   const [arrastre, setArrastre] = useState<{ grupoId: string; alumnoId: string } | null>(null);
   const [sobre, setSobre] = useState<string | null>(null);
@@ -180,7 +180,10 @@ export function GruposTableroAgenda({ grupos, cargando, grupoAbierto, onMover, o
           onDrop={(e) => {
             e.preventDefault();
             setSobre(null);
-            if (arrastre && arrastre.grupoId !== g.id && !cargando) onMover(arrastre.grupoId, arrastre.alumnoId, g.id);
+            if (arrastre && arrastre.grupoId !== g.id && !cargando) {
+              if (g.intensivo) onCambiarIntensivo(arrastre.alumnoId, g.id);
+              else onMover(arrastre.grupoId, arrastre.alumnoId, g.id);
+            }
             setArrastre(null);
           }}
         >
@@ -277,7 +280,7 @@ export function GruposTableroAgenda({ grupos, cargando, grupoAbierto, onMover, o
                 {n.nivel && <span className="gt-nivel">{n.nivel}</span>}
                 <span className="gt-edad">{n.edad !== null && n.edad !== undefined && n.edad !== '' ? n.edad : ''}</span>
                 {n.alumnoId && (
-                  <button type="button" className="gt-mas" aria-label={`Opciones de ${n.nombre}`} disabled={cargando} onClick={(e) => abrirMenu(e, g.id, n)}>
+                  <button type="button" className="gt-mas" aria-label={`Opciones de ${n.nombre}`} disabled={cargando} onClick={(e) => (g.intensivo && n.alumnoId ? onCambiarIntensivo(n.alumnoId) : abrirMenu(e, g.id, n))}>
                     ⋯
                   </button>
                 )}
@@ -313,21 +316,9 @@ export function GruposTableroAgenda({ grupos, cargando, grupoAbierto, onMover, o
             </button>
           )}
           <div className="gt-menu-lbl">Más</div>
-          {grupoMenu.intensivo ? (
-            ninoMenu.puedeMarcarNoViene && (
-              <button
-                type="button"
-                className={ninoMenu.noViene ? '' : 'is-peligro'}
-                onClick={() => { setMenu(null); onNoViene(menu.grupoId, ninoMenu.alumnoId as string, Boolean(ninoMenu.noViene)); }}
-              >
-                {ninoMenu.noViene ? 'Vuelve a venir' : 'No viene'}
-              </button>
-            )
-          ) : (
-            <button type="button" className="is-peligro" onClick={() => { setMenu(null); onQuitar(menu.grupoId, ninoMenu.alumnoId as string); }}>
-              Quitar de esta sesión
-            </button>
-          )}
+          <button type="button" className="is-peligro" onClick={() => { setMenu(null); onQuitar(menu.grupoId, ninoMenu.alumnoId as string); }}>
+            Quitar de esta sesión
+          </button>
         </div>,
         document.body
       )}
@@ -378,6 +369,16 @@ export function GruposTableroAgenda({ grupos, cargando, grupoAbierto, onMover, o
           {controlesMenu.particular && (
             <button type="button" disabled={controlesMenu.soloConsulta} onClick={() => { setMenu(null); onAccionGrupo(menu.grupoId, 'particular'); }}>
               {controlesMenu.particular === 'quitar' ? 'Quitar particular' : 'Hacer particular'}
+            </button>
+          )}
+          {grupoMenu.intensivo && grupoMenu.ninos.length > 1 && (
+            <button type="button" disabled={controlesMenu.soloConsulta} onClick={() => { setMenu(null); onAccionGrupo(menu.grupoId, 'partir'); }}>
+              Partir en dos grupos…
+            </button>
+          )}
+          {grupoMenu.intensivo && grupos.length > 1 && (
+            <button type="button" disabled={controlesMenu.soloConsulta} onClick={() => { setMenu(null); onAccionGrupo(menu.grupoId, 'juntar'); }}>
+              Juntar con otro grupo…
             </button>
           )}
           {controlesMenu.masOpciones && (

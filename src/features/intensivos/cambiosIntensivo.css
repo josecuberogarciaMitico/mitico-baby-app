@@ -1,0 +1,71 @@
+/* Intensivos: días, niños sin colocar y hoja «¿hasta cuándo?» en Entrenamientos; tabla del curso (31/12). */
+.ci { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 0 0 14px; }
+.ci button { font-family: inherit; cursor: pointer; }
+.ci-dias { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.ci-dias button { display: grid; gap: 1px; min-width: 0; min-height: 62px; margin: 0; padding: 8px 10px; border: 0; border-radius: 14px; background: #eef2f6; color: #0f172a; text-align: left; }
+.ci-dias b { font-size: 15px; font-weight: 850; }
+.ci-dias span { font-size: 12px; font-weight: 650; }
+.ci-dias small { font-size: 12px; font-weight: 700; color: #475569; }
+.ci-dias small.is-ojo { color: #9a3412; }
+.ci-dias button[aria-current] { background: #083b4d; color: #fff; }
+.ci-dias button[aria-current] small { color: #cfe3ea; }
+.ci-dias button[aria-current] small.is-ojo { color: #fdba74; }
+.ci-pendientes { padding: 12px 14px; border-radius: 16px; background: #fef4e2; color: #7a4200; }
+.ci-pendientes.is-idea { background: #e8f1fb; color: #173f6b; }
+.ci-pendientes ul { display: grid; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+.ci-pendientes li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 6px 6px 12px; border-radius: 12px; background: #fff; color: #0f172a; }
+.ci-pendientes li span { min-width: 0; font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+.ci-pendientes li small { color: #526072; font-weight: 600; }
+.ci-pendientes li button { flex: none; min-height: 44px; margin: 0; padding: 0 14px; border: 0; border-radius: 12px; background: #047857; color: #fff; font-size: 14px; font-weight: 800; }
+.ci-enlace { justify-self: start; min-height: 44px; margin: 0; padding: 0 4px; border: 0; background: none; color: #075985; font-size: 14px; font-weight: 750; text-decoration: underline; text-underline-offset: 3px; }
+.ci-nota { margin: 0; color: #526072; font-size: 14px; line-height: 1.45; }
+.ci-fallo { margin: 0; color: #9a3412; font-size: 14px; }
+
+.ci-hoja header small { color: #526072; font-size: 14px; font-weight: 600; }
+.ci-hoja h4 { margin: 6px 0 0; font-size: 15px; font-weight: 850; line-height: 1.35; }
+.ci-opciones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ci-opcion { display: grid; gap: 1px; min-width: 0; min-height: 56px; margin: 0; padding: 9px 12px; border: 2px solid transparent; border-radius: 14px; background: #eef2f6; color: #0f172a; font-family: inherit; text-align: left; cursor: pointer; }
+.ci-opcion b { font-size: 15px; font-weight: 800; overflow-wrap: anywhere; }
+.ci-opcion small { color: #475569; font-size: 13px; overflow-wrap: anywhere; }
+.ci-opcion[aria-pressed='true'] { border-color: #047857; background: #e5f5ee; }
+.ci-plan { display: grid; gap: 0; margin: 0; padding: 4px 14px; border-radius: 14px; background: #f1f4f7; list-style: none; }
+.ci-plan li { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 4px 10px; padding: 9px 0; font-size: 14px; }
+.ci-plan li + li { border-top: 1px solid #dde4ea; }
+.ci-plan li span { color: #526072; }
+.ci-plan li.is-cambia span { color: #065f46; font-weight: 800; }
+.ci-plan li.is-elige span, .ci-plan li.is-distinto span { color: #7a4200; font-weight: 700; }
+.ci-plan select { grid-column: 1 / -1; width: 100%; min-height: 46px; padding: 0 12px; border: 0; border-radius: 12px; background-color: #fff; color: #0f172a; font: inherit; font-size: 16px; }
+.ci-otros { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.ci-otros button { flex: 1 1 140px; min-height: 46px; margin: 0; padding: 0 12px; border: 0; border-radius: 14px; background: #eef2f6; color: #0f172a; font: inherit; font-size: 15px; font-weight: 750; cursor: pointer; }
+.ci-otros .is-peligro { background: #fdeceb; color: #a31d12; }
+.hoja.ci-hoja footer button:disabled { opacity: .45; cursor: default; }
+:is(.ci, .ci-hoja, .tc) :is(button, select):focus-visible { outline: 3px solid #047857; outline-offset: 2px; }
+
+.pg-nino { width: 100%; min-height: 44px; margin: 0; border: 0; background: none; text-align: left; }
+.pg button.pg-nino:hover { transform: none; box-shadow: none; }
+.pg-nino .is-sin { background: #fef4e2; color: #7a4200; white-space: nowrap; }
+.pg-usar { width: 100%; min-height: 52px; margin: 0; padding: 0 16px; border: 0; border-radius: 16px; background: #047857; color: #fff; font-size: 16px; font-weight: 850; }
+.pg-usar:disabled { background: #e3e9ee; color: #475569; cursor: default; }
+.pg-final { display: grid; gap: 8px; max-width: 520px; }
+.pg-cuerpo { padding-bottom: max(18px, env(safe-area-inset-bottom)); }
+.pg-auto { white-space: pre-line; }
+
+.tc { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.tc-caja { overflow-x: auto; border-radius: 16px; background: #f6f8fa; }
+.tc table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tc th, .tc td { padding: 0 4px; border: 0; text-align: center; }
+.tc tbody tr + tr :is(th, td) { border-top: 1px solid #e3e9ee; }
+.tc tbody th { width: 46%; padding: 9px 8px 9px 14px; text-align: left; font-weight: 700; overflow-wrap: anywhere; }
+.tc tbody th small { display: block; color: #526072; font-weight: 600; }
+.tc thead button { display: grid; width: 100%; min-height: 52px; margin: 0; padding: 6px 2px; place-content: center; border: 0; border-radius: 12px; background: none; color: #075985; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
+.tc thead button small { color: #526072; font-size: 12px; font-weight: 600; }
+.tc-celda { display: inline-grid; place-content: center; min-width: 30px; height: 30px; padding: 0 5px; border-radius: 9px; font-weight: 800; }
+.tc-celda.is-cambia { background: #047857; color: #fff; }
+.tc-celda.is-falta_grupo { background: #fdba74; color: #5c2c00; }
+.tc-celda.is-no_viene { color: #a31d12; }
+.tc-celda.is-fuera { color: #64748b; font-weight: 500; }
+.tc-vuelve { min-height: 36px; margin: 2px 0 0; padding: 0 10px; border: 0; border-radius: 10px; background: #e3e9ee; color: #0f172a; font: inherit; font-size: 13px; font-weight: 750; cursor: pointer; }
+.tc-vacio { display: grid; gap: 8px; padding: 12px 14px; border-radius: 16px; background: #fef4e2; color: #7a4200; font-size: 14px; }
+.tc-vacio div { display: flex; flex-wrap: wrap; gap: 6px; }
+.tc-vacio button { min-height: 44px; margin: 0; padding: 0 14px; border: 0; border-radius: 12px; background: #047857; color: #fff; font: inherit; font-weight: 800; cursor: pointer; }
+@media (max-width: 420px) { .ci-dias { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); } }

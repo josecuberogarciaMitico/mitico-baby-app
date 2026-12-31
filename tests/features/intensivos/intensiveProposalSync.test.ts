@@ -4,6 +4,7 @@ import {
   diferenciasPropuestaIntensivo,
   moverAlumnoPropuestaIntensivo,
   pendientesColocarPropuestaIntensivo,
+  pistaPorNivelesPropuesta,
   sincronizarPropuestaIntensivo,
 } from '../../../src/features/intensivos/intensiveProposalSync';
 import type { RecomendacionGrupoIntensivoDiaApp } from '../../../src/features/intensivos/intensiveTypes';
@@ -130,4 +131,12 @@ test('una segunda sincronización no duplica nada', () => {
   equal(otra.quitadas, 0, 'nada que quitar');
   equal(otra.anadidas, 0, 'nada que añadir');
   equal(otra.propuesta.length, resultado.propuesta.length, 'mismo tamaño');
+});
+
+test('la pista propuesta es la misma con la que se guarda', () => {
+  equal(pistaPorNivelesPropuesta(['INICIACION', 'A', '']), 'Pequeña', 'iniciación');
+  equal(pistaPorNivelesPropuesta(['A+', 'A+']), 'Pequeña/Grande', 'solo A+');
+  equal(pistaPorNivelesPropuesta(['A+', 'B', 'B', 'B+']), 'Grande', 'mayoría B');
+  equal(pistaPorNivelesPropuesta(['A', 'B']), 'Pequeña', 'empate con A');
+  equal(pistaPorNivelesPropuesta(['']), null, 'sin niveles');
 });
