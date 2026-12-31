@@ -1,91 +1,86 @@
 /* Entrenamientos · tablero del día (prefijo ag-). */
 .ag-tablero { display: grid; gap: 12px; min-width: 0; }
 
-/* --- Barra de días --- */
-.ag-dias {
-  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(118px, 1fr);
-  gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin;
+/* 31/12 (Jose): mismo estilo que el panel de la semana (PanelPaco.css). */
+.ag-semana { padding: 16px; border-radius: 24px; background: #fff; color: #0f172a; box-shadow: 0 14px 34px rgba(15, 23, 42, .07); }
+.ag-semana button { -webkit-tap-highlight-color: transparent; }
+.ag-semana button:focus-visible, .ag-semana summary:focus-visible { outline: 3px solid #34d399; outline-offset: 2px; }
+
+/* --- Barra de días: la semana entera a la vista, sin deslizar --- */
+.ag-dias { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.ag-semana .ag-dia {
+  display: grid; justify-items: center; align-content: center; gap: 4px; min-width: 0; min-height: 92px; padding: 10px 2px;
+  border: 0; border-radius: 20px; background: #f4f6f8; color: #0f172a; font: inherit; text-align: center; cursor: pointer;
 }
-.ag-dia {
-  display: grid; gap: 2px; text-align: left; cursor: pointer; min-width: 0;
-  padding: 10px 12px; border-radius: 14px; background: #fff;
-  border: 1px solid #e2e8f0; color: #0f172a; font: inherit;
-  transition: border-color .15s, box-shadow .15s, background .15s;
+.ag-dia-nombre { color: #526072; font-size: 12.5px; font-weight: 700; text-transform: capitalize; line-height: 1.1; }
+.ag-dia.is-hoy .ag-dia-nombre { color: #047857; font-weight: 850; }
+.ag-dia-numero { font-size: 23px; font-weight: 850; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.ag-dia-ninos {
+  min-width: 30px; padding: 2px 7px; border-radius: 999px; box-sizing: border-box; background: #e2e8ee; color: #475569;
+  font-size: 12.5px; font-weight: 800; line-height: 1.35; font-variant-numeric: tabular-nums;
 }
-.ag-dia:hover { border-color: #94a3b8; }
-.ag-dia.is-activo { border: 2px solid #1d4ed8; padding: 9px 11px; background: #eff6ff; box-shadow: 0 6px 16px rgba(29, 78, 216, .12); }
-.ag-dia.is-pasado:not(.is-activo) { opacity: .62; }
-.ag-dia-nombre { display: flex; align-items: center; gap: 6px; font-weight: 900; text-transform: capitalize; font-size: 15px; }
-.ag-dia-punto { width: 9px; height: 9px; border-radius: 999px; background: #cbd5e1; flex: none; }
-.ag-dia--pendiente .ag-dia-punto { background: #f59e0b; }
-.ag-dia--listo .ag-dia-punto { background: #16a34a; }
-.ag-dia-hoy { margin-left: auto; padding: 1px 7px; border-radius: 999px; background: #0f172a; color: #fff; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
-.ag-dia-fecha { font-size: 12px; color: #64748b; }
-.ag-dia.is-activo .ag-dia-fecha { color: #1d4ed8; }
-.ag-dia-resumen { font-size: 12px; font-weight: 800; color: #334155; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ag-dia--vacio .ag-dia-resumen { color: #94a3b8; font-weight: 700; }
+.ag-dia--pendiente .ag-dia-ninos { background: #fbbf24; color: #3b2300; }
+.ag-dia--listo .ag-dia-ninos { background: #bfe8d5; color: #065f46; }
+.ag-dia.is-pasado:not(.is-activo) .ag-dia-numero { color: #64748b; }
+.ag-semana .ag-dia.is-activo { background: #083b4d; color: #fff; box-shadow: 0 8px 18px rgba(8, 59, 77, .28); }
+.ag-dia.is-activo .ag-dia-nombre { color: #cfe5e6; }
+.ag-dia.is-activo.is-hoy .ag-dia-nombre { color: #6ee7b7; }
 
 /* --- Día seleccionado --- */
-.ag-dia-panel {
-  border-radius: 18px; overflow: hidden; background: #fff;
-  border: 1px solid rgba(15, 118, 110, .22); box-shadow: 0 10px 26px rgba(15, 23, 42, .06);
-  scroll-margin-top: 16px;
-}
-.ag-dia-cabecera {
-  display: flex; align-items: baseline; gap: 6px 14px; flex-wrap: wrap; padding: 12px 16px;
-  background: linear-gradient(135deg, rgba(236, 253, 245, .95), #fff);
-  border-bottom: 1px solid rgba(15, 118, 110, .14);
-}
-.ag-dia-cabecera h3 { margin: 0; font-size: 20px; text-transform: capitalize; }
-.ag-dia-cabecera p { margin: 0; color: #64748b; font-size: 14px; font-weight: 700; }
-.ag-vacio { margin: 14px 16px 16px; padding: 14px; border-radius: 12px; background: #f8fafc; color: #475569; }
+.ag-dia-panel { min-width: 0; scroll-margin-top: 16px; }
+.ag-dia-cabecera { display: flex; align-items: baseline; justify-content: space-between; gap: 2px 12px; flex-wrap: wrap; padding: 8px 4px 0; }
+.ag-dia-cabecera h3 { margin: 0; font-size: 22px; font-weight: 850; line-height: 1.2; }
+.ag-dia-cabecera h3::first-letter { text-transform: uppercase; }
+.ag-dia-cabecera h3 small { margin-left: 4px; color: #526072; font-size: 14px; font-weight: 600; }
+.ag-dia-cabecera p { margin: 0; color: #526072; font-size: 14px; font-weight: 700; }
+.ag-vacio { margin-top: 12px; padding: 16px; border-radius: 20px; background: #f4f6f8; color: #526072; }
+.ag-vacio strong { color: #0f172a; }
 .ag-vacio p { margin: 6px 0 0; }
 
 /* --- Turnos (columnas en ordenador) --- */
-.ag-turnos { display: grid; gap: 12px; padding: 14px 16px 16px; grid-template-columns: minmax(0, 1fr); }
+.ag-turnos { display: grid; gap: 12px; padding-top: 12px; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 900px) {
   .ag-turnos { grid-template-columns: repeat(var(--ag-cols, 1), minmax(0, 1fr)); align-items: start; }
 }
-.ag-turno { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.ag-turno { display: grid; gap: 10px; align-content: start; min-width: 0; padding: 14px 10px 10px; border-radius: 24px; background: #eef2f6; }
 .ag-turno-hora {
-  font-weight: 900; font-size: 15px; color: #0f172a; padding: 0 2px 4px;
-  border-bottom: 2px solid #e2e8f0;
+  display: flex; justify-content: space-between; align-items: baseline; gap: 2px 10px; flex-wrap: wrap; padding: 0 6px;
+  color: #0f172a; font-size: 20px; font-weight: 850; line-height: 1.2; font-variant-numeric: tabular-nums;
 }
-.ag-anadir {
-  border: 2px dashed #bfdbfe; border-radius: 14px; background: #f8fbff; color: #1d4ed8;
-  padding: 14px; font-weight: 850; font-size: 14px; cursor: pointer; font-family: inherit;
+.ag-semana .ag-anadir {
+  min-height: 48px; padding: 10px 14px; border: 0; border-radius: 18px; background: rgba(255, 255, 255, .65); color: #1d5fb8;
+  font: inherit; font-size: 14.5px; font-weight: 750; cursor: pointer;
 }
-.ag-anadir:hover { background: #eff6ff; border-color: #60a5fa; }
 
 /* --- Tarjeta de sesión --- */
-.ag-sesion {
-  display: grid; gap: 8px; min-width: 0; padding: 12px; border-radius: 14px;
-  background: #fff; border: 1px solid #dbe4f0; border-left: 4px solid #2563eb;
-  box-shadow: 0 6px 16px rgba(15, 23, 42, .05);
-}
-.ag-sesion--ocio { border-left-color: #0f9f4d; }
-.ag-sesion--intensivos, .ag-sesion--intensivo { border-left-color: #9333ea; }
-.ag-sesion-top { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; }
-.ag-sesion-modalidad {
-  padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 900; letter-spacing: .05em;
-  background: #eff6ff; color: #1d4ed8; text-transform: uppercase;
-}
-.ag-sesion--ocio .ag-sesion-modalidad { background: #ecfdf5; color: #047857; }
-.ag-sesion--intensivos .ag-sesion-modalidad, .ag-sesion--intensivo .ag-sesion-modalidad { background: #faf5ff; color: #7e22ce; }
-.ag-sesion-horario { font-weight: 900; font-size: 16px; }
-.ag-sesion-cifras { margin-left: auto; font-size: 13px; color: #475569; white-space: nowrap; }
-.ag-sesion-cifras strong { color: #0f172a; font-size: 15px; }
-.ag-sesion-titulo { font-size: 12px; color: #64748b; margin-top: -4px; }
+.ag-sesion { --color: #1d5fb8; --fondo: #e9f1fc; display: grid; gap: 14px; min-width: 0; padding: 14px; border-radius: 20px; background: #fff; box-shadow: 0 4px 14px rgba(15, 23, 42, .05); }
+.ag-sesion--ocio { --color: #047857; --fondo: #e5f5ee; }
+.ag-sesion--intensivos, .ag-sesion--intensivo { --color: #6d3fc0; --fondo: #f2ecfc; }
+.ag-sesion-top { display: flex; align-items: center; gap: 12px; }
+.ag-sesion-icono { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 15px; background: var(--color); color: #fff; }
+.ag-sesion-quien { flex: 1; min-width: 0; }
+.ag-sesion-modalidad { display: inline-block; font-size: 18px; font-weight: 850; line-height: 1.2; text-transform: lowercase; }
+.ag-sesion-modalidad::first-letter { text-transform: uppercase; }
+.ag-sesion-horario { margin-left: 8px; color: #526072; font-size: 14px; font-weight: 700; }
+.ag-sesion-cifras { display: block; color: #526072; font-size: 14px; }
+.ag-sesion-cifras strong { color: #0f172a; font-weight: 800; }
+.ag-sesion-titulo { color: #526072; font-size: 13px; }
 
-.ag-pasos { list-style: none; margin: 0; padding: 0; display: flex; gap: 4px; flex-wrap: wrap; }
-.ag-paso {
-  padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 800;
-  border: 1px solid #e2e8f0; color: #94a3b8; background: #f8fafc;
-}
-.ag-paso--hecho { color: #166534; background: #f0fdf4; border-color: #bbf7d0; }
-.ag-paso--actual { color: #9a3412; background: #fff7ed; border-color: #fdba74; }
+/* Los cuatro pasos, como una barra */
+.ag-pasos { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr); gap: 5px; margin: 0; padding: 0; list-style: none; }
+.ag-paso { min-width: 0; color: #526072; font-size: 11.5px; font-weight: 650; line-height: 1.2; }
+.ag-paso::before { content: ''; display: block; height: 7px; margin-bottom: 6px; border-radius: 999px; background: #e2e8ee; }
+.ag-paso--hecho::before { background: #10b981; }
+.ag-paso--actual { color: #8a4b00; font-weight: 800; }
+.ag-paso--actual::before { background: #fbbf24; }
+.ag-paso--todo { display: flex; align-items: center; gap: 6px; color: #047857; font-size: 14px; font-weight: 800; }
+.ag-paso--todo::before { display: none; }
+.ag-paso--todo svg { width: 24px; height: 24px; padding: 4px; border-radius: 50%; box-sizing: border-box; background: #d5f0e3; stroke-width: 3; }
 
-.ag-sesion-acciones { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.ag-sesion-acciones { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.ag-sesion .ag-sesion-acciones .ag-boton { flex: 1 1 auto; min-height: 46px; padding: 8px 16px; border: 0; border-radius: 999px; background: #eef2f6; color: #0f172a; font-size: 14.5px; font-weight: 750; }
+.ag-sesion .ag-sesion-acciones .ag-boton--principal { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #047857; color: #fff; font-weight: 800; }
+.ag-sesion .ag-sesion-acciones .ag-boton--principal.is-completa { background: #083b4d; }
 .ag-boton {
   padding: 7px 11px; border-radius: 10px; font-size: 13px; font-weight: 800; cursor: pointer;
   background: #fff; color: #0f172a; border: 1px solid #cbd5e1; font-family: inherit;
@@ -95,34 +90,30 @@
 .ag-boton--principal { background: #1d4ed8; border-color: #1d4ed8; color: #fff; padding: 8px 14px; }
 .ag-boton--principal:hover { background: #1e40af; }
 
-.ag-mas { position: relative; margin-left: auto; }
-.ag-mas > summary {
-  list-style: none; cursor: pointer; padding: 4px 10px; border-radius: 10px; font-weight: 900;
-  color: #475569; border: 1px solid transparent; user-select: none;
-}
+.ag-mas { position: relative; flex: none; align-self: flex-start; }
+.ag-mas > summary { display: grid; place-items: center; width: 44px; height: 44px; margin: 0 -6px 0 0; border-radius: 50%; color: #526072; font-size: 20px; font-weight: 900; list-style: none; cursor: pointer; user-select: none; }
 .ag-mas > summary::-webkit-details-marker { display: none; }
-.ag-mas[open] > summary, .ag-mas > summary:hover { border-color: #cbd5e1; background: #f8fafc; }
-.ag-mas-menu {
-  position: absolute; right: 0; bottom: calc(100% + 4px); z-index: 5; min-width: 160px;
-  background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;
-  box-shadow: 0 12px 30px rgba(15, 23, 42, .16);
-}
-.ag-mas-peligro {
-  width: 100%; text-align: left; border: 0; background: #fff; color: #b91c1c;
-  padding: 10px 14px; font-weight: 800; cursor: pointer; font-family: inherit;
-}
-.ag-mas-peligro:hover { background: #fef2f2; }
+.ag-mas[open] > summary, .ag-mas > summary:hover { background: #eef2f6; }
+.ag-mas-menu { position: absolute; top: calc(100% + 4px); right: 0; z-index: 5; min-width: 200px; padding: 6px; border-radius: 18px; background: #fff; box-shadow: 0 14px 36px rgba(15, 23, 42, .22); }
+.ag-semana .ag-mas-menu button { width: 100%; min-height: 46px; padding: 8px 14px; border: 0; border-radius: 13px; background: none; color: #0f172a; font: inherit; font-size: 15px; font-weight: 700; text-align: left; white-space: nowrap; cursor: pointer; }
+.ag-semana .ag-mas-menu button:hover { background: #f4f6f8; }
+.ag-semana .ag-mas-menu button.ag-mas-peligro { color: #b42318; }
+
+/* Quién va y lo que falta */
+.ag-entrenadores { padding: 12px; border-radius: 16px; background: #e5f5ee; color: #0f172a; }
+.ag-entrenadores h4 { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 10px; margin: 0; font-size: 14px; font-weight: 800; }
+.ag-entrenadores h4 small { color: #526072; font-size: 13px; font-weight: 650; }
+.ag-entrenadores ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(125px, 1fr)); gap: 8px 10px; margin: 10px 0 0; padding: 0; list-style: none; }
+.ag-entrenadores li { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 14.5px; font-weight: 650; line-height: 1.2; overflow-wrap: anywhere; }
+.ag-entrenadores li svg { flex: none; padding: 4px; border-radius: 50%; box-sizing: border-box; background: #047857; color: #fff; }
+.ag-entrenadores.is-incompleto { background: #f4f6f8; }
+.ag-entrenadores p { margin: 10px 0 0; padding: 8px 12px; border-radius: 12px; background: #fdecc8; color: #7a4200; font-size: 14px; font-weight: 750; }
+.ag-publicados { margin: 0; color: #526072; font-size: 13.5px; font-weight: 650; }
 
 @media (max-width: 719px) {
-  .ag-dias { grid-auto-columns: minmax(104px, 1fr); }
-  .ag-dia { position: relative; padding: 8px 10px; }
-  .ag-dia-nombre { font-size: 14px; }
-  .ag-dia-hoy { position: absolute; top: 29px; right: 8px; }
-  .ag-dia.is-activo { padding: 7px 9px; }
-  .ag-dia-cabecera { padding: 10px 12px; }
-  .ag-dia-cabecera h3 { font-size: 18px; }
-  .ag-turnos { padding: 12px; }
-  .ag-sesion-cifras { margin-left: 0; width: 100%; }
+  .ag-semana { padding: 14px 10px; }
+  .ag-dias { gap: 5px; }
+  .ag-sesion { padding: 13px; }
 }
 
 /* --- Fase 2: panel de trabajo (sesión abierta / pegar listado) --- */
@@ -157,7 +148,6 @@
 @media (min-width: 1100px) {
   .ag-shell--con-panel { padding-right: min(760px, 52vw); box-sizing: border-box; }
   .ag-shell--con-panel .ag-turnos { grid-template-columns: minmax(0, 1fr); }
-  .ag-shell--con-panel .ag-dias { grid-auto-columns: minmax(100px, 1fr); }
   .ag-trabajo {
     left: auto; width: min(760px, 52vw); padding: 0 18px 28px;
     background: #fff; border-left: 1px solid #cbd5e1; box-shadow: -18px 0 40px rgba(15, 23, 42, .14);
@@ -166,25 +156,23 @@
   .ag-trabajo-volver { display: none; }
   .ag-trabajo-cerrar { display: inline-flex; align-items: center; justify-content: center; }
 }
-.ag-sesion.is-abierta { outline: 3px solid #1d4ed8; outline-offset: 1px; }
+.ag-sesion.is-abierta { outline: 3px solid #34d399; outline-offset: 0; }
 
 /* --- Ayudas de la semana (27/10) --- */
-.ag-turno-hora { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 10px; flex-wrap: wrap; }
-.ag-turno-dispo { font-size: 12px; font-weight: 750; color: #475569; }
-.ag-turno-dispo.is-corto { color: #b45309; }
+.ag-turno-dispo { color: #526072; font-size: 13px; font-weight: 650; }
+.ag-turno-dispo.is-corto { color: #8a4b00; font-weight: 800; }
 
-.ag-avisos { display: flex; gap: 5px; flex-wrap: wrap; }
-.ag-aviso { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; border: 1px solid; }
-.ag-aviso--revisar { background: #f5f3ff; border-color: #ddd6fe; color: #5b21b6; }
-.ag-aviso--nota { background: #fefce8; border-color: #fde68a; color: #854d0e; }
-.ag-aviso--confirmar { background: #eff6ff; border-color: #bfdbfe; color: #1e40af; }
+.ag-avisos { display: flex; gap: 6px; flex-wrap: wrap; }
+.ag-aviso { padding: 5px 11px; border: 0; border-radius: 999px; font-size: 13px; font-weight: 750; }
+.ag-aviso--nota { background: #f2ecfc; color: #5b34a3; }
+.ag-aviso--confirmar { background: #e9f1fc; color: #1e4f91; }
 
 .ag-trabajo-siguiente {
   border: 1px solid #1d4ed8; background: #1d4ed8; color: #fff; border-radius: 10px;
   padding: 8px 12px; font-weight: 850; font-size: 14px; cursor: pointer; font-family: inherit;
 }
 /* Niños sin colocar de la semana (27/10): aviso, chip y ventana */
-.ag-aviso--colocar { background: #ffedd5; border-color: #fb923c; color: #9a3412; cursor: pointer; font-family: inherit; }
+.ag-aviso--colocar { min-height: 36px; background: #fdeeea; color: #a32a17; cursor: pointer; font-family: inherit; }
 .ag-colocar-fondo {
   position: fixed; inset: 0; z-index: 1300; background: rgba(15, 23, 42, .45);
   display: flex; align-items: center; justify-content: center; padding: 16px;
@@ -302,9 +290,8 @@
 .ag-cf-turno.is-activo { background: #16a34a; border-color: #16a34a; color: #fff; }
 
 /* 05/11: niños por pista (grande / pequeña). */
-.ag-pistas { font-size: 12px; font-weight: 750; color: #0f766e; }
-.ag-dia-cabecera .ag-pistas--dia { margin-top: 2px; color: #0f766e; font-size: 13px; }
-.ag-pistas--sesion { margin-top: 2px; }
+.ag-pistas { color: #526072; font-size: 13px; font-weight: 650; }
+.ag-dia-cabecera .ag-pistas--dia { font-size: 13px; font-weight: 650; }
 
 /* En el móvil, aire al final para que el orbe no tape la última fila. */
 @media (max-width: 719px) {

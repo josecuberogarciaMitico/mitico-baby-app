@@ -45,6 +45,7 @@
     "tests/features/**/*.ts",
     "tests/services/aimharder/**/*.ts",
     "tests/services/imports/**/*.ts",
-    "tests/services/auth/**/*.ts"
+    "tests/services/auth/**/*.ts",
+    "tests/services/supabase/**/*.ts"
   ]
 }

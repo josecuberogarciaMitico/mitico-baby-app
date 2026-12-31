@@ -1,4 +1,4 @@
-import { columnasDelDia, estadoDia, pasosSesion, resumenDia } from '../../../src/features/agenda/agendaTablero';
+import { columnasDelDia, estadoDia, pasosSesion, resumenDia, turnoTerminado } from '../../../src/features/agenda/agendaTablero';
 
 function equal<T>(actual: T, expected: T, label: string) {
   if (actual !== expected) throw new Error(`${label}: esperado ${String(expected)}, recibido ${String(actual)}`);
@@ -47,7 +47,20 @@ test('cada sesión en su turno y ninguna se pierde', () => {
   equal(cols[1].sesiones.length, 2, 'turno 2 Baby y Ocio');
   equal(cols[2].sesiones.length, 0, 'turno 3 vacío');
   equal(cols[2].tieneBaby, false, 'turno 3 sin Baby');
-  equal(cols[3].etiqueta, 'Otros horarios', 'otros');
+  equal(cols[3].etiqueta, '17:00–18:00', 'fuera de turno, con su hora');
+  const manana = columnasDelDia([{ etiqueta: '18:00–20:00', inicio: '18:00', fin: '20:00' }], [
+    ses('e', '09:30', '11:30', 16),
+    ses('f', '09:30', '11:30', 3, 0, 0, 'OCIO'),
+  ]);
+  equal(manana.map((c) => `${c.etiqueta}=${c.sesiones.length}`).join(), '09:30–11:30=2,18:00–20:00=0', 'por orden de hora y juntas');
+});
+
+test('turno terminado, en hora de Madrid', () => {
+  const ahora = Date.parse('2026-12-31T09:11:00Z'); // 10:11 en Madrid
+  equal(turnoTerminado('2026-12-30', '20:00:00', ahora), true, 'ayer');
+  equal(turnoTerminado('2026-12-31', '10:00', ahora), true, 'hoy, ya acabado');
+  equal(turnoTerminado('2026-12-31', '11:30', ahora), false, 'hoy, en marcha');
+  equal(turnoTerminado('2027-01-02', '09:45', ahora), false, 'futuro');
 });
 
 test('resumen del día', () => {

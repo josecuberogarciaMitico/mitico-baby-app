@@ -50,6 +50,39 @@ async function readResponse<T>(
 
 const PAGINA_SUPABASE = 1000;
 
+// 31/12 (Jose, iPhone con LTE): Entrenamientos lanzaba más de 40 lecturas a la vez. Con mala
+// cobertura se recargaba, se juntaban más de 100 y la base de datos tardaba hasta 80 s, así que
+// salía «Se ha cortado la conexión». Ahora las lecturas van de 8 en 8 (contando toda la app) y,
+// si se corta, se reintenta con calma antes de avisar.
+const LECTURAS_A_LA_VEZ = 8;
+const ESPERA_MAXIMA_MS = 25000;
+const PAUSAS_REINTENTO_MS = [1500, 4000, 8000];
+let lecturasActivas = 0;
+const lecturasEnCola: Array<() => void> = [];
+
+async function conTurno<T>(hacer: () => Promise<T>): Promise<T> {
+  if (lecturasActivas >= LECTURAS_A_LA_VEZ) await new Promise<void>((listo) => lecturasEnCola.push(listo));
+  else lecturasActivas += 1;
+  try {
+    return await hacer();
+  } finally {
+    const siguiente = lecturasEnCola.shift();
+    if (siguiente) siguiente();
+    else lecturasActivas -= 1;
+  }
+}
+
+/** El iPhone corta las conexiones de una app en segundo plano: no se reintenta hasta que vuelve a verse. */
+async function aLaVista() {
+  if (typeof document === 'undefined') return;
+  while (document.visibilityState === 'hidden') {
+    await new Promise((listo) => document.addEventListener('visibilitychange', listo, { once: true }));
+  }
+}
+
+/** RPC de lectura (repetirlas da lo mismo), por su nombre. Las demás escriben y nunca se repiten. */
+const soloLee = (rpc: string) => rpc.startsWith('obtener_') || rpc === 'lista_automatica_app';
+
 export function createSupabaseRestClient(options: SupabaseRestClientOptions) {
   const baseUrl = options.supabaseUrl.replace(/\/$/, '');
   const fetcher = options.fetcher || fetch;
@@ -63,14 +96,31 @@ export function createSupabaseRestClient(options: SupabaseRestClientOptions) {
     };
   }
 
-  /** Solo para leer: si se corta la conexión (iPhone: «Load failed»), se prueba otra vez. Las escrituras no se repiten. */
-  async function leer(url: string): Promise<Response> {
-    try {
-      return await fetcher(url, { headers: await authenticatedHeaders() });
-    } catch (e) {
-      if (!(e instanceof TypeError)) throw e;
-      await new Promise((listo) => setTimeout(listo, 1500));
-      return fetcher(url, { headers: await authenticatedHeaders() });
+  /** Solo para leer: si se corta la conexión (iPhone: «Load failed») o no contesta, se prueba otra vez. Las escrituras no se repiten. */
+  async function leer(url: string, cuerpo?: object): Promise<Response> {
+    for (let intento = 0; ; intento += 1) {
+      const headers = await authenticatedHeaders(Boolean(cuerpo));
+      try {
+        return await conTurno(async () => {
+          const control = new AbortController();
+          const reloj = setTimeout(() => control.abort(), ESPERA_MAXIMA_MS);
+          try {
+            return await fetcher(url, {
+              headers,
+              signal: control.signal,
+              ...(cuerpo ? { method: 'POST', body: JSON.stringify(cuerpo) } : {}),
+            });
+          } catch (e) {
+            throw control.signal.aborted ? new TypeError('Load failed') : e;
+          } finally {
+            clearTimeout(reloj);
+          }
+        });
+      } catch (e) {
+        if (!(e instanceof TypeError) || intento >= PAUSAS_REINTENTO_MS.length) throw e;
+        await new Promise((listo) => setTimeout(listo, PAUSAS_REINTENTO_MS[intento]));
+        await aLaVista();
+      }
     }
   }
 
@@ -96,14 +146,14 @@ export function createSupabaseRestClient(options: SupabaseRestClientOptions) {
   }
 
   async function rpcJson<T>(functionName: string, body: object): Promise<T> {
-    const response = await fetcher(
-      `${baseUrl}/rest/v1/rpc/${encodeURIComponent(functionName)}`,
-      {
-        method: 'POST',
-        headers: await authenticatedHeaders(true),
-        body: JSON.stringify(body),
-      }
-    );
+    const url = `${baseUrl}/rest/v1/rpc/${encodeURIComponent(functionName)}`;
+    const response = soloLee(functionName)
+      ? await leer(url, body)
+      : await fetcher(url, {
+          method: 'POST',
+          headers: await authenticatedHeaders(true),
+          body: JSON.stringify(body),
+        });
     return readResponse<T>(response, `No se pudo ejecutar ${functionName}.`);
   }
 

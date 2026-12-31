@@ -64,6 +64,18 @@ export function cargaBabyAMano(turnos: TurnoLista[] | null, domingo: string, hoy
   return parado ? 'parada' : null;
 }
 
+/**
+ * ¿Hacen falta «Refrescar listado» y «Pegar listado» en la tarjeta de un Baby? Solo si aún no
+ * ha empezado y AimHarder no se ha leído en las últimas 4 h o dio error. Si no, entran solos.
+ */
+export function listadoBabyAMano(turnos: TurnoLista[] | null, fecha: string, horaInicio: string, ahoraMs: number): boolean {
+  if (!turnos) return false;
+  const inicio = `${fecha.slice(0, 10)} ${horaInicio.slice(0, 5)}`;
+  if (inicio <= new Date(ahoraMs).toLocaleString('sv-SE', { timeZone: 'Europe/Madrid' }).slice(0, 16)) return false;
+  const t = turnos.find((x) => x.modalidad.trim().toUpperCase() === 'BABY' && `${x.fecha.slice(0, 10)} ${x.hora.slice(0, 5)}` === inicio);
+  return !t || Boolean(t.error) || !t.leidoAt || ahoraMs - Date.parse(t.leidoAt) > 240 * MIN;
+}
+
 /** Minutos desde la lectura más antigua de todos los turnos; null si alguno no se ha leído nunca. */
 export function minutosLectura(turnos: TurnoLista[], ahoraMs: number): number | null {
   if (!turnos.length || turnos.some((t) => !t.leidoAt)) return null;

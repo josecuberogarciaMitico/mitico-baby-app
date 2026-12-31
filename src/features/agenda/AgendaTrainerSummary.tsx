@@ -1,5 +1,6 @@
 import React from 'react';
 import type { SessionTrainerCoverage } from './agendaTrainerSummary';
+import { nombreTablero } from './GruposTableroAgenda';
 
 export function SessionTrainerCoverageLine({
   coverage,
@@ -17,57 +18,29 @@ export function SessionTrainerCoverageLine({
   );
   const publicationComplete = published === coverage.totalGroups;
 
+  // 31/12 (Jose): que se lea de un vistazo quién está puesto en el turno y cuántos grupos siguen sin nadie.
   return (
-    <div
-      style={{
-        marginTop: 7,
-        display: 'flex',
-        alignItems: 'center',
-        gap: 6,
-        flexWrap: 'wrap',
-      }}
-    >
-      <span
-        style={{
-          padding: '4px 7px',
-          borderRadius: 999,
-          background: trainersComplete ? '#f0fdf4' : '#fff7ed',
-          border: `1px solid ${trainersComplete ? '#bbf7d0' : '#fed7aa'}`,
-          color: trainersComplete ? '#166534' : '#9a3412',
-          fontSize: 11,
-          fontWeight: 800,
-          lineHeight: 1.2,
-        }}
-      >
-        {coverage.assignedGroups}/{coverage.totalGroups} con entrenador
-        {coverage.trainerNames.length > 0
-          ? ` · ${coverage.trainerNames.join(' · ')}`
-          : ''}
-        {coverage.pendingGroups > 0
-          ? ` · ${coverage.pendingGroups} pendiente${
-              coverage.pendingGroups === 1 ? '' : 's'
-            }`
-          : ''}
-      </span>
-
-      <span
-        style={{
-          padding: '4px 7px',
-          borderRadius: 999,
-          background: publicationComplete ? '#eff6ff' : '#f8fafc',
-          border: `1px solid ${publicationComplete ? '#bfdbfe' : '#cbd5e1'}`,
-          color: publicationComplete ? '#1d4ed8' : '#64748b',
-          fontSize: 11,
-          fontWeight: 800,
-          lineHeight: 1.2,
-        }}
-      >
-        {publicationComplete
-          ? 'Entrenamiento publicado'
-          : `${published}/${coverage.totalGroups} publicado${
-              coverage.totalGroups === 1 ? '' : 's'
-            }`}
-      </span>
-    </div>
+    <>
+      <section className={`ag-entrenadores${trainersComplete ? '' : ' is-incompleto'}`} aria-label="Entrenadores asignados">
+        <h4>
+          Entrenadores asignados
+          <small>{coverage.assignedGroups} de {coverage.totalGroups} {coverage.totalGroups === 1 ? 'grupo' : 'grupos'}</small>
+        </h4>
+        {coverage.trainerNames.length > 0 && (
+          <ul>
+            {coverage.trainerNames.map((nombre) => (
+              <li key={nombre}>
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                {nombreTablero(nombre)}
+              </li>
+            ))}
+          </ul>
+        )}
+        {!trainersComplete && (
+          <p>{coverage.pendingGroups === 1 ? 'Falta entrenador en 1 grupo' : `Falta entrenador en ${coverage.pendingGroups} grupos`}</p>
+        )}
+      </section>
+      {!publicationComplete && published > 0 && <p className="ag-publicados">{published} de {coverage.totalGroups} grupos publicados</p>}
+    </>
   );
 }

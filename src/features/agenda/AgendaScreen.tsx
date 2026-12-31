@@ -17,6 +17,7 @@ import {
   ETIQUETA_MOTIVO,
   anteriorPendiente,
   columnasDelDia,
+  turnoTerminado,
   contarPistasSesion,
   disponiblesEnTurno,
   estadoDia,
@@ -46,7 +47,7 @@ import { ReportSplitPanel } from '../dashboard/ReportSplitPanel';
 import { avisoRatioGrupoBaby, nivelesDe } from './dividirGrupoLogic';
 import { CifrasSesionAgenda, GruposTableroAgenda, PublicarListaAgenda, VentanaAjustesTablero, nombreTablero, type GrupoPublicarFila, type GrupoTablero, type ControlesGrupoTablero, type SelectTablero, type AccionGrupoTablero } from './GruposTableroAgenda';
 import { ApuntadosAimHarder, useApuntadosSemana } from './ApuntadosAimHarder';
-import { apuntadosDelDia } from './listaAutomaticaLogic';
+import { apuntadosDelDia, listadoBabyAMano } from './listaAutomaticaLogic';
 import { PacoAimHarderResumen } from './PacoAimHarderResumen';
 import { avisoCompartirPunto, opcionesPuntoEncuentro, textoOpcionPunto } from './puntosEncuentroLogic';
 import type { SesionPlan } from './sinColocarPlanner';
@@ -73,6 +74,16 @@ type AgendaScreenProps = {
 
 // Últimas asignaciones de entrenadores cargadas (sobrevive a salir y volver a la pantalla).
 let cacheAsignacionesSemanaAgenda: { semana: string; filas: AgendaTrainerAssignmentRow[] } | null = null;
+
+const ICONO_MODALIDAD: Record<string, string> = {
+  BABY: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16M12 5c0-1.6 1-2.5 2.6-2.3M9 12h.01M15 12h.01M9.5 15.5a3.5 3.5 0 0 0 5 0',
+  OCIO: 'M3 19 10 6l4 7 2-3 5 9z',
+  INTENSIVOS: 'M13 3 5 13.5h6L10 21l8-10.5h-6z',
+};
+
+function IconoSesion({ d }: { d: string }) {
+  return <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
+}
 
 export function AgendaScreen({ ctx }: AgendaScreenProps) {
   const [agendaPestanaProceso, setAgendaPestanaProceso] = useState<
@@ -105,7 +116,6 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
     agendaMiniContadorDiaCompacto,
     agendaMiniLabel,
     agendaMiniTexto,
-    agendaPanelControles,
     agendaSesionActivaId,
     agendaSesionCardModalidad,
     agendaSesionContadores,
@@ -990,6 +1000,9 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
   // 20/11 (Jose): se quita «Ver como antes»: siempre la vista nueva.
   const vistaTableroAgenda = true;
   const [grupoAjustesTablero, setGrupoAjustesTablero] = useState<string | null>(null);
+  // 31/12 (Jose): los Baby entran solos; «Refrescar» y «Pegar listado» solo salen si la
+  // lectura falla o si se piden en «⋯» (aquí, las tarjetas donde se han pedido).
+  const [listadoAMano, setListadoAMano] = useState<string[]>([]);
   const tableroAgendaActivo = agendaPestanaProceso === 'organizar' && vistaTableroAgenda;
   // 19/11: el Paso 3 también en lista compacta (mismo botón «Ver como antes»).
   const listaPublicarActiva = agendaPestanaProceso === 'publicar' && vistaTableroAgenda;
@@ -1670,14 +1683,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
             />
           </article>
 
-          <section
-            style={{
-              ...agendaPanelControles,
-              padding: 14,
-              gap: 12,
-            }}
-          >
-
+          <section className="ag-semana">
             {diasSemanaAgenda.length === 0 ? (
               <div style={agendaVacio}>
                 Selecciona una semana para ver los días de entrenamiento.
@@ -1720,6 +1726,12 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                         const activo = dia.fecha === diaActivo.fecha;
                         const esHoy = dia.fecha === hoyTablero;
                         const pasado = dia.fecha < hoyTablero;
+                        // Sin sesiones en la app: los apuntados que ya hay en AimHarder.
+                        const ninosDia =
+                          estado === 'vacio'
+                            ? apuntadosDelDia(apuntadosSemana, dia.fecha).reduce((t, x) => t + x.apuntados, 0)
+                            : resumen.ninos;
+                        const estadoTexto = { vacio: 'sin sesiones preparadas', cargando: 'cargando', pendiente: 'quedan cosas por hacer', listo: 'todo listo' }[estado];
 
                         return (
                           <button
@@ -1727,6 +1739,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                             type="button"
                             role="tab"
                             aria-selected={activo}
+                            aria-label={`${dia.nombre} ${fechaAgendaDiaCorta(dia.fecha)}: ${ninosDia} ${ninosDia === 1 ? 'niño' : 'niños'}, ${estadoTexto}`}
                             className={`ag-dia ag-dia--${estado}${activo ? ' is-activo' : ''}${esHoy ? ' is-hoy' : ''}${pasado ? ' is-pasado' : ''}`}
                             onClick={() => {
                               setAgendaDiaCompactoActivo(dia.fecha);
@@ -1742,21 +1755,9 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                               }, 120);
                             }}
                           >
-                            <span className="ag-dia-nombre">
-                              <span className="ag-dia-punto" aria-hidden="true" />
-                              {dia.nombre}
-                              {esHoy && <span className="ag-dia-hoy">hoy</span>}
-                            </span>
-                            <span className="ag-dia-fecha">
-                              {fechaAgendaDiaCorta(dia.fecha)}
-                            </span>
-                            <span className="ag-dia-resumen">
-                              {estado === 'vacio'
-                                ? ((n) => (n > 0 ? `${n} apuntados` : 'Sin sesiones'))(
-                                    apuntadosDelDia(apuntadosSemana, dia.fecha).reduce((t, x) => t + x.apuntados, 0)
-                                  )
-                                : resumen.texto}
-                            </span>
+                            <span className="ag-dia-nombre">{esHoy ? 'hoy' : dia.nombre.slice(0, 3)}</span>
+                            <span className="ag-dia-numero">{Number(dia.fecha.slice(8))}</span>
+                            <span className="ag-dia-ninos">{ninosDia || '–'}</span>
                           </button>
                         );
                       })}
@@ -1765,22 +1766,21 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                     <article id="agenda-dia-seleccionado" className="ag-dia-panel">
                       <header className="ag-dia-cabecera">
                         <h3>
-                          {diaActivo.nombre} ·{' '}
-                          {fechaAgendaCortaConAnio(diaActivo.fecha)}
+                          {diaActivo.nombre}{' '}
+                          <small>{fechaAgendaCortaConAnio(diaActivo.fecha)}</small>
                         </h3>
                         <p>
                           {resumenDia(sesionesDia as SesionAgendaOperativa[]).texto}
-                          {turnosTrabajoDiaAgenda(diaActivo.fecha).length > 0 &&
-                            ` · ${turnosTrabajoDiaAgenda(diaActivo.fecha).length} ${turnosTrabajoDiaAgenda(diaActivo.fecha).length === 1 ? 'turno' : 'turnos'}`}
                         </p>
                         {(() => {
-                          // 05/11: total del día por pista.
+                          // 05/11: total del día por pista (con un solo turno ya lo dice su tarjeta).
+                          if (sesionesDia.length < 2) return null;
                           const t = textoPistas(
                             sumarConteosPista(
                               (sesionesDia as SesionAgendaOperativa[]).map((x) => extrasTablero[idSesionDbTablero(x)]?.pistas)
                             )
                           );
-                          return t ? <p className="ag-pistas ag-pistas--dia">⛷️ Pista: {t}</p> : null;
+                          return t ? <p className="ag-pistas ag-pistas--dia">Pista: {t}</p> : null;
                         })()}
                       </header>
 
@@ -1790,7 +1790,8 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                         const columnas = columnasDelDia(
                           turnosTrabajoDiaAgenda(diaActivo.fecha),
                           sesionesDia as SesionAgendaOperativa[]
-                        );
+                          // Un turno vacío que ya ha pasado no pinta nada.
+                        ).filter((c) => c.sesiones.length || !c.turno || !turnoTerminado(diaActivo.fecha, c.turno.fin, Date.now()));
                         if (!columnas.length) {
                           return (
                             <div className="ag-vacio">
@@ -1834,7 +1835,6 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                                         >
                                           {gruposTurno > 0 ? `${gruposTurno} ${gruposTurno === 1 ? 'grupo' : 'grupos'} · ` : ''}
                                           {disp} {disp === 1 ? 'entrenador disponible' : 'entrenadores disponibles'}
-                                          {corto ? ' ⚠️' : ''}
                                         </span>
                                       );
                                     })()}
@@ -1842,7 +1842,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                                     const t = textoPistas(
                                       sumarConteosPista(columna.sesiones.map((x) => extrasTablero[idSesionDbTablero(x)]?.pistas))
                                     );
-                                    return t && columna.turno ? <span className="ag-pistas">⛷️ {t}</span> : null;
+                                    return t && columna.sesiones.length > 1 ? <span className="ag-pistas">Pista: {t}</span> : null;
                                   })()}
                                 </div>
                                 {columna.sesiones.map((sesion) => {
@@ -1850,7 +1850,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                                     sesion,
                                     agendaTrainerAssignmentRows
                                   );
-                                  const { pasos, botonPrincipal } = pasosSesion(
+                                  const { pasos, completa, botonPrincipal } = pasosSesion(
                                     sesion,
                                     cobertura
                                   );
@@ -1860,9 +1860,15 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                                   const esBabyOperativa =
                                     sesion.origen === 'operativa' &&
                                     modalidad === 'BABY';
+                                  const terminada = turnoTerminado(sesion.fecha, sesion.hora_fin, Date.now());
+                                  const aMano =
+                                    esBabyOperativa &&
+                                    (listadoAMano.includes(sesion.id) ||
+                                      listadoBabyAMano(apuntadosSemana, sesion.fecha, sesion.hora_inicio, Date.now()));
                                   return (
                                     <article
-                                      key={sesion.id}
+                                      // manualRosterBridge mete «Pegar listado» en esta tarjeta: al cambiar, se rehace entera.
+                                      key={`${sesion.id}${aMano ? '-a-mano' : ''}`}
                                       data-agenda-session-date={sesion.fecha}
                                       data-agenda-session-time={`${String(
                                         sesion.hora_inicio || ''
@@ -1879,12 +1885,14 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                                       title={sesion.estado}
                                     >
                                       <div className="ag-sesion-top">
+                                        <span className="ag-sesion-icono"><IconoSesion d={ICONO_MODALIDAD[modalidad] || ICONO_MODALIDAD.INTENSIVOS} /></span>
+                                        <div className="ag-sesion-quien">
                                         <span className="ag-sesion-modalidad">
                                           {sesion.modalidad}
                                         </span>
-                                        {(!columna.turno ||
-                                          String(sesion.hora_inicio || '').slice(0, 5) !== columna.turno.inicio ||
-                                          String(sesion.hora_fin || '').slice(0, 5) !== columna.turno.fin) && (
+                                        {columna.turno &&
+                                          (String(sesion.hora_inicio || '').slice(0, 5) !== columna.turno.inicio ||
+                                            String(sesion.hora_fin || '').slice(0, 5) !== columna.turno.fin) && (
                                           <span className="ag-sesion-horario">
                                             {sesion.hora_inicio?.slice(0, 5)}–
                                             {sesion.hora_fin?.slice(0, 5)}
@@ -1896,110 +1904,17 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                                           <strong>{sesion.totalGrupos}</strong>{' '}
                                           {Number(sesion.totalGrupos) === 1 ? 'grupo' : 'grupos'}
                                         </span>
-                                      </div>
-                                      <div className="ag-sesion-titulo">{sesion.titulo}</div>
-                                      {(() => {
-                                        const t = textoPistas(extrasTablero[idSesionDbTablero(sesion)]?.pistas);
-                                        return t ? <div className="ag-pistas ag-pistas--sesion">⛷️ {t}</div> : null;
-                                      })()}
-                                      {(() => {
-                                        const ex = extrasTablero[idSesionDbTablero(sesion)];
-                                        if (!ex || (!ex.revisar && !ex.notas && !ex.sinConfirmar && !ex.sinColocar)) return null;
-                                        return (
-                                          <div className="ag-avisos">
-                                            {Number(ex.sinColocar || 0) > 0 && (
-                                              <button
-                                                type="button"
-                                                className="ag-aviso ag-aviso--colocar"
-                                                title="Niños en el listado que no están en ningún grupo"
-                                                onClick={(e) => {
-                                                  e.stopPropagation();
-                                                  setVerSinColocarSemana(true);
-                                                }}
-                                              >
-                                                📌 {ex.sinColocar} sin colocar
-                                              </button>
-                                            )}
-                                            {ex.notas > 0 && (
-                                              <span className="ag-aviso ag-aviso--nota" title="Niños de esta sesión con notas tuyas en Paco">
-                                                📝 {ex.notas} con nota
-                                              </span>
-                                            )}
-                                            {ex.sinConfirmar > 0 && (
-                                              <span className="ag-aviso ag-aviso--confirmar" title="Grupos publicados que el entrenador aún no ha confirmado">
-                                                🔄 {ex.sinConfirmar} sin confirmar
-                                              </span>
-                                            )}
-                                          </div>
-                                        );
-                                      })()}
-                                      <ol className="ag-pasos" aria-label="Estado de la sesión">
-                                        {pasos.map((paso) => (
-                                          <li key={paso.clave} className={`ag-paso ag-paso--${paso.estado}`}>
-                                            {paso.estado === 'hecho' ? '✓ ' : ''}
-                                            {paso.etiqueta}
-                                          </li>
-                                        ))}
-                                      </ol>
-                                      <SessionTrainerCoverageLine
-                                        coverage={cobertura}
-                                        publishedGroups={Number(sesion.publicados || 0)}
-                                      />
-                                      <div className="ag-sesion-acciones">
-                                        <button
-                                          type="button"
-                                          className="ag-boton ag-boton--principal"
-                                          onClick={() =>
-                                            abrirSesionAgenda(
-                                              sesion,
-                                              sesion.totalGrupos > 0
-                                                ? 'grupos'
-                                                : 'alumnos'
-                                            )
-                                          }
-                                        >
-                                          {botonPrincipal}
-                                        </button>
-                                        {esBabyOperativa && (
-                                          <button
-                                            type="button"
-                                            className="ag-boton"
-                                            onClick={() =>
-                                              void refrescarSesionBabyDesdeAimHarder(
-                                                sesion
-                                              )
-                                            }
-                                            disabled={
-                                              babyAimHarderCargandoSemana ||
-                                              babyAimHarderFormularioCargando ||
-                                              Boolean(babyAimHarderSesionCargandoId)
-                                            }
-                                          >
-                                            {babyAimHarderSesionCargandoId ===
-                                            sesion.agendaDirecta?.sesion_id
-                                              ? 'Refrescando…'
-                                              : 'Refrescar listado'}
-                                          </button>
-                                        )}
-                                        {sesion.origen === 'operativa' &&
-                                          sesion.totalGrupos > 0 && (
-                                            <button
-                                              type="button"
-                                              className="ag-boton"
-                                              onClick={() =>
-                                                void enviarWhatsAppPapisSesionTarjeta(
-                                                  sesion
-                                                )
-                                              }
-                                            >
-                                              WhatsApp papis
-                                            </button>
-                                          )}
+                                        </div>
                                         {sesion.origen === 'operativa' &&
                                           sesion.agendaDirecta?.sesion_id && (
                                             <details className="ag-mas">
                                               <summary aria-label="Más acciones">⋯</summary>
                                               <div className="ag-mas-menu">
+                                                {esBabyOperativa && !aMano && (
+                                                  <button type="button" onClick={() => setListadoAMano((ids) => [...ids, sesion.id])}>
+                                                    Poner listado a mano
+                                                  </button>
+                                                )}
                                                 <button
                                                   type="button"
                                                   className="ag-mas-peligro"
@@ -2016,10 +1931,110 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                                             </details>
                                           )}
                                       </div>
+                                      {sesion.origen === 'intensivo' && <div className="ag-sesion-titulo">{sesion.titulo}</div>}
+                                      {(() => {
+                                        const t = textoPistas(extrasTablero[idSesionDbTablero(sesion)]?.pistas);
+                                        return t ? <div className="ag-pistas ag-pistas--sesion">Pista: {t}</div> : null;
+                                      })()}
+                                      {(() => {
+                                        const ex = extrasTablero[idSesionDbTablero(sesion)];
+                                        if (!ex || (!ex.revisar && !ex.notas && !ex.sinConfirmar && !ex.sinColocar)) return null;
+                                        return (
+                                          <div className="ag-avisos">
+                                            {Number(ex.sinColocar || 0) > 0 && (
+                                              <button
+                                                type="button"
+                                                className="ag-aviso ag-aviso--colocar"
+                                                title="Niños en el listado que no están en ningún grupo"
+                                                onClick={(e) => {
+                                                  e.stopPropagation();
+                                                  setVerSinColocarSemana(true);
+                                                }}
+                                              >
+                                                {ex.sinColocar} sin colocar
+                                              </button>
+                                            )}
+                                            {ex.notas > 0 && (
+                                              <span className="ag-aviso ag-aviso--nota" title="Niños de esta sesión con notas tuyas en Paco">
+                                                {ex.notas} con nota
+                                              </span>
+                                            )}
+                                            {ex.sinConfirmar > 0 && (
+                                              <span className="ag-aviso ag-aviso--confirmar" title="Grupos publicados que el entrenador aún no ha confirmado">
+                                                {ex.sinConfirmar} sin confirmar
+                                              </span>
+                                            )}
+                                          </div>
+                                        );
+                                      })()}
+                                      <ol className="ag-pasos" aria-label="Estado de la sesión">
+                                        {completa && <li className="ag-paso ag-paso--todo"><IconoSesion d="M5 12.5l4.5 4.5L19 7.5" /> Listo y publicado</li>}
+                                        {!completa && pasos.map((paso) => (
+                                          <li key={paso.clave} className={`ag-paso ag-paso--${paso.estado}`}>
+                                            {paso.etiqueta}
+                                          </li>
+                                        ))}
+                                      </ol>
+                                      <SessionTrainerCoverageLine
+                                        coverage={cobertura}
+                                        publishedGroups={Number(sesion.publicados || 0)}
+                                      />
+                                      <div className="ag-sesion-acciones">
+                                        <button
+                                          type="button"
+                                          className={`ag-boton ag-boton--principal${completa ? ' is-completa' : ''}`}
+                                          onClick={() =>
+                                            abrirSesionAgenda(
+                                              sesion,
+                                              sesion.totalGrupos > 0
+                                                ? 'grupos'
+                                                : 'alumnos'
+                                            )
+                                          }
+                                        >
+                                          {botonPrincipal}
+                                          <IconoSesion d="M5 12h14M13 6l6 6-6 6" />
+                                        </button>
+                                        {aMano && (
+                                          <button
+                                            type="button"
+                                            className="ag-boton"
+                                            onClick={() => {
+                                              setListadoAMano((ids) => (ids.includes(sesion.id) ? ids : [...ids, sesion.id]));
+                                              void refrescarSesionBabyDesdeAimHarder(sesion);
+                                            }}
+                                            disabled={
+                                              babyAimHarderCargandoSemana ||
+                                              babyAimHarderFormularioCargando ||
+                                              Boolean(babyAimHarderSesionCargandoId)
+                                            }
+                                          >
+                                            {babyAimHarderSesionCargandoId ===
+                                            sesion.agendaDirecta?.sesion_id
+                                              ? 'Refrescando…'
+                                              : 'Refrescar listado'}
+                                          </button>
+                                        )}
+                                        {sesion.origen === 'operativa' &&
+                                          !terminada &&
+                                          sesion.totalGrupos > 0 && (
+                                            <button
+                                              type="button"
+                                              className="ag-boton"
+                                              onClick={() =>
+                                                void enviarWhatsAppPapisSesionTarjeta(
+                                                  sesion
+                                                )
+                                              }
+                                            >
+                                              WhatsApp papis
+                                            </button>
+                                          )}
+                                      </div>
                                     </article>
                                   );
                                 })}
-                                {columna.turno && !columna.tieneBaby && (
+                                {columna.turno && !columna.tieneBaby && !turnoTerminado(diaActivo.fecha, columna.turno.fin, Date.now()) && (
                                   <button
                                     type="button"
                                     className="ag-anadir"

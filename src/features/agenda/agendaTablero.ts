@@ -74,8 +74,8 @@ const esBaby = (s: SesionTablero) => String(s.modalidad || '').trim().toUpperCas
 
 /**
  * Reparte las sesiones del día en sus turnos. Una sesión va al turno en el que
- * empieza; las que no encajan en ningún turno van a «Otros horarios» para que
- * nunca desaparezca ninguna.
+ * empieza; las que no encajan en ninguno (p. ej. un miércoles de Navidad por la
+ * mañana) van en una columna con su propia hora, para que nunca desaparezca ninguna.
  */
 export function columnasDelDia<S extends SesionTablero>(turnos: TurnoTablero[], sesiones: S[]): ColumnaTablero<S>[] {
   const usadas = new Set<string>();
@@ -93,11 +93,23 @@ export function columnasDelDia<S extends SesionTablero>(turnos: TurnoTablero[], 
       tieneBaby: delTurno.some(esBaby),
     };
   });
-  const otras = sesiones.filter((s) => !usadas.has(s.id));
-  if (otras.length) {
-    columnas.push({ clave: 'otros', etiqueta: 'Otros horarios', turno: null, sesiones: otras, tieneBaby: otras.some(esBaby) });
+  for (const s of sesiones.filter((x) => !usadas.has(x.id))) {
+    const clave = `${hhmm(s.hora_inicio)}–${hhmm(s.hora_fin)}`;
+    const columna = columnas.find((c) => c.clave === clave);
+    if (columna) {
+      columna.sesiones.push(s);
+      columna.tieneBaby = columna.tieneBaby || esBaby(s);
+    } else {
+      columnas.push({ clave, etiqueta: clave, turno: null, sesiones: [s], tieneBaby: esBaby(s) });
+    }
   }
-  return columnas;
+  return columnas.sort((a, b) => a.clave.localeCompare(b.clave));
+}
+
+/** ¿Ha acabado ya ese horario? (hora de Madrid) */
+export function turnoTerminado(fecha: string, horaFin: string, ahoraMs: number): boolean {
+  const ahora = new Date(ahoraMs).toLocaleString('sv-SE', { timeZone: 'Europe/Madrid' }).slice(0, 16);
+  return `${fecha.slice(0, 10)} ${hhmm(horaFin)}` <= ahora;
 }
 
 /** Texto corto de un día: «15 niños · 3 grupos». */

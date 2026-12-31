@@ -1,5 +1,5 @@
 import {
-  apuntadosDelDia, cargaBabyAMano, minutosLectura, fueraDelTurno, sesionesConAltaPendiente, textoCuando, textoLeido, textoMinutos, trasElCierre, turnosAtrasados, type TurnoLista,
+  apuntadosDelDia, cargaBabyAMano, listadoBabyAMano, minutosLectura, fueraDelTurno, sesionesConAltaPendiente, textoCuando, textoLeido, textoMinutos, trasElCierre, turnosAtrasados, type TurnoLista,
 } from '../../../src/features/agenda/listaAutomaticaLogic';
 
 function equal<T>(actual: T, expected: T, label: string) {
@@ -72,4 +72,16 @@ test('cargar los Baby a mano: solo si no entran solos', () => {
   equal(a(null, '2027-01-03'), null, 'sin datos todavía');
   equal(a([], '2027-01-10'), null, 'dentro de 13 días');
   equal(a([], '2027-01-17'), 'lejos', 'más allá');
+});
+
+test('tarjeta Baby: refrescar y pegar listado solo si la lectura no llega', () => {
+  const ahora = Date.parse('2026-12-29T12:00:00Z');
+  const a = (turnos: TurnoLista[] | null, fecha = '2026-12-30') => listadoBabyAMano(turnos, fecha, '09:30:00', ahora);
+  equal(a([t('2026-12-29T11:40:00Z')]), false, 'leído hace poco');
+  equal(a([t('2026-12-29T07:00:00Z')]), true, 'más de 4 h');
+  equal(a([t(null)]), true, 'nunca leído');
+  equal(a([{ ...t('2026-12-29T11:40:00Z'), error: 'x' }]), true, 'con error');
+  equal(a([]), true, 'AimHarder no lo tiene o queda lejos');
+  equal(a(null), false, 'todavía sin datos');
+  equal(a([], '2026-12-28'), false, 'ya pasado');
 });
