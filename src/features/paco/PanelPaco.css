@@ -40,6 +40,14 @@
 .ppl-ninos { margin: 14px -16px -14px; padding: 14px 16px 16px; border-radius: 22px 22px 21px 21px; background: #fff; color: #0f172a; }
 .ppl-ninos h4 { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; margin: 0; font-size: 16px; font-weight: 800; }
 .ppl-ninos h4 small { color: #526072; font-size: 12.5px; font-weight: 500; }
+.ppl button.ppl-plegar { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; margin: 0; padding: 0; border: 0; background: none; color: inherit; font-size: 16px; font-weight: 800; text-align: left; }
+.ppl button.ppl-plegar, .ppl button.ppl-plegar:hover, .ppl button.ppl-plegar:active { background: none !important; box-shadow: none !important; transform: none !important; }
+.ppl-plegar > span { min-width: 0; overflow-wrap: anywhere; }
+.ppl-plegar strong { display: block; margin-top: 1px; color: #8a4b00; font-size: 14px; font-weight: 700; }
+.ppl-plegar strong.ppl-nada-ver { color: #526072; font-weight: 500; }
+.ppl-plegar small { display: block; }
+.ppl-plegar svg { box-sizing: content-box; padding: 9px; border-radius: 50%; background: #eef2f6; transition: transform .18s ease; }
+.ppl-plegar[aria-expanded='true'] svg { transform: rotate(180deg); }
 .ppl .ppl-ojo, .ppl-hoja .ppl-ojo { color: #8a4b00; font-weight: 650; }
 .ppl-nada { margin: 6px 0 0; color: #526072; font-size: 14px; }
 .ppl-mensaje { margin: 10px 0 0; padding: 10px 12px; border-radius: 14px; background: #e8f1fd; overflow-wrap: anywhere; }
@@ -120,7 +128,7 @@
 .ppl-lista .ppl-bien, .ppl-lista .ppl-mal { padding: 11px 14px; border-radius: 14px; background: #dcf3e6; color: #14532d; font-weight: 600; white-space: pre-line; }
 .ppl-lista .ppl-mal { background: #fdecea; color: #8f1a10; }
 @keyframes ppl-sube { from { transform: translateY(40px); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .ppl-hoja { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ppl-hoja { animation: none; } .ppl-plegar svg { transition: none; } }
 
 @media (max-width: 760px) {
   .ppl-ninos { margin: 14px -12px -12px; padding: 14px 14px 16px; border-radius: 20px 20px 17px 17px; }

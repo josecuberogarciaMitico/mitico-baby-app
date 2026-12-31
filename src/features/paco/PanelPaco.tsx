@@ -78,6 +78,16 @@ const NOMBRE: Record<Asunto, string> = {
   grande: 'Pista grande',
 };
 
+/** Para decirlo en una línea con el desplegable cerrado: [uno, varios]. */
+const EN_LINEA: Record<Asunto, [string, string]> = {
+  cancelados: ['cancelado', 'cancelados'],
+  espera: ['en espera', 'en espera'],
+  invitados: ['invitado', 'invitados'],
+  altas: ['alta test', 'altas test'],
+  repetidos: ['repetido', 'repetidos'],
+  grande: ['para pista grande', 'para pista grande'],
+};
+
 const DIBUJO: Record<string, string> = {
   sin_grupos: 'M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z',
   sin_colocar: 'M12 21s-6.5-5.6-6.5-10.5a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21zM12 8.2v4.6M9.7 10.5h4.6',
@@ -126,6 +136,8 @@ function lectura(turnos: TurnoLista[] | null, vistos: TurnoLista[]): { texto: st
 
 export function PanelPaco({ datos, trabajo, sinTest = [], abierto, cierre, cargaBaby, soloLectura, onCambios, onEncajar, onIrAltas }: Props) {
   const [hoja, setHoja] = useState<string | null>(null);
+  /** 31/12 (Jose): «Niños de esta semana» se despliega al pulsarlo. */
+  const [desplegado, setDesplegado] = useState(false);
   /** Turno elegido en el listado. */
   const [elegido, setElegido] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -154,6 +166,9 @@ export function PanelPaco({ datos, trabajo, sinTest = [], abierto, cierre, carga
   /** Sin lectura no se puede decir «0»: sería mentira. */
   const sinLeer: Partial<Record<Asunto, boolean>> = { cancelados: !datos?.turnos, espera: !datos?.turnos, invitados: !datos?.turnos, repetidos: !datos?.repetidos, grande: !datos?.preparados };
   const estado = lectura(datos?.turnos || null, vistos);
+  const verNinos = Boolean(abierto) || desplegado;
+  const porMirar = asuntos.filter((a) => numero[a] > 0).map((a) => `${numero[a]} ${EN_LINEA[a][numero[a] === 1 ? 0 : 1]}`).join(' · ');
+  const resumen = porMirar || (vistos.length && !asuntos.some((a) => sinLeer[a]) ? 'Nada por revisar' : '');
   const paso = trabajo?.pasos.find((p) => p.clave === hoja);
   const asunto = asuntos.find((a) => a === hoja);
   const turnoLista = vistos.find((t) => claveTurno(t) === elegido) || vistos[0];
@@ -484,18 +499,31 @@ export function PanelPaco({ datos, trabajo, sinTest = [], abierto, cierre, carga
 
       {datos && (
         <div className="ppl-ninos">
-          <h4>
-            {abierto ? 'Niños de este turno' : 'Niños de esta semana'}
-            <small className={estado.ojo ? 'ppl-ojo' : ''}>{estado.texto}</small>
-          </h4>
+          {abierto ? (
+            <h4>
+              Niños de este turno
+              <small className={estado.ojo ? 'ppl-ojo' : ''}>{estado.texto}</small>
+            </h4>
+          ) : (
+            <h4>
+              <button type="button" className="ppl-plegar" aria-expanded={desplegado} aria-controls="ppl-ninos-semana" onClick={() => setDesplegado(!desplegado)}>
+                <span>
+                  Niños de esta semana
+                  {!desplegado && resumen && <strong className={porMirar ? '' : 'ppl-nada-ver'}>{resumen}</strong>}
+                  {(desplegado || estado.ojo || !resumen) && <small className={estado.ojo ? 'ppl-ojo' : ''}>{estado.texto}</small>}
+                </span>
+                <Icono d="m6 9 6 6 6-6" />
+              </button>
+            </h4>
+          )}
           {mensajes.map((m, i) => (
             <p key={`${m.clave}|${i}`} className="ppl-mensaje">
               <strong>{abierto ? 'Mensaje del centro' : m.titulo}</strong>
               {m.texto}
             </p>
           ))}
-          {asuntos.length > 0 && (
-            <div className="ppl-asuntos">
+          {verNinos && asuntos.length > 0 && (
+            <div className="ppl-asuntos" id={abierto ? undefined : 'ppl-ninos-semana'}>
               {asuntos.map((a) => (
                 <button key={a} type="button" className={`ppl-a-${a}${numero[a] ? '' : ' ppl-cero'}`} disabled={!numero[a]} onClick={() => abrir(a)}>
                   <i><Icono d={DIBUJO[a]} /></i>
@@ -512,7 +540,7 @@ export function PanelPaco({ datos, trabajo, sinTest = [], abierto, cierre, carga
               <button type="button" disabled={cargaBaby.ocupado} onClick={cargaBaby.hacer}>{cargaBaby.ocupado ? 'Cargando semana…' : 'Cargar semana Baby'}</button>
             </div>
           )}
-          {vistos.length > 0 && (
+          {verNinos && vistos.length > 0 && (
             <button type="button" className="ppl-abrir-listado" onClick={() => abrir('listado')}>
               <Icono d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />
               <span><b>{abierto ? 'Listado del turno' : 'Listado de cada turno'}</b>Apuntados, espera y cancelados</span>
