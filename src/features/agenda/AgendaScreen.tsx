@@ -228,6 +228,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
     pantalla,
     perfilOperativoAlumnoApp,
     publicarGrupo,
+    publicarGruposTurnoAgenda,
     puntosEncuentroAgenda,
     quitarAlumnoAgenda,
     rangoSemanaAgenda,
@@ -4018,6 +4019,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                           grupos={filasPublicarAgenda()}
                           cargando={Boolean(cargando)}
                           onPublicar={(id) => void publicarGrupo(id)}
+                          onPublicarTodos={() => void publicarGruposTurnoAgenda(filasPublicarAgenda())}
                           onAvisarCambios={avisarCambiosGrupoAgenda}
                           onRetirar={(id) => void despublicarGrupo(id)}
                           onVerGrupo={(id) => {

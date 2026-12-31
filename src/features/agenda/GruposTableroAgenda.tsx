@@ -6,6 +6,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import './GruposTablero.css';
+import { gruposListosParaPublicar } from './publicarTurno';
 
 export type NinoTablero = {
   clave: string;
@@ -541,10 +542,11 @@ export type GrupoPublicarFila = {
   aviso: string | null;
 };
 
-export function PublicarListaAgenda({ grupos, cargando, onPublicar, onAvisarCambios, onRetirar, onVerGrupo }: {
+export function PublicarListaAgenda({ grupos, cargando, onPublicar, onPublicarTodos, onAvisarCambios, onRetirar, onVerGrupo }: {
   grupos: GrupoPublicarFila[];
   cargando: boolean;
   onPublicar: (grupoId: string) => void;
+  onPublicarTodos: () => void;
   onAvisarCambios: (grupoId: string) => void;
   onRetirar: (grupoId: string) => void;
   onVerGrupo: (grupoId: string) => void;
@@ -568,8 +570,15 @@ export function PublicarListaAgenda({ grupos, cargando, onPublicar, onAvisarCamb
   }, [menu]);
   const grupoMenu = menu ? grupos.find((g) => g.id === menu.id) : null;
 
+  const listos = gruposListosParaPublicar(grupos).length;
+
   return (
     <div className="gp-lista">
+      {listos > 1 && (
+        <button type="button" className="gp-btn is-pri gp-todos" disabled={cargando} onClick={onPublicarTodos}>
+          {cargando ? 'Un momento…' : `Publicar los ${listos} grupos listos`}
+        </button>
+      )}
       {grupos.map((g) => (
         <div key={g.id} className={`gp-fila gp-fila--${g.pista}`}>
           <div className="gp-grupo">

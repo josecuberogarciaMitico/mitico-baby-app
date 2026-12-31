@@ -207,6 +207,7 @@ import {
   vistaEntrenadorShell,
 } from './lib/appHelpers';
 import { closeWeekPublishingGroups } from './features/agenda/agendaWeekClosing';
+import { preguntaPublicarTurno, publicarGruposTurno, type GrupoParaPublicar } from './features/agenda/publicarTurno';
 import { guardarBorradorPropuestaIntensivo, leerBorradorPropuestaIntensivo, intensivosRecientes, marcarIntensivosCargados } from './features/intensivos/intensiveProposalDraft';
 import {
   ocioLevelRange,
@@ -4030,6 +4031,31 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error desconocido');
     }
+
+    setCargando(false);
+  }
+
+  async function publicarGruposTurnoAgenda(grupos: GrupoParaPublicar[]) {
+    if (!window.confirm(preguntaPublicarTurno(grupos))) return;
+
+    setCargando(true);
+    setError('');
+    const fallos = await publicarGruposTurno(grupos, async (grupoId) => {
+      await ejecutarFuncion(GROUP_OPERATION_RPC.publish, { p_grupo_id: grupoId });
+      await notificarGrupoPublicadoPushApp(grupoId);
+    });
+
+    try {
+      if (agendaSesionActivaId) await cargarDetalleSesionAgenda(agendaSesionActivaId);
+      await cargarAgendaOperativaDirecta();
+      await cargarPlanning();
+      await cargarGruposEntrenador();
+      await cargarCobros();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error desconocido');
+    }
+    // Después de recargar: las recargas limpian el mensaje de error.
+    if (fallos.length) setError(`No se ha podido publicar:\n${fallos.join('\n')}`);
 
     setCargando(false);
   }
@@ -21060,6 +21086,7 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
             pantalla,
             perfilOperativoAlumnoApp,
             publicarGrupo,
+            publicarGruposTurnoAgenda,
             puntosEncuentroAgenda,
             quitarAlumnoAgenda,
             rangoEntrenosSemanaAgenda,
