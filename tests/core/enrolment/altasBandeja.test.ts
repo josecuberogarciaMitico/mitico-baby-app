@@ -1,4 +1,4 @@
-import { agruparPorModalidad, construirBandejaAltas, fechaCorta, gruposBandeja, modalidadInicial, nombreBonito, respuestasAlta, seccionesModalidad } from '../../../src/core/enrolment/altasBandeja';
+import { agruparPorModalidad, construirBandejaAltas, mensajeParaOficina, fechaCorta, gruposBandeja, modalidadInicial, nombreBonito, respuestasAlta, seccionesModalidad } from '../../../src/core/enrolment/altasBandeja';
 import { totalPorHacerAltas } from '../../../src/core/enrolment/altasEnvio';
 import type { AltaNivelInicialApp } from '../../../src/core/enrolment/enrolmentTypes';
 
@@ -43,7 +43,6 @@ test('cada alta va a su pestaña con su único botón', () => {
       ['Alejandra Corral', 'anadir'],
       ['Irene Fuentes', 'revisar'],
       ['Ana Ruiz', 'enviar'],
-      ['Felix Camara', 'completar'],
       ['Candela Ledo', 'recordar'],
     ],
     'por hacer'
@@ -112,8 +111,8 @@ test('aviso de Entrenamientos: un solo número', () => {
       respondidas: 1,
       validadas: 1,
     }),
-    6,
-    'total (sin «revisar»: ya tienen ficha)'
+    5,
+    'total (sin «revisar»: ya tienen ficha; sin lo que arregla la oficina)'
   );
 });
 
@@ -172,4 +171,49 @@ test('por modalidad: cada pestaña con lo suyo; cerrados del más reciente al m�
   equal(baby.esperando.map((f) => f.nombre), ['G H'], 'esperando');
   equal(baby.cerrados.map((f) => f.nombre), ['E F', 'C D'], 'cerrados recientes primero');
   equal(seccionesModalidad(b, 'OCIO').porHacer.map((g) => g.clave), ['enviar'], 'ocio');
+});
+
+test('lo que arregla la oficina no está por hacer: va aparte y no cambia la pestaña con la que se abre', () => {
+  const b = construirBandejaAltas(
+    [alta('ana ruiz', 'PENDIENTE_ENVIO', { modalidad: 'OCIO' })],
+    [
+      { nombre: 'ZOE PRUEBA', modalidad: 'BABY', motivo: 'falta el teléfono en AimHarder' },
+      { nombre: 'ANA Y LUIS PRUEBA', modalidad: 'BABY', motivo: 'no está en AimHarder con ese nombre' },
+    ],
+    AHORA
+  );
+  equal(b.por_hacer.map((f) => f.nombre), ['Ana Ruiz'], 'por hacer');
+  equal(modalidadInicial(b), 'OCIO', 'pestaña');
+  const baby = seccionesModalidad(b, 'BABY');
+  equal(baby.porHacer.length, 0, 'baby sin tareas');
+  equal(
+    baby.oficina.map((f) => [f.nombre, f.accion, f.detalle]),
+    [
+      ['Ana Y Luis Prueba', 'completar', 'no está en AimHarder con ese nombre'],
+      ['Zoe Prueba', 'completar', 'falta el teléfono en AimHarder'],
+    ],
+    'para la oficina'
+  );
+  equal(seccionesModalidad(b, 'OCIO').oficina.length, 0, 'cada uno en su modalidad');
+});
+
+test('mensaje para la oficina: por día, con lo que hay que corregir', () => {
+  const b = construirBandejaAltas(
+    [],
+    [
+      { nombre: 'ZOE PRUEBA', modalidad: 'BABY', motivo: 'motivo nuevo' },
+      { nombre: 'ANA PRUEBA', modalidad: 'BABY', motivo: 'falta la fecha de nacimiento en AimHarder', fecha: '2027-01-10' },
+      { nombre: 'LUIS PRUEBA', modalidad: 'BABY', motivo: 'falta el teléfono en AimHarder', fecha: '2027-01-09' },
+    ],
+    AHORA
+  );
+  equal(
+    mensajeParaOficina(b.oficina).split('\n').filter((l) => l.startsWith('- ')),
+    [
+      '- Luis Prueba (Baby, sábado 9/1): falta en su ficha el teléfono, o no tiene 9 cifras.',
+      '- Ana Prueba (Baby, domingo 10/1): falta en su ficha la fecha de nacimiento.',
+      '- Zoe Prueba (Baby): motivo nuevo.',
+    ],
+    'líneas'
+  );
 });

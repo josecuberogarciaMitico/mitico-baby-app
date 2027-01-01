@@ -377,3 +377,43 @@
 .altas-bandeja__fila.is-borrada {
   opacity: 0.6;
 }
+
+/* 01/01/2027 (Jose): reservas mal metidas en AimHarder, plegadas al final. */
+.altas-bandeja__oficina {
+  display: block;
+  color: #64748b;
+}
+
+.altas-bandeja__oficina > summary {
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.altas-bandeja__oficina > summary span {
+  margin-left: 4px;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #334155;
+  font-size: 13px;
+}
+
+.altas-bandeja__oficina > p {
+  margin: 10px 0;
+  font-size: 14px;
+}
+
+.altas-bandeja__copiar {
+  width: 100%;
+  min-height: 44px;
+  margin: 0 0 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #0f172a;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+}

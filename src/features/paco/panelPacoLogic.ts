@@ -120,10 +120,10 @@ export type AltaSemana = { nombre: string; titulos: string[]; estado: string; ha
  */
 export function altasDeLaSemana(sinTest: SinTest[], r: PrepararAltasResultado | null): AltaSemana[] {
   const estados = new Map<string, { estado: string; hacer: boolean }>();
-  const pon = (lista: { nombre: string; motivo?: string }[] | undefined, estado: (m?: string) => string) =>
-    (lista || []).forEach((n) => estados.set(clavePersona(n.nombre), { estado: estado(n.motivo), hacer: true }));
+  const pon = (lista: { nombre: string; motivo?: string }[] | undefined, estado: (m?: string) => string, hacer = true) =>
+    (lista || []).forEach((n) => estados.set(clavePersona(n.nombre), { estado: estado(n.motivo), hacer }));
   pon(r?.para_recordar, () => 'Sin contestar: toca recordárselo');
-  pon(r?.falta_dato, (m) => `Falta un dato${m ? `: ${m}` : ''}`);
+  pon(r?.falta_dato, (m) => `Lo arregla la oficina${m ? `: ${m}` : ''}`, false);
   pon(r?.revisar, (m) => `Por revisar${m ? `: ${m}` : ''}`);
   pon(r?.para_enviar, () => 'Test por enviar');
   const salida = new Map<string, AltaSemana>();

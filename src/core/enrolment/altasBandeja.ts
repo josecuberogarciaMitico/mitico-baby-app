@@ -6,7 +6,8 @@
 import type { AltaNivelInicialApp } from './enrolmentTypes';
 import { altasParaRecordar, type NinoAltaResumen } from './altasEnvio';
 
-export type PestanaBandeja = 'por_hacer' | 'esperando' | 'hechos';
+// 'oficina' (01/01, Jose): reservas mal metidas en AimHarder; no son tarea suya.
+export type PestanaBandeja = 'por_hacer' | 'esperando' | 'hechos' | 'oficina';
 export type ModalidadBandeja = 'INTENSIVOS' | 'OCIO' | 'BABY';
 /** El único botón de la fila. null = sin botón (solo se puede abrir o borrar). */
 export type AccionBandeja = 'enviar' | 'recordar' | 'revisar' | 'anadir' | 'completar' | null;
@@ -84,7 +85,7 @@ export function construirBandejaAltas(
   faltaDato: Array<NinoAltaResumen & { fecha?: string | null }>,
   ahora: number = Date.now()
 ): BandejaAltas {
-  const bandeja: BandejaAltas = { por_hacer: [], esperando: [], hechos: [] };
+  const bandeja: BandejaAltas = { por_hacer: [], esperando: [], hechos: [], oficina: [] };
   const recordar = new Map(altasParaRecordar(altas, ahora).map((x) => [x.alta.id, x]));
 
   for (const alta of altas) {
@@ -165,24 +166,25 @@ export function construirBandejaAltas(
   }
 
   for (const n of faltaDato) {
-    bandeja.por_hacer.push({
+    bandeja.oficina.push({
       clave: `falta-${n.modalidad || ''}-${n.nombre}`,
       nombre: nombreBonito(n.nombre),
       modalidad: modalidadBandeja(n.modalidad),
       fechaAlta: '',
-      pestana: 'por_hacer',
+      pestana: 'oficina',
       accion: 'completar',
       borrable: false,
-      detalle: n.motivo ? `Falta un dato: ${n.motivo}` : 'Falta un dato',
+      detalle: n.motivo || 'falta un dato',
       nino: n,
     });
   }
 
-  // Por hacer: primero lo que más espera a Jose (revisar/añadir), luego enviar, completar y recordar.
-  const peso: Record<string, number> = { anadir: 0, revisar: 1, enviar: 2, completar: 3, recordar: 4 };
+  // Por hacer: primero lo que más espera a Jose (revisar/añadir), luego enviar y recordar.
+  const peso: Record<string, number> = { anadir: 0, revisar: 1, enviar: 2, recordar: 3 };
   const porNombre = (a: FilaBandeja, b: FilaBandeja) => a.nombre.localeCompare(b.nombre, 'es');
   bandeja.por_hacer.sort((a, b) => (peso[String(a.accion)] ?? 9) - (peso[String(b.accion)] ?? 9) || porNombre(a, b));
   bandeja.esperando.sort(porNombre);
+  bandeja.oficina.sort(porNombre);
   bandeja.hechos.sort((a, b) =>
     String(b.alta?.validado_at || b.alta?.creado_at || '').localeCompare(String(a.alta?.validado_at || a.alta?.creado_at || ''))
   );
@@ -222,7 +224,6 @@ const BLOQUES_POR_HACER: Array<{ accion: Exclude<AccionBandeja, null>; clave: st
   { accion: 'revisar', clave: 'revisar', titulo: 'Han contestado · revisar' },
   { accion: 'anadir', clave: 'anadir', titulo: 'Revisados · falta añadir' },
   { accion: 'enviar', clave: 'enviar', titulo: 'Para enviar el test' },
-  { accion: 'completar', clave: 'completar', titulo: 'Falta un dato' },
   { accion: 'recordar', clave: 'recordar', titulo: 'Recordatorios (2 días sin contestar)' },
 ];
 
@@ -286,6 +287,7 @@ export type SeccionesModalidad = {
   porHacer: GrupoBandeja[];
   esperando: FilaBandeja[];
   cerrados: FilaBandeja[];
+  oficina: FilaBandeja[];
 };
 
 export function seccionesModalidad(bandeja: BandejaAltas, modalidad: ModalidadBandeja): SeccionesModalidad {
@@ -294,6 +296,7 @@ export function seccionesModalidad(bandeja: BandejaAltas, modalidad: ModalidadBa
     porHacer: gruposBandeja('por_hacer', de(bandeja.por_hacer)),
     esperando: de(bandeja.esperando),
     cerrados: de(bandeja.hechos),
+    oficina: de(bandeja.oficina),
   };
 }
 
@@ -302,4 +305,32 @@ export const MODALIDADES_PESTANA: ModalidadBandeja[] = ['BABY', 'OCIO', 'INTENSI
 /** Pestaña con la que se abre: la primera con cosas por hacer (si no, Baby). */
 export function modalidadInicial(bandeja: BandejaAltas): ModalidadBandeja {
   return MODALIDADES_PESTANA.find((m) => bandeja.por_hacer.some((f) => f.modalidad === m)) || 'BABY';
+}
+
+// ---- Mensaje para la oficina (01/01, Jose) ---------------------------------
+// Los motivos los escribe preparar_altas_test_app; uno desconocido va tal cual.
+const QUE_CORREGIR: Record<string, string> = {
+  'falta el apellido en el listado': 'falta el apellido en la reserva. Poned nombre y apellidos como en su ficha.',
+  'no está en AimHarder con ese nombre':
+    'no hay ficha con ese nombre. Poned la reserva con el nombre y los apellidos de su ficha, una por niño. Si es nuevo, cread su ficha con teléfono y fecha de nacimiento.',
+  'hay varios con ese nombre en AimHarder': 'hay varias fichas con ese nombre. Dejad solo una activa.',
+  'faltan teléfono y fecha en AimHarder': 'faltan en su ficha el teléfono (9 cifras) y la fecha de nacimiento.',
+  'falta la fecha de nacimiento en AimHarder': 'falta en su ficha la fecha de nacimiento.',
+  'falta el teléfono en AimHarder': 'falta en su ficha el teléfono, o no tiene 9 cifras.',
+  'no sé su día fijo de Ocio': 'no consta su día fijo de Ocio. Decidnos cuál es.',
+};
+
+const DIAS_SEMANA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+
+/** Mensaje listo para copiar: qué niño, qué día viene y qué hay que corregir. Primero los que vienen antes. */
+export function mensajeParaOficina(filas: FilaBandeja[]): string {
+  const dia = (f: FilaBandeja) => String(f.nino?.fecha || '').slice(0, 10);
+  const lineas = [...filas]
+    .sort((a, b) => (dia(a) || '9999').localeCompare(dia(b) || '9999') || a.nombre.localeCompare(b.nombre, 'es'))
+    .map((f) => {
+      const [anio, mes, d] = dia(f).split('-').map(Number);
+      const cuando = d ? `, ${DIAS_SEMANA[new Date(Date.UTC(anio, mes - 1, d)).getUTCDay()]} ${d}/${mes}` : '';
+      return `- ${f.nombre} (${NOMBRE_MODALIDAD[f.modalidad]}${cuando}): ${QUE_CORREGIR[f.detalle] || `${f.detalle}.`}`;
+    });
+  return `Hola, hay que corregir esto en AimHarder para poder mandar el test a las familias:\n\n${lineas.join('\n')}\n\nAvisad cuando esté, por favor. Gracias.`;
 }

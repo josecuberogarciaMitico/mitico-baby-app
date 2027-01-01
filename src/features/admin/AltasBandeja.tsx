@@ -3,6 +3,7 @@ import type { AltaNivelInicialApp } from '../../core/enrolment/enrolmentTypes';
 import type { NinoAltaResumen } from '../../core/enrolment/altasEnvio';
 import {
   construirBandejaAltas,
+  mensajeParaOficina,
   modalidadInicial,
   MODALIDADES_PESTANA,
   NOMBRE_MODALIDAD,
@@ -11,6 +12,7 @@ import {
   type FilaBandeja,
   type ModalidadBandeja,
 } from '../../core/enrolment/altasBandeja';
+import { pedirTextoApp } from '../../components/dialogos';
 import './AltasBandeja.css';
 
 // 16-17/12/2026 (Jose): bandeja de Altas / Test por modalidad.
@@ -52,9 +54,21 @@ export function AltasBandeja({
   const bandeja = construirBandejaAltas(altas, faltaDato);
   const [modalidad, setModalidad] = useState<ModalidadBandeja>(() => modalidadInicial(bandeja));
   const [verTodosCerrados, setVerTodosCerrados] = useState(false);
+  const [copiado, setCopiado] = useState(false);
   const sec = seccionesModalidad(bandeja, modalidad);
   const totalPorHacer = sec.porHacer.reduce((t, g) => t + g.filas.length, 0);
   const cerrados = verTodosCerrados ? sec.cerrados : sec.cerrados.slice(0, CERRADOS_A_LA_VISTA);
+
+  async function copiarParaOficina() {
+    const texto = mensajeParaOficina(sec.oficina);
+    try {
+      await navigator.clipboard.writeText(texto);
+      setCopiado(true);
+      window.setTimeout(() => setCopiado(false), 2000);
+    } catch {
+      await pedirTextoApp('Copia el mensaje para la oficina', texto);
+    }
+  }
 
   function pulsar(fila: FilaBandeja) {
     const alta = fila.alta;
@@ -175,6 +189,23 @@ export function AltasBandeja({
           </h2>
           <ul className="altas-bandeja__lista">{sec.esperando.map((f) => fila(f, false))}</ul>
         </div>
+      )}
+
+      {/* 01/01 (Jose): los fallos de la oficina en AimHarder no son tarea suya. Plegados, para no perder a un niño real. */}
+      {sec.oficina.length > 0 && (
+        <details className="altas-bandeja__seccion altas-bandeja__oficina">
+          <summary>
+            Para la oficina <span>{sec.oficina.length}</span>
+          </summary>
+          <p>
+            Reservas mal metidas en AimHarder. Mientras no se corrijan, siguen en su listado sin test. Si es un niño nuevo,
+            al corregirla su alta se crea sola.
+          </p>
+          <button type="button" className="altas-bandeja__copiar" onClick={() => void copiarParaOficina()}>
+            {copiado ? 'Copiado' : 'Copiar mensaje para la oficina'}
+          </button>
+          <ul className="altas-bandeja__lista">{sec.oficina.map((f) => fila(f, false))}</ul>
+        </details>
       )}
 
       {sec.cerrados.length > 0 && (

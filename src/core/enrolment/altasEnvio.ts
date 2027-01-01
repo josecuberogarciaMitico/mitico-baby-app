@@ -141,14 +141,14 @@ export function lineasAvisoAltas(r: PrepararAltasResultado | null | undefined): 
 
 /**
  * Aviso de Entrenamientos (16/12, bandeja): un solo número, «N por hacer».
- * Lo mismo que la pestaña «Por hacer» de Altas / Test.
+ * Lo mismo que la pestaña «Por hacer» de Altas / Test: lo que tiene que arreglar
+ * la oficina en AimHarder (falta_dato) no cuenta (01/01, Jose).
  */
 export function totalPorHacerAltas(r: PrepararAltasResultado | null | undefined): number {
   if (!r) return 0;
   return (
     (r.para_enviar || []).length +
     (r.para_recordar || []).length +
-    (r.falta_dato || []).length +
     Number(r.respondidas || 0) +
     Number(r.validadas || 0)
   );
