@@ -1,9 +1,10 @@
-import { avisarApp } from '../../components/dialogos';
+import { avisarApp, preguntarApp } from '../../components/dialogos';
 import React, { useEffect, useState } from 'react';
 import type { DetalleImportacionAltasApp } from '../../core/enrolment/enrolmentTypes';
 import { textoRecordatorioAltaTest, vistaEnvioAlta } from '../../core/enrolment/altasEnvio';
 import { respuestasAlta, type FilaBandeja } from '../../core/enrolment/altasBandeja';
 import { AltasBandeja } from './AltasBandeja';
+import { borrarDeOficina, claveOficina, leerBorradosOficina } from './oficinaBorrados';
 import { whatsappDirectUrl } from '../../core/communications/whatsappContract';
 import { buscarContactoAimHarderPorNombre } from '../../services/aimharder/aimHarderContactService';
 
@@ -12,6 +13,7 @@ type AdminEnrolmentScreenProps = {
 };
 
 export function AdminEnrolmentScreen({ ctx }: AdminEnrolmentScreenProps) {
+  const [borradosOficina, setBorradosOficina] = useState(leerBorradosOficina);
   const [mostrarImportadorAltas, setMostrarImportadorAltas] = useState(false);
   const {
     abrirAltaTestDesdeImportacionApp,
@@ -117,7 +119,7 @@ export function AdminEnrolmentScreen({ ctx }: AdminEnrolmentScreenProps) {
   };
 
   // 16/12 (Jose): niños a los que les falta un dato para crear su alta.
-  const faltaDato: any[] = Array.isArray(altasFaltaDato) ? altasFaltaDato : [];
+  const faltaDato: any[] = (Array.isArray(altasFaltaDato) ? altasFaltaDato : []).filter((n: any) => !borradosOficina.includes(claveOficina(n)));
   function completarAltaFaltaDato(n: any) {
     const modalidad = ['BABY', 'OCIO', 'INTENSIVOS'].includes(String(n.modalidad)) ? n.modalidad : 'BABY';
     const fecha = String(n.fecha || '');
@@ -1835,6 +1837,14 @@ export function AdminEnrolmentScreen({ ctx }: AdminEnrolmentScreenProps) {
                 onBorrar={(alta) =>
                   typeof quitarAltaTestApp === 'function' ? quitarAltaTestApp(alta) : eliminarAltaNivelInicial(alta)
                 }
+                onBorrarOficina={async (n) => {
+                  if (!(await preguntarApp(`¿Borrar a ${n.nombre} de «Para la oficina»?\n\nNo vuelve a salir aquí por este fallo. Sigue en el listado de su día.`))) return;
+                  try {
+                    setBorradosOficina(borrarDeOficina(n));
+                  } catch {
+                    await avisarApp('No se ha podido borrar en este dispositivo.');
+                  }
+                }}
                 extra={extraFilaBandeja}
                 respuestas={(alta) =>
                   respuestasAlta(alta, (titulo, respuesta) => detallePreguntaTestNivelApp(titulo, respuesta).respuestaTexto)

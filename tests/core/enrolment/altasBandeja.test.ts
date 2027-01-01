@@ -204,12 +204,14 @@ test('mensaje para la oficina: por día, con lo que hay que corregir', () => {
       { nombre: 'ZOE PRUEBA', modalidad: 'BABY', motivo: 'motivo nuevo' },
       { nombre: 'ANA PRUEBA', modalidad: 'BABY', motivo: 'falta la fecha de nacimiento en AimHarder', fecha: '2027-01-10' },
       { nombre: 'LUIS PRUEBA', modalidad: 'BABY', motivo: 'falta el teléfono en AimHarder', fecha: '2027-01-09' },
+      { nombre: 'ROI Y NOA PRUEBA', modalidad: 'BABY', motivo: 'no está en AimHarder con ese nombre', fecha: '2027-01-08' },
     ],
     AHORA
   );
   equal(
     mensajeParaOficina(b.oficina).split('\n').filter((l) => l.startsWith('- ')),
     [
+      '- Roi Y Noa Prueba (Baby, viernes 8/1): parecen dos niños en una sola reserva. ¿Es una clase particular para los dos? Si no lo es, poned una reserva por niño, con el nombre y los apellidos de su ficha.',
       '- Luis Prueba (Baby, sábado 9/1): falta en su ficha el teléfono, o no tiene 9 cifras.',
       '- Ana Prueba (Baby, domingo 10/1): falta en su ficha la fecha de nacimiento.',
       '- Zoe Prueba (Baby): motivo nuevo.',

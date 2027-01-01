@@ -320,6 +320,14 @@ const QUE_CORREGIR: Record<string, string> = {
   'no sé su día fijo de Ocio': 'no consta su día fijo de Ocio. Decidnos cuál es.',
 };
 
+// Dos niños en una reserva («Ana y Luis…») puede ser una clase particular a propósito: se pregunta (01/01).
+function queCorregir(f: FilaBandeja): string {
+  if (f.detalle === 'no está en AimHarder con ese nombre' && /\sy\s/i.test(f.nombre)) {
+    return 'parecen dos niños en una sola reserva. ¿Es una clase particular para los dos? Si no lo es, poned una reserva por niño, con el nombre y los apellidos de su ficha.';
+  }
+  return QUE_CORREGIR[f.detalle] || `${f.detalle}.`;
+}
+
 const DIAS_SEMANA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 
 /** Mensaje listo para copiar: qué niño, qué día viene y qué hay que corregir. Primero los que vienen antes. */
@@ -330,7 +338,7 @@ export function mensajeParaOficina(filas: FilaBandeja[]): string {
     .map((f) => {
       const [anio, mes, d] = dia(f).split('-').map(Number);
       const cuando = d ? `, ${DIAS_SEMANA[new Date(Date.UTC(anio, mes - 1, d)).getUTCDay()]} ${d}/${mes}` : '';
-      return `- ${f.nombre} (${NOMBRE_MODALIDAD[f.modalidad]}${cuando}): ${QUE_CORREGIR[f.detalle] || `${f.detalle}.`}`;
+      return `- ${f.nombre} (${NOMBRE_MODALIDAD[f.modalidad]}${cuando}): ${queCorregir(f)}`;
     });
-  return `Hola, hay que corregir esto en AimHarder para poder mandar el test a las familias:\n\n${lineas.join('\n')}\n\nAvisad cuando esté, por favor. Gracias.`;
+  return `Hola, ¿podéis revisar esto en AimHarder? Hace falta para mandar el test a las familias:\n\n${lineas.join('\n')}\n\nAvisad cuando esté, por favor. Gracias.`;
 }

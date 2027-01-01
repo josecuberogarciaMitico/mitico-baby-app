@@ -29,6 +29,8 @@ type Props = {
   onRecordar: (alta: AltaNivelInicialApp) => void;
   onCompletar: (nino: NinoAltaResumen & { fecha?: string | null }) => void;
   onBorrar: (alta: AltaNivelInicialApp) => void;
+  /** Quita un nombre de «Para la oficina» (no toca su listado). */
+  onBorrarOficina: (nino: NinoAltaResumen) => void;
   /** Lo que contestó la familia (título y respuesta legible). */
   respuestas?: (alta: AltaNivelInicialApp) => Array<[string, string]>;
   /** Texto extra (día de Ocio, intensivo…). */
@@ -47,6 +49,7 @@ export function AltasBandeja({
   onRecordar,
   onCompletar,
   onBorrar,
+  onBorrarOficina,
   extra,
   respuestas,
   renderDetalle,
@@ -112,11 +115,11 @@ export function AltasBandeja({
                 {(f.accion === 'revisar' || f.accion === 'anadir') && abierta ? 'Cerrar' : TEXTO_ACCION[f.accion]}
               </button>
             )}
-            {f.borrable && f.alta && (
+            {((f.borrable && f.alta) || f.pestana === 'oficina') && (
               <button
                 type="button"
                 className="altas-bandeja__borrar"
-                onClick={() => f.alta && onBorrar(f.alta)}
+                onClick={() => (f.alta ? onBorrar(f.alta) : f.nino && onBorrarOficina(f.nino))}
                 aria-label={`Borrar a ${f.nombre} de la lista`}
                 title="Borrar de la lista"
               >
@@ -198,7 +201,7 @@ export function AltasBandeja({
             Para la oficina <span>{sec.oficina.length}</span>
           </summary>
           <p>
-            Reservas mal metidas en AimHarder. Mientras no se corrijan, siguen en su listado sin test. Si es un niño nuevo,
+            Reservas que no cuadran con las fichas de AimHarder. Mientras no se corrijan, siguen en su listado sin test. Si es un niño nuevo,
             al corregirla su alta se crea sola.
           </p>
           <button type="button" className="altas-bandeja__copiar" onClick={() => void copiarParaOficina()}>
