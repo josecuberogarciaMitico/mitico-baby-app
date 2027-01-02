@@ -418,7 +418,9 @@ async function enviarRecordatoriosSecretaria(admin: any) {
 // Parte de la mañana (29/10): a las 08:30 de Madrid, lo que falta hoy y los
 // dos días siguientes (grupos sin publicar, sin entrenador, sin confirmar,
 // niños sin colocar), reportes atrasados y tareas de Secretaría que vencen.
-// Si no hay nada que contar, no se manda.
+// 10/12 (Jose: «es pesado»): solo salen los días con algo pendiente, sin saludo
+// ni explicación, y si todo está listo no se manda. «sin colocar» se mantiene
+// en el texto porque la app lo usa para mostrar «Proponer dónde colocarlos».
 export function textoParteManana(input: {
   dias: { etiqueta: string; turnos: number; sinPublicar: number; sinEntrenador: number; sinConfirmar: number; sinColocar: number }[];
   reportes: { total: number; porEntrenador: string[] };
@@ -429,29 +431,35 @@ export function textoParteManana(input: {
   for (const d of input.dias) {
     if (!d.turnos) continue;
     const faltas: string[] = [];
-    if (d.sinColocar) faltas.push(`${d.sinColocar} niño${d.sinColocar === 1 ? '' : 's'} sin colocar`);
+    if (d.sinColocar) faltas.push(`${d.sinColocar} sin colocar`);
     if (d.sinEntrenador) faltas.push(`${d.sinEntrenador} grupo${d.sinEntrenador === 1 ? '' : 's'} sin entrenador`);
     if (d.sinPublicar) faltas.push(`${d.sinPublicar} sin publicar`);
-    if (d.sinConfirmar) faltas.push(`${d.sinConfirmar} sin confirmar por el entrenador`);
-    lineas.push(`• ${d.etiqueta} (${d.turnos} turno${d.turnos === 1 ? '' : 's'}): ${faltas.length ? faltas.join(', ') : 'todo listo ✅'}`);
-    if (faltas.length) cortas.push(`${d.etiqueta.split(' ')[0]}: ${faltas[0]}`);
+    if (d.sinConfirmar) faltas.push(`${d.sinConfirmar} sin confirmar`);
+    if (!faltas.length) continue;
+    const dia = d.etiqueta.split(' ')[0];
+    lineas.push(`• ${dia}: ${faltas.join(' · ')}`);
+    cortas.push(`${dia}: ${faltas[0]}`);
   }
   if (input.reportes.total) {
-    lineas.push(`• Reportes atrasados: ${input.reportes.total} (${input.reportes.porEntrenador.slice(0, 6).join(', ')})`);
+    const nombres = input.reportes.porEntrenador.slice(0, 3).join(', ');
+    lineas.push(`• Reportes atrasados: ${input.reportes.total} (${nombres}${input.reportes.porEntrenador.length > 3 ? '…' : ''})`);
     cortas.push(`${input.reportes.total} reportes atrasados`);
   }
   if (input.tareas.length) {
-    lineas.push(`• Secretaría para hoy: ${input.tareas.slice(0, 6).join('; ')}`);
+    lineas.push(`• Secretaría: ${input.tareas.slice(0, 3).join('; ')}${input.tareas.length > 3 ? '…' : ''}`);
     cortas.push(`${input.tareas.length} tarea${input.tareas.length === 1 ? '' : 's'} de Secretaría`);
   }
-  const hayAlgo = cortas.length > 0;
   if (!lineas.length) return null;
-  const sinColocar = input.dias.some((d) => d.turnos && d.sinColocar);
   return {
-    titulo: hayAlgo ? 'Parte de la mañana: hay cosas pendientes' : 'Parte de la mañana: todo listo',
-    cuerpoCorto: hayAlgo ? cortas.slice(0, 4).join(' · ') : 'Los próximos días están listos.',
-    cuerpoLargo: `Buenos días, señor Cubero. Esto es lo que hay:\n\n${lineas.join('\n')}${sinColocar ? '\n\n👉 Pulse «Proponer dónde colocarlos» y le preparo cada niño con su grupo recomendado y un botón Confirmar.' : ''}`,
+    titulo: 'Parte de la mañana',
+    cuerpoCorto: cortas.slice(0, 4).join(' · '),
+    cuerpoLargo: lineas.join('\n'),
   };
+}
+
+const nombrePropio = (n: string) => {
+  const p = String(n || '').trim().split(/\s+/)[0] || '?'
+  return p.charAt(0).toUpperCase() + p.slice(1).toLowerCase()
 }
 
 async function parteManana(admin: any, ahora = madridParts()) {
@@ -489,7 +497,7 @@ async function parteManana(admin: any, ahora = madridParts()) {
   })
   return textoParteManana({
     dias,
-    reportes: { total: rep.length, porEntrenador: [...porEnt.entries()].sort((a, b) => b[1] - a[1]).map(([n, c]) => `${n.split(' ')[0]} ${c}`) },
+    reportes: { total: rep.length, porEntrenador: [...porEnt.entries()].sort((a, b) => b[1] - a[1]).map(([n, c]) => `${nombrePropio(n)} ${c}`) },
     tareas: (tareas.data || []).map((t: any) => String(t.titulo)),
   })
 }

@@ -130,22 +130,30 @@ export function objetivoDeTrabajo(trabajo: string | null | undefined) {
 
 export type GrupoResumenSesion = { modalidad: string; nombre: string; nivel: string; entrenador: string; objetivo: string };
 
-export function textoResumenSesion(fecha: string, hora: string, grupos: GrupoResumenSesion[]) {
+// 10/12 (Jose: «es pesado»): ya no lista el objetivo de cada grupo; dice
+// cuántos grupos hay y solo avisa de lo que falte (entrenador u objetivo).
+// Los objetivos siguen en «Grupos y objetivos» (botón ligado a la clave del aviso).
+export function textoResumenSesion(_fecha: string, hora: string, grupos: GrupoResumenSesion[]) {
   const hh = String(hora).slice(0, 5);
   const porModalidad = new Map<string, number>();
   for (const g of grupos) porModalidad.set(g.modalidad, (porModalidad.get(g.modalidad) || 0) + 1);
-  const reparto = [...porModalidad.entries()].map(([m, n]) => `${m} ${n}`).join(' · ');
-  const nombre = (x: string) => {
-    const p = String(x || '').trim().split(/\s+/)[0] || '';
-    return p ? p.charAt(0).toUpperCase() + p.slice(1).toLowerCase() : 'sin entrenador';
-  };
-  const lineas = grupos.map((g) =>
-    `• ${g.modalidad ? `${g.modalidad} · ` : ''}${g.nombre}${g.nivel ? ` (${g.nivel})` : ''} — ${nombre(g.entrenador)}: ${g.objetivo || 'sin trabajo diario'}`
-  );
+  const reparto = [...porModalidad.entries()].map(([m, n]) => `${m || 'Sin modalidad'} ${n}`).join(' · ');
+  const n = grupos.length;
+  const base = `Sesión ${hh} · ${n} grupo${n === 1 ? '' : 's'}${porModalidad.size > 1 ? ` (${reparto})` : ''}`;
+  const sinEntrenador = grupos.filter((g) => !String(g.entrenador || '').trim());
+  const sinObjetivo = grupos.filter((g) => !String(g.objetivo || '').trim()).length;
+  const faltas: string[] = [];
+  if (sinEntrenador.length) {
+    faltas.push(`⚠️ ${sinEntrenador.length} sin entrenador (${sinEntrenador.slice(0, 3).map((g) => g.nombre).join(', ')}${sinEntrenador.length > 3 ? '…' : ''})`);
+  }
+  if (sinObjetivo) faltas.push(`${sinObjetivo} sin objetivo`);
+  const estado = faltas.length
+    ? faltas.join(' · ')
+    : n === 1 ? 'con entrenador ✅' : 'todos con entrenador ✅';
   return {
-    titulo: `Sesión de las ${hh}: ${grupos.length} grupo${grupos.length === 1 ? '' : 's'}`,
-    cuerpoCorto: `${reparto}. Abre Paco para ver la tabla de grupos y objetivos.`,
-    cuerpoLargo: `Señor Cubero, en 45 minutos empieza la sesión de las ${hh} (${diaSemanaIso(fecha)} ${fechaCorta(fecha)}). Objetivo de cada grupo:\n${lineas.join('\n')}\n\nPulse «Grupos y objetivos» para verlo en tabla.`,
+    titulo: `Sesión de las ${hh}: ${n} grupo${n === 1 ? '' : 's'}`,
+    cuerpoCorto: `${faltas.length ? faltas.join(' · ') : `${n === 1 ? 'Con entrenador' : 'Todos con entrenador'} ✅`}`,
+    cuerpoLargo: `${base}, ${estado}`,
   };
 }
 
