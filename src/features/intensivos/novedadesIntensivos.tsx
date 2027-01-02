@@ -133,6 +133,7 @@ export function useNovedadesIntensivos(encender = false): NovedadesIntensivos {
 let directo = false;
 /** Al tocar el número del menú o la línea del orbe, Intensivos se abre en el aviso. */
 export const irANovedades = () => void (directo = estado.total > 0);
+export const quedaIrANovedades = () => directo;
 export const tomarIrANovedades = () => {
   const d = directo;
   directo = false;

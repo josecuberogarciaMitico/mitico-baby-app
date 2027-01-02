@@ -6,8 +6,13 @@ import { IntensivosNuevosAviso } from '../features/intensivos/IntensivosNuevosAv
 import { IntensivosSinCrear } from '../features/intensivos/IntensivosSinCrear';
 import { CampoSelect } from '../lib/appHelpers';
 import { PropuestaGruposIntensivo } from '../features/intensivos/PropuestaGruposIntensivo';
-import type { IntensivoDiaApp } from '../features/intensivos/intensiveTypes';
-import { estadosDiasIntensivo, siguientePasoIntensivo } from '../features/intensivos/intensivoPasos';
+import type { IntensivoApp, IntensivoDiaApp } from '../features/intensivos/intensiveTypes';
+import { estadosDiasIntensivo, hoyMadridIso, siguientePasoIntensivo } from '../features/intensivos/intensivoPasos';
+import { AbrirApartado, ApartadosCurso, CabeceraCurso, CabeceraIntensivos, CierrePlegado, LoSiguiente, NuevoCurso, TablaAsistencia, TarjetaCurso, type Apartado } from '../features/intensivos/CursosIntensivo';
+import { cursoMasCercano, momentoCurso, nombreMes, ordenarCursos, panelDelPaso, textoFechas, textoHora, type PanelCurso } from '../features/intensivos/cursosIntensivoLogic';
+import { tomarIrANovedades, useNovedadesIntensivos } from '../features/intensivos/novedadesIntensivos';
+import { codigoNivel } from '../features/intensivos/gruposFijosLogic';
+import { nombreTablero } from '../features/agenda/GruposTableroAgenda';
 
 // Meses para el filtro: 6 meses atrás y 12 adelante desde hoy (formato 'YYYY-MM',
 // el mismo que ya usa el filtro). Si el valor elegido queda fuera, se añade.
@@ -35,7 +40,7 @@ export function PantallaIntensivos(ctx: any) {
     avisoCompleto, avisoDisponibilidadDiaIntensivo, avisoNeutral, avisoPendiente,
     ayudaDesplegableCompacta, añadirAlumnoAIntensivo, barraPasosIntensivo,
     borrarDiaIntensivoDesdeApp, borrarGrupoIntensivo, borrarIntensivoCompleto, botonMenu,
-    botonPasoIntensivo, botonPeligro, botonPeligroMini, botonPrincipal, botonSecundario, buscador,
+    botonPasoIntensivo, botonPeligro, botonPeligroMini, botonPrincipal: botonPrincipalApp, botonSecundario, buscador,
     busquedaAlumnoIntensivo, busquedaIntensivos, cabeceraPantalla,
     calcularFechasCuatroSesionesIntensivo, cargando, cargarIntensivos, cambiarEstadoIntensivoCurso, cerrarPanelesIntensivo,
     chipResumenCursoIntensivo, claveGrupoRecomendado, codigoNivelPorId,
@@ -45,15 +50,15 @@ export function PantallaIntensivos(ctx: any) {
     crearPlantillaCuatroDiasIntensivo,
     abrirGestionOperativaIntensivoDia,
     abrirIntensivoDiaEnEntrenamientosApp, ejecutarFuncionConRespuesta, recomendacionesGrupoIntensivo, setError,
-    crearIntensivoDesdeApp, destinoAlumnoRecomendado, diaActivoIntensivoId,
+    destinoAlumnoRecomendado, diaActivoIntensivoId,
     diaAsistenciaSeleccionadoId, diaEditandoIntensivoId,
     diaIntensivoInicial, diasDelIntensivo, eliminarRecuperacionIntensivo, entrenadores,
     entrenadoresApoyoPorGrupoRecomendado, entrenadoresDisponiblesDiaIntensivo,
     entrenadoresPorGrupoRecomendado, error, esVistaMovilApp,
     enfocarElementoApp, estiloBadgePistaApp, estiloGrupoPorPistaApp,
     etiquetaPistaVisualApp, etiquetaSuperior, filtroIntensivos,
-    formDiaIntensivo, formGrupoIntensivo, formIntensivo, temporadaActivaCierre, formatearAlumnoListadoOperativo, formatearFecha, formatearObservaciones,
-    formularioCaja, generarMásDesdeAsistencias,
+    formDiaIntensivo, formGrupoIntensivo, temporadaActivaCierre, formatearAlumnoListadoOperativo, formatearFecha, formatearObservaciones,
+    generarMásDesdeAsistencias,
     generarTrabajoDiarioAutomaticoGrupo, gestionarAlumnosIntensivoId,
     gestionarAsistenciaIntensivoId, gestionarDiplomasIntensivoId, gestionarGruposIntensivoId,
     gestionarMásIntensivoId, gestionarPanelControlIntensivoId, gridFormulario,
@@ -74,7 +79,7 @@ export function PantallaIntensivos(ctx: any) {
     setAlumnoSeleccionadoIntensivoId, setBusquedaAlumnoIntensivo, setBusquedaIntensivos,
     setDestinoAlumnoRecomendado, setDiaEditandoIntensivoId,
     setEntrenadoresApoyoPorGrupoRecomendado, setEntrenadoresPorGrupoRecomendado,
-    setFiltroIntensivos, setMesIntensivos, setFormDiaIntensivo, setFormGrupoIntensivo, setFormIntensivo,
+    setFiltroIntensivos, setMesIntensivos, setFormDiaIntensivo, setFormGrupoIntensivo,
     setGestionarAlumnosIntensivoId, setGestionarDiplomasIntensivoId, setGestionarMásIntensivoId,
     setIntensivoCursoAbiertoId, setMostrarFormularioIntensivo,
     setMostrarPlantillaCuatroSesionesIntensivoId, setMostrarVolcadoIntensivoId,
@@ -107,37 +112,8 @@ export function PantallaIntensivos(ctx: any) {
     onVerAltas: ctx.irAAltasTestApp,
   };
 
-  function formatearAlumnoIntensivoVisible(valor: string | null | undefined) {
-    const partes = String(valor || '')
-      .split('·')
-      .map((parte) => parte.trim())
-      .filter(Boolean);
-
-    if (partes.length === 0) return '-';
-
-    const esPrefijoTest = (parte: string) =>
-      /^(ZZZS|TEST(?:\s+NUEVO)?|\[TEST[^\]]*\])$/i.test(parte);
-    const esNivel = (parte: string) =>
-      /^(?:Nivel\s*:?\s*)?(INICIACI[ÓO]N|DEBUT|A\+?|B\+?|C\+?|D\+?)$/i.test(parte);
-
-    let indiceNombre = 0;
-    if (partes.length > 1 && esPrefijoTest(partes[0]) && !esNivel(partes[1])) {
-      indiceNombre = 1;
-    }
-
-    const nombre = partes[indiceNombre]
-      .replace(/^\d+[.)-]?\s*/, '')
-      .trim();
-    const prefijo = indiceNombre === 1 ? `${partes[0]} · ` : '';
-    const nivelParte = partes.find((parte, indice) =>
-      indice !== indiceNombre && esNivel(parte)
-    );
-    const nivel = nivelParte
-      ? nivelParte.replace(/^Nivel\s*:?\s*/i, '').toUpperCase()
-      : '';
-
-    return `${prefijo}${nombre}${nivel ? ` · ${nivel}` : ''}`;
-  }
+  // El mismo verde que el resto de la pantalla.
+  const botonPrincipal: React.CSSProperties = { ...botonPrincipalApp, background: '#047857', borderColor: '#047857', boxShadow: 'none' };
 
   function tarjetaRecuperacionInteligente(registro: any, compacta = false) {
     const propuestas = recomendacionesDeRecuperacion(registro.recuperacion_id).slice(
@@ -205,7 +181,7 @@ export function PantallaIntensivos(ctx: any) {
         ) : propuestas.length > 0 ? (
           <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
             {!compacta && (
-              <strong>Propuestas seguras · mejor opción primero</strong>
+              <strong>Dónde puede recuperar, mejor opción primero</strong>
             )}
             {propuestas.map((propuesta: any) => (
               <div
@@ -248,7 +224,7 @@ export function PantallaIntensivos(ctx: any) {
                   {propuesta.nivel_grupo ? ` · Grupo ${propuesta.nivel_grupo}` : ''}
                 </p>
                 <p style={{ margin: '5px 0 0', color: '#475569' }}>
-                  {propuesta.total_alumnos}/{propuesta.capacidad_max} niños · {propuesta.plazas_libres} plaza(s) libre(s)
+                  {propuesta.total_alumnos}/{propuesta.capacidad_max} niños · {propuesta.plazas_libres === 1 ? '1 plaza libre' : `${propuesta.plazas_libres} plazas libres`}
                 </p>
                 {!compacta && (
                   <p style={{ margin: '5px 0 0', color: '#64748b' }}>
@@ -301,222 +277,80 @@ export function PantallaIntensivos(ctx: any) {
   }
 
 
+  const novedades = useNovedadesIntensivos();
+  const hoy = hoyMadridIso();
+  const estaCerrado = (curso: IntensivoApp) => /cerrado|finalizado|cancelado/i.test(String(curso.estado || ''));
+  // Con un curso abierto solo se ve ese, aunque sea de otro mes o no pase el filtro.
+  const cursoAbierto: IntensivoApp | undefined = intensivos.find((curso: IntensivoApp) => curso.intensivo_id === intensivoCursoAbiertoId);
+  const cursosVisibles: IntensivoApp[] = cursoAbierto ? [cursoAbierto] : ordenarCursos(intensivosFiltrados as IntensivoApp[], estaCerrado);
+  const masCercano = cursosVisibles.length === 0 && mesIntensivos && filtroIntensivos === 'todos' && !busquedaIntensivos ? cursoMasCercano(intensivos as IntensivoApp[], mesIntensivos) : null;
+  const ultimoDia = ctx.intensivoDias[ctx.intensivoDias.length - 1];
+
+  const crearCurso = (nombre: string, lugar: string): Promise<string> =>
+    ctx.ejecutarFuncionAuthJson('crear_intensivo_app', { p_temporada_nombre: '', p_nombre: nombre, p_lugar: lugar, p_estado: 'Abierto' });
+  const crearDia = (id: string, fecha: string, inicio: string, fin: string) =>
+    ctx.ejecutarFuncion('crear_dia_intensivo_app', { p_intensivo_id: id, p_fecha: fecha, p_hora_inicio: inicio, p_hora_fin: fin });
+
+  function abrirCurso(curso: IntensivoApp, panel: PanelCurso) {
+    setMostrarFormularioIntensivo(false);
+    cerrarPanelesIntensivo();
+    setIntensivoCursoAbiertoId(curso.intensivo_id);
+    abrirPanelIntensivo(curso, panel);
+    // Después del desplazamiento que hace el panel al abrirse: al entrar se ve el curso desde arriba.
+    enfocarElementoApp(`intensivo-curso-${curso.intensivo_id}`, { espera: 160, block: 'start' });
+  }
+
+  function volverALista() {
+    const id = intensivoCursoAbiertoId;
+    cerrarPanelesIntensivo();
+    setIntensivoCursoAbiertoId(null);
+    enfocarElementoApp(`intensivo-curso-${id}`, { espera: 60, block: 'center' });
+  }
+
   return (
-        <section>
-          <div
-            style={{
-              background: 'linear-gradient(135deg, #062d3f 0%, #083b4d 58%, #0b5d4f 100%)',
-              borderRadius: 18,
-              padding: esVistaMovilApp ? 16 : 20,
-              marginBottom: 16,
-              boxShadow: '0 14px 34px rgba(15,23,42,.14)',
-              color: '#fff',
-            }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                gap: 16,
-                justifyContent: 'space-between',
-                alignItems: 'flex-start',
-                flexWrap: 'wrap',
+        <section className="iv">
+          {!cursoAbierto && (
+            <CabeceraIntensivos
+              mes={mesIntensivos}
+              meses={opcionesMesIntensivos(mesIntensivos)}
+              ponerMes={setMesIntensivos}
+              filtro={filtroIntensivos}
+              ponerFiltro={setFiltroIntensivos}
+              busqueda={busquedaIntensivos}
+              ponerBusqueda={setBusquedaIntensivos}
+              creando={mostrarFormularioIntensivo}
+              alternarCrear={() => setMostrarFormularioIntensivo(!mostrarFormularioIntensivo)}
+              soloLectura={avisoNuevos.soloLectura}
+            />
+          )}
+          {!cursoAbierto && mostrarFormularioIntensivo && (
+            <NuevoCurso
+              temporada={temporadaActivaCierre || ''}
+              lugar={intensivoInicial().lugar}
+              horas={{
+                inicio: String(ultimoDia?.hora_inicio || diaIntensivoInicial().hora_inicio).slice(0, 5),
+                fin: String(ultimoDia?.hora_fin || diaIntensivoInicial().hora_fin).slice(0, 5),
               }}
-            >
-              <div style={{ minWidth: 220 }}>
-                <p style={{ ...etiquetaSuperior, color: '#86efac', margin: 0 }}>
-                  INTENSIVOS
-                </p>
-                <h2
-                  style={{
-                    margin: '5px 0 4px',
-                    color: '#fff',
-                    fontSize: esVistaMovilApp ? 24 : 30,
-                  }}
-                >
-                  Gestión de intensivos
-                </h2>
-                <p
-                  style={{
-                    margin: 0,
-                    color: '#cbd5e1',
-                    fontSize: 13,
-                    maxWidth: 720,
-                  }}
-                >
-                  Crea el curso, prepara los grupos base y gestiona cada jornada desde Días de entrenamiento.
-                </p>
-              </div>
-
-              <button
-                onClick={() =>
-                  setMostrarFormularioIntensivo(!mostrarFormularioIntensivo)
-                }
-                style={{
-                  ...botonPrincipal,
-                  background: '#16a34a',
-                  borderColor: '#16a34a',
-                  color: '#fff',
-                }}
-              >
-                {mostrarFormularioIntensivo
-                  ? 'Cerrar formulario'
-                  : '+ Crear intensivo'}
-              </button>
-            </div>
-
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: esVistaMovilApp
-                  ? '1fr'
-                  : 'minmax(280px, 320px) minmax(0, 1fr)',
-                gap: 10,
-                marginTop: 18,
+              crearCurso={crearCurso}
+              crearDia={crearDia}
+              alTerminar={async (id, primerDia) => {
+                setMostrarFormularioIntensivo(false);
+                setFiltroIntensivos('todos');
+                if (primerDia) setMesIntensivos(primerDia.slice(0, 7));
+                await cargarIntensivos();
+                cerrarPanelesIntensivo();
+                setIntensivoCursoAbiertoId(id);
               }}
-            >
-              <label
-                style={{
-                  display: 'grid',
-                  gap: 6,
-                  fontSize: 12,
-                  fontWeight: 900,
-                  color: '#cbd5e1',
-                }}
-              >
-                Mes
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'minmax(0, 1fr)',
-                    gap: 7,
-                  }}
-                >
-                  {/* Desplegable en vez de <input type="month">: Safari (app de Mac)
-                      no soporta type="month" y lo muestra como texto libre. */}
-                  <select
-                    value={mesIntensivos}
-                    onChange={(e) => setMesIntensivos(e.target.value)}
-                    style={{
-                      ...inputCampo,
-                      width: '100%',
-                      minWidth: 0,
-                      fontSize: 15,
-                      fontWeight: 800,
-                      background: '#fff',
-                      color: '#0f172a',
-                    }}
-                  >
-                    <option value="">Todos los meses</option>
-                    {opcionesMesIntensivos(mesIntensivos).map((opcion) => (
-                      <option key={opcion.valor} value={opcion.valor}>
-                        {opcion.etiqueta}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </label>
-
-              <label
-                style={{
-                  display: 'grid',
-                  gap: 6,
-                  fontSize: 12,
-                  fontWeight: 900,
-                  color: '#d9f4ef',
-                }}
-              >
-                Buscar
-                <input
-                  value={busquedaIntensivos}
-                  onChange={(e) => setBusquedaIntensivos(e.target.value)}
-                  placeholder="Nombre, temporada, estado o lugar…"
-                  style={{
-                    ...buscador,
-                    margin: 0,
-                    width: '100%',
-                    background: '#fff',
-                    color: '#0f172a',
-                  }}
-                />
-              </label>
-            </div>
-
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: esVistaMovilApp
-                  ? 'repeat(2, minmax(0, 1fr))'
-                  : 'repeat(5, minmax(0, max-content)) minmax(120px, 1fr)',
-                gap: 8,
-                marginTop: 12,
-                alignItems: 'center',
-              }}
-            >
-              {[
-                ['todos', 'Todos'],
-                ['activos', 'Abiertos'],
-                ['cerrados', 'Cerrados'],
-                ['sin_alumnos', 'Sin alumnos'],
-                ['proximos', 'Próximos'],
-              ].map(([valor, etiqueta]) => (
-                <button
-                  key={valor}
-                  type="button"
-                  onClick={() => setFiltroIntensivos(valor as any)}
-                  style={{
-                    ...botonMenu(filtroIntensivos === valor),
-                    width: '100%',
-                    minWidth: 0,
-                    whiteSpace: 'nowrap',
-                    background:
-                      filtroIntensivos === valor
-                        ? '#fff'
-                        : 'rgba(255,255,255,.08)',
-                    color:
-                      filtroIntensivos === valor ? '#0f172a' : '#e2e8f0',
-                    borderColor: 'rgba(255,255,255,.20)',
-                  }}
-                >
-                  {etiqueta}
-                </button>
-              ))}
-
-              <details
-                style={{
-                  color: '#dbeafe',
-                  fontSize: 12,
-                  alignSelf: 'center',
-                  justifySelf: esVistaMovilApp ? 'stretch' : 'end',
-                  minWidth: 0,
-                }}
-              >
-                <summary style={{ cursor: 'pointer', fontWeight: 900 }}>
-                  Ayuda rápida
-                </summary>
-                <p
-                  style={{
-                    margin: '8px 0 0',
-                    maxWidth: 620,
-                    lineHeight: 1.45,
-                    color: '#cbd5e1',
-                  }}
-                >
-                  Configuración → Alumnos → Grupos base → Días de entrenamiento → Revisión → Recuperaciones → Evaluación final.
-                </p>
-              </details>
-            </div>
-          </div>
-          <IntensivosSinCrear
+              alFallar={setError}
+            />
+          )}
+          {!cursoAbierto && <IntensivosSinCrear
             soloLectura={avisoNuevos.soloLectura}
             cursos={intensivos}
             dias={cargando ? [] : ctx.intensivoDias}
             lugar={intensivoInicial().lugar}
-            crearCurso={(nombre, lugar) =>
-              ctx.ejecutarFuncionAuthJson('crear_intensivo_app', { p_temporada_nombre: '', p_nombre: nombre, p_lugar: lugar, p_estado: 'Abierto' })
-            }
-            crearDia={(id, fecha, inicio, fin) =>
-              ctx.ejecutarFuncion('crear_dia_intensivo_app', { p_intensivo_id: id, p_fecha: fecha, p_hora_inicio: inicio, p_hora_fin: fin })
-            }
+            crearCurso={crearCurso}
+            crearDia={crearDia}
             anadirNino={(id, alumnoId) =>
               ejecutarFuncionConRespuesta('añadir_alumno_intensivo_app', { p_intensivo_id: id, p_alumno_id: alumnoId })
             }
@@ -525,119 +359,28 @@ export function PantallaIntensivos(ctx: any) {
               setMesIntensivos(primerDia.slice(0, 7));
               await cargarIntensivos();
             }}
-          />
-          <IntensivosNuevosAviso {...avisoNuevos} ocultarIntensivoId={gestionarAlumnosIntensivoId || undefined} />
+          />}
+          {/* Siempre puesto: es quien vuelve a leer AimHarder. Los cursos a la vista llevan su aviso en su tarjeta. */}
+          <IntensivosNuevosAviso {...avisoNuevos} ocultarIds={(cursoAbierto ? intensivos : cursosVisibles).map((curso: IntensivoApp) => curso.intensivo_id)} />
 
-          {mostrarFormularioIntensivo && (
-            <article style={{ ...tarjeta, border: '2px solid #111', marginBottom: 16 }}>
-              <h3 style={{ marginTop: 0 }}>Nuevo intensivo</h3>
+          {cargando && intensivos.length === 0 && <p className="iv-nota">Cargando intensivos…</p>}
 
-              <div style={gridFormulario}>
-                <div style={labelCampo}>
-                  Temporada
-                  <div
-                    style={{
-                      ...inputCampo,
-                      display: 'flex',
-                      alignItems: 'center',
-                      minHeight: 42,
-                      background: '#f8fafc',
-                      color: '#0f172a',
-                      fontWeight: 800,
-                    }}
-                  >
-                    {temporadaActivaCierre
-                      ? `${temporadaActivaCierre} · activa`
-                      : 'Temporada activa · automática'}
-                  </div>
-                  <small style={{ color: '#64748b', fontWeight: 500 }}>
-                    Los Intensivos siempre se crean dentro de la temporada activa.
-                  </small>
-                </div>
-
-                <label style={labelCampo}>
-                  Nombre del intensivo
-                  <input
-                    value={formIntensivo.nombre}
-                    onChange={(e) =>
-                      setFormIntensivo({ ...formIntensivo, nombre: e.target.value })
-                    }
-                    placeholder="Intensivo Navidad"
-                    style={inputCampo}
-                  />
-                </label>
-
-                <label style={labelCampo}>
-                  Lugar
-                  <input
-                    value={formIntensivo.lugar}
-                    onChange={(e) =>
-                      setFormIntensivo({ ...formIntensivo, lugar: e.target.value })
-                    }
-                    placeholder="Madrid SnowZone"
-                    style={inputCampo}
-                  />
-                </label>
-
-                <CampoSelect
-                  label="Estado"
-                  value={formIntensivo.estado}
-                  opciones={['Abierto', 'Pendiente de revisar diplomas', 'Cerrado']}
-                  onChange={(valor) =>
-                    setFormIntensivo({ ...formIntensivo, estado: valor })
-                  }
-                />
-              </div>
-
-              <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
-                <button onClick={crearIntensivoDesdeApp} style={botonPrincipal}>
-                  Guardar intensivo
+          {!cargando && cursosVisibles.length === 0 && (!error || intensivos.length > 0) && (
+            <article className="iv-caja iv-panel">
+              <h3 className="iv-titulo">{mesIntensivos ? `No hay cursos en ${nombreMes(mesIntensivos)}` : 'No hay cursos'}</h3>
+              {masCercano?.fecha_inicio ? (
+                <button type="button" className="iv-enlace" onClick={() => setMesIntensivos(String(masCercano.fecha_inicio).slice(0, 7))}>
+                  Ver {masCercano.intensivo}, en {nombreMes(String(masCercano.fecha_inicio).slice(0, 7))}
                 </button>
-                <button
-                  onClick={() => {
-                    setMostrarFormularioIntensivo(false);
-                    setFormIntensivo(intensivoInicial());
-                  }}
-                  style={botonSecundario}
-                >
-                  Cancelar
-                </button>
-              </div>
+              ) : (filtroIntensivos !== 'todos' || busquedaIntensivos) ? (
+                <button type="button" className="iv-enlace" onClick={() => { setFiltroIntensivos('todos'); setBusquedaIntensivos(''); }}>Quitar la búsqueda</button>
+              ) : null}
             </article>
           )}
 
-          {cargando && <p>Cargando intensivos...</p>}
-
-          {!cargando && intensivosFiltrados.length === 0 && !error && (
-            <article style={tarjeta}>
-              <h3 style={{ marginTop: 0 }}>Sin intensivos</h3>
-              <p style={{ marginBottom: 0 }}>
-                No hay intensivos que coincidan con el filtro actual. Puedes crear uno desde el botón “Crear intensivo”.
-              </p>
-            </article>
-          )}
-
-          <section style={{ display: 'grid', gap: 12 }}>
-            {intensivosFiltrados.map((intensivo) => {
-              const estado = String(intensivo.estado || '').toLowerCase();
-              const totalAlumnos = Number(intensivo.total_alumnos || 0);
-
-              const esActivo =
-                estado.includes('activo') ||
-                estado.includes('abierto') ||
-                estado.includes('en curso') ||
-                estado.includes('publicado');
-
-              const esCerrado =
-                estado.includes('cerrado') ||
-                estado.includes('finalizado') ||
-                estado.includes('cancelado');
-
-              const estadoVisual = esActivo
-                ? avisoCompleto
-                : esCerrado
-                  ? avisoNeutral
-                  : avisoPendiente;
+          <section className={cursoAbierto ? undefined : 'iv-lista'}>
+            {cursosVisibles.map((intensivo) => {
+              const esCerrado = estaCerrado(intensivo);
 
               const formularioDiaAbierto = diaActivoIntensivoId === intensivo.intensivo_id;
               const gestorAlumnosAbierto =
@@ -737,11 +480,6 @@ export function PantallaIntensivos(ctx: any) {
 
               const gestorGruposAbierto =
                 gestionarGruposIntensivoId === intensivo.intensivo_id;
-              const gruposBaseCursoIntensivo = diasIntensivo[0]
-                ? gruposNormalesDelDiaIntensivo(
-                    diasIntensivo[0].intensivo_dia_id
-                  ).length
-                : 0;
               // Ningún día tiene grupos todavía: toca crear los primeros, iguales en los 4 días.
               const modoPlantillaIntensivo = diasIntensivo.every(
                 (dia: IntensivoDiaApp) => gruposNormalesDelDiaIntensivo(dia.intensivo_dia_id).length === 0
@@ -761,611 +499,111 @@ export function PantallaIntensivos(ctx: any) {
               const diplomasPendientes = resumenFinal.filter(
                 (registro) => registro.estado_diploma !== 'Revisado'
               ).length;
-              const estadoRealIntensivo =
-                esCerrado
-                  ? '✓ Intensivo finalizado'
-                  : resumenFinal.length > 0
-                    ? diplomasPendientes === 0
-                      ? `✓ Evaluación completa · ${resumenFinal.length}/${resumenFinal.length}`
-                      : `${diplomasPendientes} evaluación${diplomasPendientes === 1 ? '' : 'es'} pendiente${diplomasPendientes === 1 ? '' : 's'}`
-                    : String(intensivo.estado || 'En preparación');
-              const gestorPanelControlAbierto =
-                gestionarPanelControlIntensivoId === intensivo.intensivo_id;
-              const panelControl = panelControlDelIntensivo(intensivo.intensivo_id);
-              const intensivoCursoAbierto = intensivoCursoAbiertoId === intensivo.intensivo_id;
+              const fechas = textoFechas(diasIntensivo);
+              const hora = textoHora(diasIntensivo);
+              const momento = momentoCurso(diasIntensivo, esCerrado, hoy);
+              const empezado = diasIntensivo.some((dia: IntensivoDiaApp) => dia.fecha.slice(0, 10) <= hoy);
+              const estadosDias = estadosDiasIntensivo(diasIntensivo, (diaId: string) => gruposNormalesDelDiaIntensivo(diaId), hoy);
+              const idsDias = new Set(diasIntensivo.map((dia: IntensivoDiaApp) => dia.intensivo_dia_id));
+              const paso = siguientePasoIntensivo({
+                estados: estadosDias,
+                alumnos: alumnosInscritosIntensivo.length,
+                recuperacionesPendientes: recuperacionesPendientesIntensivo,
+                evaluacionesPendientes: resumenFinal.length > 0 ? diplomasPendientes : 0,
+                hayPropuestaSinConfirmar: recomendacionesGrupoIntensivo.some(
+                  (r: { intensivo_dia_id: string }) => idsDias.has(r.intensivo_dia_id)
+                ),
+              });
+              const hacerPaso = (abrirPanel: (panel: PanelCurso) => void) => {
+                if (paso.tipo === 'abrir_dia') cursoIntensivoAgenda.abrirDia(paso.diaId);
+                else abrirPanel(panelDelPaso(paso.tipo));
+              };
+
+              if (!cursoAbierto) {
+                return (
+                  <TarjetaCurso
+                    key={intensivo.intensivo_id}
+                    id={`intensivo-curso-${intensivo.intensivo_id}`}
+                    nombre={intensivo.intensivo}
+                    fechas={fechas}
+                    hora={hora}
+                    momento={momento}
+                    ninos={alumnosInscritosIntensivo.length}
+                    estados={estadosDias}
+                    paso={esCerrado ? null : paso}
+                    abrir={() => abrirCurso(intensivo, esCerrado ? 'diplomas' : panelDelPaso(paso.tipo))}
+                    abrirDia={cursoIntensivoAgenda.abrirDia}
+                    verGrupos={() => abrirCurso(intensivo, 'grupos')}
+                    hacerPaso={() => hacerPaso((panel) => abrirCurso(intensivo, panel))}
+                  >
+                    <IntensivosNuevosAviso {...avisoNuevos} soloIntensivoId={intensivo.intensivo_id} enTarjeta />
+                  </TarjetaCurso>
+                );
+              }
+
+              const abierto: PanelCurso | '' = formularioDiaAbierto
+                ? 'dias'
+                : gestorAlumnosAbierto
+                  ? 'alumnos'
+                  : gestorGruposAbierto
+                    ? 'grupos'
+                    : gestorAsistenciaAbierto || gestorMásAbierto
+                      ? 'asistencia'
+                      : gestorDiplomasAbierto
+                        ? 'diplomas'
+                        : '';
+              const abrir = (panel: PanelCurso) => {
+                if (abierto !== panel) abrirPanelIntensivo(intensivo, panel);
+              };
+              const porAtender =
+                (novedades.nuevos.find((n) => n.intensivoId === intensivo.intensivo_id)?.nuevos.length || 0) +
+                novedades.cancelados.filter((c) => c.intensivoId === intensivo.intensivo_id).length;
+              const apartados: Apartado[] = [
+                { panel: 'alumnos', titulo: 'Niños', aviso: porAtender },
+                { panel: 'grupos', titulo: 'Grupos', hecho: estadosDias.length > 0 && estadosDias.every((e) => e.estado === 'hecho' || e.estado === 'publicado') },
+                { panel: 'asistencia', titulo: 'Faltas', aviso: recuperacionesPendientesIntensivo },
+                { panel: 'diplomas', titulo: 'Cierre', hecho: esCerrado },
+              ];
 
               return (
-                <article
-                  id={`intensivo-curso-${intensivo.intensivo_id}`}
-                  key={intensivo.intensivo_id}
-                  style={{
-                    ...tarjetaIntensivoCurso,
-                    width: '100%',
-                    maxWidth: '100%',
-                    minWidth: 0,
-                    boxSizing: 'border-box',
-                    overflow: 'hidden',
-                  }}
-                >
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      gap: 14,
-                      flexWrap: 'wrap',
-                      alignItems: 'center',
-                    }}
-                  >
-                    <div style={{ flex: '1 1 420px' }}>
-                      <p style={{ ...etiquetaSuperior, color: '#c2410c' }}>CURSO INTENSIVO</p>
-                      <h3 style={{ margin: '2px 0 8px' }}>{intensivo.intensivo}</h3>
-                      <p style={{ margin: 0, color: '#475569' }}>
-                        {intensivo.temporada} · {intensivo.lugar} · {intensivo.fecha_inicio ? formatearFecha(intensivo.fecha_inicio) : '-'} → {intensivo.fecha_fin ? formatearFecha(intensivo.fecha_fin) : '-'}
-                      </p>
-                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
-                        <span style={chipResumenCursoIntensivo}><strong>{totalAlumnos}</strong> alumnos</span>
-                        <span style={chipResumenCursoIntensivo}><strong>{diasIntensivo.length}/4</strong> días</span>
-                        <span style={chipResumenCursoIntensivo}><strong>{gruposBaseCursoIntensivo}</strong> grupos base</span>
-                        <span
-                          style={{
-                            ...chipResumenCursoIntensivo,
-                            ...(resumenFinal.length > 0 && diplomasPendientes === 0
-                              ? { background: '#ecfdf5', borderColor: '#bbf7d0', color: '#166534' }
-                              : diplomasPendientes > 0
-                                ? { background: '#fff7ed', borderColor: '#fed7aa', color: '#9a3412' }
-                                : {}),
-                          }}
-                        >
-                          <strong>{estadoRealIntensivo}</strong>
-                        </span>
-                      </div>
-                    </div>
-
-                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const abrir =
-                            intensivoCursoAbiertoId !== intensivo.intensivo_id;
-                          cerrarPanelesIntensivo();
-                          setIntensivoCursoAbiertoId(
-                            abrir ? intensivo.intensivo_id : null
-                          );
-
-                          if (abrir) {
-                            enfocarElementoApp(
-                              `intensivo-opciones-${intensivo.intensivo_id}`,
-                              { espera: 100, block: 'start' }
-                            );
-                          }
-                        }}
-                        style={intensivoCursoAbierto ? botonSecundario : botonPrincipal}
-                      >
-                        {intensivoCursoAbierto ? 'Ocultar gestión' : 'Gestionar intensivo'}
-                      </button>
-                      {/* 03/12: lo poco frecuente va en «Más opciones» para no llenar la cabecera de botones. */}
-                      <details style={{ position: 'relative' }}>
-                        <summary style={{ ...botonSecundario, listStyle: 'none', cursor: 'pointer' }}>Más opciones ⋯</summary>
-                        <div
-                          style={{
-                            position: 'absolute',
-                            right: 0,
-                            top: 'calc(100% + 6px)',
-                            zIndex: 20,
-                            background: '#fff',
-                            border: '1px solid #e2e8f0',
-                            borderRadius: 12,
-                            padding: 8,
-                            boxShadow: '0 10px 30px rgba(15,23,42,.15)',
-                            minWidth: 200,
-                          }}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => borrarIntensivoCompleto(intensivo)}
-                            style={{ ...botonPeligro, width: '100%' }}
-                          >
-                            Eliminar intensivo
-                          </button>
-                        </div>
-                      </details>
-                    </div>
-                  </div>
-
-                  {intensivoCursoAbierto && (
-                    <>
-
-                  <div
-                    style={{
-                      display: 'grid',
-                      gap: 10,
-                      marginTop: 14,
-                      width: '100%',
-                      minWidth: 0,
-                    }}
-                  >
-                    {(() => {
-                      // 29/10: franja con los días + «Siguiente paso» + 3 bloques
-                      // (antes: 4 tarjetas de números y 6 pestañas).
-                      const estadosDias = estadosDiasIntensivo(
-                        diasIntensivo,
-                        (diaId: string) => gruposNormalesDelDiaIntensivo(diaId)
-                      );
-                      const idsDias = new Set(diasIntensivo.map((dia: IntensivoDiaApp) => dia.intensivo_dia_id));
-                      const paso = siguientePasoIntensivo({
-                        estados: estadosDias,
-                        alumnos: alumnosInscritosIntensivo.length,
-                        recuperacionesPendientes: recuperacionesPendientesIntensivo,
-                        evaluacionesPendientes: resumenFinal.length > 0 ? diplomasPendientes : 0,
-                        hayPropuestaSinConfirmar: recomendacionesGrupoIntensivo.some(
-                          (r: { intensivo_dia_id: string }) => idsDias.has(r.intensivo_dia_id)
-                        ),
-                      });
-                      type PanelIntensivo = 'dias' | 'alumnos' | 'grupos' | 'asistencia' | 'diplomas';
-                      const abierto: Record<PanelIntensivo, boolean> = {
-                        dias: formularioDiaAbierto,
-                        alumnos: gestorAlumnosAbierto,
-                        grupos: gestorGruposAbierto,
-                        asistencia: gestorAsistenciaAbierto,
-                        diplomas: gestorDiplomasAbierto,
-                      };
-                      const abrir = (panel: PanelIntensivo) => {
-                        if (!abierto[panel]) abrirPanelIntensivo(intensivo, panel);
-                      };
-                      const bloque = formularioDiaAbierto || gestorAlumnosAbierto
-                        ? 'preparar'
-                        : gestorGruposAbierto
-                          ? 'dias'
-                          : gestorAsistenciaAbierto || gestorDiplomasAbierto || gestorMásAbierto
-                            ? 'seguimiento'
-                            : '';
-                      const colorDia: Record<string, { borde: string; fondo: string; texto: string }> = {
-                        sin_grupos: { borde: '#fdba74', fondo: '#fff7ed', texto: '#9a3412' },
-                        borrador: { borde: '#fcd34d', fondo: '#fffbeb', texto: '#92400e' },
-                        publicado: { borde: '#86efac', fondo: '#f0fdf4', texto: '#166534' },
-                        hecho: { borde: '#e2e8f0', fondo: '#f8fafc', texto: '#64748b' },
-                      };
-                      const accionPaso = () => {
-                        if (paso.tipo === 'configurar') abrir('dias');
-                        else if (paso.tipo === 'alumnos') abrir('alumnos');
-                        else if (paso.tipo === 'crear_grupos') abrir('grupos');
-                        else if (paso.tipo === 'abrir_dia') {
-                          const dia = diasIntensivo.find((d: IntensivoDiaApp) => d.intensivo_dia_id === paso.diaId);
-                          if (dia) void abrirIntensivoDiaEnEntrenamientosApp(dia);
-                        } else if (paso.tipo === 'recuperaciones') abrir('asistencia');
-                        else if (paso.tipo === 'evaluacion') abrir('diplomas');
-                      };
-                      const subBoton = (activo: boolean) => ({
-                        ...botonPasoIntensivo(activo),
-                        padding: '6px 12px',
-                        fontSize: 13,
-                      });
-
-                      return (
-                        <>
-                          {estadosDias.length > 0 && (
-                            <div
-                              className="intensivo-dias-franja"
-                              style={{
-                                display: 'grid',
-                                gridTemplateColumns: esVistaMovilApp
-                                  ? 'repeat(2, minmax(0, 1fr))'
-                                  : `repeat(${Math.min(estadosDias.length, 4)}, minmax(0, 1fr))`,
-                                gap: 8,
-                              }}
-                            >
-                              {estadosDias.map((e) => {
-                                const c = colorDia[e.estado];
-                                return (
-                                  <button
-                                    key={e.diaId}
-                                    type="button"
-                                    onClick={() => (e.estado === 'sin_grupos' ? abrir('grupos') : cursoIntensivoAgenda.abrirDia(e.diaId))}
-                                    style={{
-                                      display: 'grid',
-                                      gap: 2,
-                                      minWidth: 0,
-                                      padding: '9px 11px',
-                                      borderRadius: 14,
-                                      border: `1px solid ${c.borde}`,
-                                      background: c.fondo,
-                                      textAlign: 'left',
-                                      cursor: 'pointer',
-                                      fontFamily: 'inherit',
-                                    }}
-                                  >
-                                    <strong style={{ color: '#0f172a', fontSize: 14 }}>
-                                      Día {e.numero} · {formatearFecha(e.fecha)}
-                                    </strong>
-                                    <span style={{ color: c.texto, fontSize: 12, fontWeight: 850, overflowWrap: 'anywhere' }}>
-                                      {e.texto}
-                                    </span>
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          )}
-
-                          {/* Con la propuesta delante, su botón ya está debajo de los grupos. */}
-                          {!(gestorGruposAbierto && modoPlantillaIntensivo && paso.tipo === 'crear_grupos') && (
-                          <div
-                            style={{
-                              display: 'flex',
-                              gap: 10,
-                              flexWrap: 'wrap',
-                              alignItems: 'center',
-                              justifyContent: 'space-between',
-                              padding: '10px 12px',
-                              borderRadius: 14,
-                              border: `1px solid ${paso.tipo === 'al_dia' ? '#bbf7d0' : '#bfdbfe'}`,
-                              background: paso.tipo === 'al_dia' ? '#f0fdf4' : '#eff6ff',
-                            }}
-                          >
-                            <div style={{ minWidth: 0, flex: '1 1 260px' }}>
-                              <span style={{ color: '#64748b', fontSize: 11, fontWeight: 900, letterSpacing: '.04em' }}>
-                                SIGUIENTE PASO
-                              </span>
-                              <div style={{ color: '#0f172a', fontWeight: 850, fontSize: 14, overflowWrap: 'anywhere' }}>
-                                {paso.texto}
-                              </div>
-                            </div>
-                            {paso.boton && (
-                              <button
-                                type="button"
-                                onClick={accionPaso}
-                                style={{ ...botonPrincipal, width: esVistaMovilApp ? '100%' : 'auto' }}
-                              >
-                                {paso.boton} →
-                              </button>
-                            )}
-                          </div>
-                          )}
-
-                          {/* 03/12 (Jose: «muchos botones desorganizados»): el intensivo en 4 pasos con su
-                              estado. Solo se ve lo del paso abierto. Antes: 3 pestañas + subpestañas + chips. */}
-                          {(() => {
-                            const total = estadosDias.length;
-                            const hechos = estadosDias.filter((e) => e.estado === 'hecho').length;
-                            const listos = estadosDias.filter((e) => e.estado === 'hecho' || e.estado === 'publicado').length;
-                            const revisados = Math.max(resumenFinal.length - diplomasPendientes, 0);
-                            const pasoActivo =
-                              bloque === 'preparar' ? 1 : bloque === 'dias' ? 2 : gestorDiplomasAbierto ? 4 : bloque === 'seguimiento' ? 3 : 0;
-                            const pasos = [
-                              {
-                                n: 1,
-                                titulo: 'Alumnos',
-                                texto: `${alumnosInscritosIntensivo.length} inscritos · ${diasIntensivo.length} días`,
-                                ok: alumnosInscritosIntensivo.length > 0 && diasIntensivo.length > 0,
-                                aviso: false,
-                                ir: () => (pasoActivo === 1 ? cerrarPanelesIntensivo() : abrir('alumnos')),
-                              },
-                              {
-                                n: 2,
-                                titulo: 'Días y grupos',
-                                texto: total ? `${hechos} de ${total} días hechos` : 'Sin días',
-                                ok: total > 0 && listos === total,
-                                aviso: false,
-                                ir: () => (pasoActivo === 2 ? cerrarPanelesIntensivo() : abrir('grupos')),
-                              },
-                              {
-                                n: 3,
-                                titulo: 'Durante el intensivo',
-                                texto:
-                                  recuperacionesPendientesIntensivo > 0
-                                    ? `${recuperacionesPendientesIntensivo} falta${recuperacionesPendientesIntensivo === 1 ? '' : 's'} por recuperar`
-                                    : 'Faltas al día',
-                                ok: recuperacionesPendientesIntensivo === 0 && hechos > 0,
-                                aviso: recuperacionesPendientesIntensivo > 0,
-                                ir: () => (pasoActivo === 3 ? cerrarPanelesIntensivo() : abrir('asistencia')),
-                              },
-                              {
-                                n: 4,
-                                titulo: 'Cierre',
-                                texto: resumenFinal.length ? `Niveles ${revisados}/${resumenFinal.length} · informes` : 'Al terminar los días',
-                                ok: esCerrado,
-                                aviso: false,
-                                ir: () => (pasoActivo === 4 ? cerrarPanelesIntensivo() : abrir('diplomas')),
-                              },
-                            ];
-                            return (
-                              <div
-                                id={`intensivo-opciones-${intensivo.intensivo_id}`}
-                                style={{
-                                  scrollMarginTop: 16,
-                                  display: 'grid',
-                                  gridTemplateColumns: esVistaMovilApp ? 'repeat(2, minmax(0, 1fr))' : 'repeat(4, minmax(0, 1fr))',
-                                  gap: 8,
-                                  width: '100%',
-                                  minWidth: 0,
-                                }}
-                              >
-                                {pasos.map((p) => {
-                                  const activo = pasoActivo === p.n;
-                                  return (
-                                    <button
-                                      key={p.n}
-                                      type="button"
-                                      onClick={p.ir}
-                                      aria-pressed={activo}
-                                      style={{
-                                        display: 'grid',
-                                        gap: 4,
-                                        minWidth: 0,
-                                        padding: '12px 14px',
-                                        borderRadius: 14,
-                                        border: `1.5px solid ${activo ? '#0f172a' : p.aviso ? '#fdba74' : '#e2e8f0'}`,
-                                        background: activo ? '#0f172a' : '#fff',
-                                        color: activo ? '#fff' : '#0f172a',
-                                        textAlign: 'left',
-                                        cursor: 'pointer',
-                                        fontFamily: 'inherit',
-                                      }}
-                                    >
-                                      <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 850, fontSize: 15 }}>
-                                        <span
-                                          style={{
-                                            width: 24,
-                                            height: 24,
-                                            flex: 'none',
-                                            borderRadius: 999,
-                                            display: 'inline-flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'center',
-                                            fontSize: 12,
-                                            fontWeight: 900,
-                                            background: activo ? '#fff' : p.ok ? '#dcfce7' : p.aviso ? '#fff7ed' : '#f1f5f9',
-                                            color: activo ? '#0f172a' : p.ok ? '#166534' : p.aviso ? '#9a3412' : '#475569',
-                                          }}
-                                        >
-                                          {p.ok && !activo ? '✓' : p.n}
-                                        </span>
-                                        {p.titulo}
-                                      </span>
-                                      <span
-                                        style={{
-                                          fontSize: 12,
-                                          fontWeight: 700,
-                                          color: activo ? '#cbd5e1' : p.aviso ? '#9a3412' : '#64748b',
-                                          overflowWrap: 'anywhere',
-                                        }}
-                                      >
-                                        {p.texto}
-                                      </span>
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            );
-                          })()}
-
-                          {bloque === 'preparar' && (
-                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                              <button type="button" onClick={() => abrir('alumnos')} style={subBoton(gestorAlumnosAbierto)}>
-                                Alumnos ({alumnosInscritosIntensivo.length})
-                              </button>
-                              <button type="button" onClick={() => abrir('dias')} style={subBoton(formularioDiaAbierto)}>
-                                Fechas ({diasIntensivo.length}/4)
-                              </button>
-                            </div>
-                          )}
-
-                          {/* 20/11 (Jose): añadir niños también desde «Días y grupos» (antes solo en Preparar → Alumnos). */}
-                          {bloque === 'dias' && (
-                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  abrir('alumnos');
-                                  setMostrarVolcadoIntensivoId(intensivo.intensivo_id);
-                                }}
-                                style={subBoton(false)}
-                              >
-                                + Añadir niños ({alumnosInscritosIntensivo.length} inscritos)
-                              </button>
-                            </div>
-                          )}
-
-                          {bloque === 'seguimiento' && !gestorDiplomasAbierto && (
-                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                              <button type="button" onClick={() => abrir('asistencia')} style={subBoton(gestorAsistenciaAbierto || gestorMásAbierto)}>
-                                Faltas y recuperaciones{recuperacionesPendientesIntensivo > 0 ? ` (${recuperacionesPendientesIntensivo})` : ''}
-                              </button>
-                            </div>
-                          )}
-                        </>
-                      );
-                    })()}
-
-                    {/* 03/12: los avisos de recuperaciones y evaluación ya están en las tarjetas de los 4 pasos. */}
-                    {/* 12/11: el «Resumen del intensivo» repetía los días de arriba; se quita. */}
-                  </div>
-
-                  {gestorPanelControlAbierto && (
-                    <div
-                      id={`intensivo-panel-activo-${intensivo.intensivo_id}`}
-                      style={{
-                        ...formularioCaja,
-                        scrollMarginTop: 16,
-                        width: '100%',
-                        maxWidth: '100%',
-                        minWidth: 0,
-                        boxSizing: 'border-box',
-                        overflow: 'hidden',
-                      }}
-                    >
-                      <h4 style={{ marginTop: 0 }}>
-                        Mapa operativo por días · {intensivo.intensivo}
-                      </h4>
-
-                      <div style={gridFormulario}>
-                        <div style={miniTarjetaBlanca}>
-                          <strong>{alumnosInscritosIntensivo.length}</strong>
-                          <p style={{ margin: '6px 0 0' }}>alumnos inscritos</p>
-                        </div>
-
-                        <div style={miniTarjetaBlanca}>
-                          <strong>{diasIntensivo.length}</strong>
-                          <p style={{ margin: '6px 0 0' }}>días creados</p>
-                        </div>
-
-                        <div style={miniTarjetaBlanca}>
-                          <strong>{gruposBaseCursoIntensivo}</strong>
-                          <p style={{ margin: '6px 0 0' }}>grupos base</p>
-                        </div>
-
-                        <div style={miniTarjetaBlanca}>
-                          <strong>{diplomasPendientes}</strong>
-                          <p style={{ margin: '6px 0 0' }}>evaluaciones pendientes</p>
-                        </div>
-                      </div>
-
-                      {diasIntensivo.length === 0 && (
-                        <div style={avisoPendiente}>
-                          Todavía no has creado días para este intensivo. Entra en “1 · Configuración”.
-                        </div>
-                      )}
-
-                      <div style={{ display: 'grid', gap: 14, marginTop: 14 }}>
-                        {diasIntensivo.map((dia) => {
-                          const gruposDelDiaMapa = gruposNormalesDelDiaIntensivo(
-                            dia.intensivo_dia_id
-                          );
-                          const alumnosColocadosDia = gruposDelDiaMapa.reduce(
-                            (total, grupo) => total + (grupo.total_alumnos || 0),
-                            0
-                          );
-                          const alumnosSinGrupoDia = Math.max(
-                            alumnosInscritosIntensivo.length - alumnosColocadosDia,
-                            0
-                          );
-
-                          return (
-                            <div key={dia.intensivo_dia_id} style={miniTarjetaBlanca}>
-                              <div
-                                style={{
-                                  display: 'flex',
-                                  justifyContent: 'space-between',
-                                  gap: 10,
-                                  flexWrap: 'wrap',
-                                  alignItems: 'flex-start',
-                                }}
-                              >
-                                <div>
-                                  <h4 style={{ margin: '0 0 6px' }}>
-                                    Día {dia.numero_dia} · {formatearFecha(dia.fecha)}
-                                  </h4>
-                                  <p style={{ margin: 0 }}>
-                                    {dia.hora_inicio.slice(0, 5)}–{dia.hora_fin.slice(0, 5)}
-                                  </p>
-                                </div>
-
-                                <div style={{ textAlign: 'right' }}>
-                                  <strong>{gruposDelDiaMapa.length} grupos</strong>
-                                  <p style={{ margin: '6px 0 0' }}>
-                                    {alumnosColocadosDia}/{alumnosInscritosIntensivo.length} alumnos colocados
-                                  </p>
-                                </div>
-                              </div>
-
-                              {gruposDelDiaMapa.length === 0 && (
-                                <div style={{ ...avisoPendiente, marginTop: 10 }}>
-                                  Día sin grupos creados. Entra en “3 · Grupos por día”, elige este día y genera la propuesta.
-                                </div>
-                              )}
-
-                              {gruposDelDiaMapa.length > 0 && alumnosSinGrupoDia > 0 && (
-                                <div style={{ ...avisoPendiente, marginTop: 10 }}>
-                                  Quedan {alumnosSinGrupoDia} alumnos inscritos sin meter en grupos este día.
-                                </div>
-                              )}
-
-                              <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
-                                {gruposDelDiaMapa.map((grupo, indiceGrupoIntensivoDia) => (
-                                  <div
-                                    key={grupo.grupo_id || `${dia.intensivo_dia_id}-${grupo.nombre_grupo}`}
-                                    style={estiloGrupoPorPistaApp(grupo)}
-                                  >
-                                    <div
-                                      style={{
-                                        display: 'flex',
-                                        justifyContent: 'space-between',
-                                        gap: 10,
-                                        flexWrap: 'wrap',
-                                      }}
-                                    >
-                                      <div>
-                                        <strong>{nombreGrupoVisualApp(grupo, indiceGrupoIntensivoDia)}</strong>
-                                        <p style={{ margin: '4px 0 0' }}>
-                                          <span style={estiloBadgePistaApp(grupo.pista)}>{etiquetaPistaVisualApp(grupo.pista)}</span> · Punto {grupo.punto_encuentro || '-'}
-                                        </p>
-                                      </div>
-
-                                      <div style={{ textAlign: 'right' }}>
-                                        <strong>{grupo.entrenador || 'Sin entrenador'}</strong>
-                                        <p style={{ margin: '4px 0 0' }}>
-                                          {grupo.publicado ? 'Publicado' : 'Borrador'} · {grupo.total_alumnos || 0} alumnos
-                                        </p>
-                                      </div>
-                                    </div>
-
-                                    {grupo.alumnos_lista ? (
-                                      <ol style={{ margin: '8px 0 0 20px', padding: 0 }}>
-                                        {grupo.alumnos_lista.split(' || ').map((alumnoGrupo, indiceAlumnoGrupo) => (
-                                          <li key={`${grupo.grupo_id}-mapa-${indiceAlumnoGrupo}`}>
-                                            {formatearAlumnoIntensivoVisible(alumnoGrupo)}
-                                          </li>
-                                        ))}
-                                      </ol>
-                                    ) : (
-                                      <div style={{ ...avisoNeutral, marginTop: 8 }}>
-                                        No hay listado de niños cargado en este grupo.
-                                      </div>
-                                    )}
-
-                                    {grupo.observaciones_importantes && (
-                                      <div style={{ ...avisoNeutral, marginTop: 8 }}>
-                                        <strong>Observaciones:</strong> {formatearObservaciones(grupo.observaciones_importantes)}
-                                      </div>
-                                    )}
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
+                <article key={intensivo.intensivo_id} id={`intensivo-curso-${intensivo.intensivo_id}`} className="iv-curso">
+                  <AbrirApartado
+                    abierto={Boolean(abierto)}
+                    abrir={() => abrir(esCerrado ? 'diplomas' : panelDelPaso(paso.tipo))}
+                    volver={volverALista}
+                  />
+                  <CabeceraCurso
+                    nombre={intensivo.intensivo}
+                    fechas={fechas}
+                    hora={hora}
+                    lugar={intensivo.lugar}
+                    momento={momento}
+                    ninos={alumnosInscritosIntensivo.length}
+                    estados={estadosDias}
+                    volver={() => { tomarIrANovedades(); volverALista(); }}
+                    abrirDia={cursoIntensivoAgenda.abrirDia}
+                    verGrupos={() => abrir('grupos')}
+                    cambiarFechas={() => abrir('dias')}
+                    eliminar={() => void borrarIntensivoCompleto(intensivo)}
+                    soloLectura={avisoNuevos.soloLectura}
+                  />
+                  <div className="iv-caja iv-panel">
+                    {/* Si lo siguiente se hace en el apartado que ya está abierto, no se repite. */}
+                    {!esCerrado && (paso.tipo === 'abrir_dia' || paso.tipo === 'al_dia' || panelDelPaso(paso.tipo) !== abierto) && (
+                      <LoSiguiente paso={paso} hacer={() => hacerPaso(abrir)} />
+                    )}
+                    {/* El identificador va aquí para que, al cambiar de apartado, los botones sigan a la vista. */}
+                    <ApartadosCurso id={`intensivo-panel-activo-${intensivo.intensivo_id}`} apartados={apartados} abierto={abierto} abrir={abrir} />
 
                   {formularioDiaAbierto && (
-                    <div
-                      id={`intensivo-panel-activo-${intensivo.intensivo_id}`}
-                      style={{
-                        ...formularioCaja,
-                        scrollMarginTop: 16,
-                        width: '100%',
-                        maxWidth: '100%',
-                        minWidth: 0,
-                        boxSizing: 'border-box',
-                        overflow: 'hidden',
-                      }}
-                    >
-                      <h4 style={{ marginTop: 0 }}>
-                        1 · Configuración y días · {intensivo.intensivo}
-                      </h4>
+                    <div className="iv-panel">
+                      <h3 className="iv-titulo">Fechas del curso</h3>
+                      <p className="iv-nota">Temporada {intensivo.temporada}</p>
 
-                      <details style={ayudaDesplegableCompacta}>
-                        <summary>Ayuda rápida</summary>
-                        <div style={{ marginTop: 8, color: '#475569' }}>
-                          Aquí se crean, editan y borran los días del intensivo. Lo habitual son 4 sesiones: 4 días seguidos, 2 fines de semana, 4 sábados o 4 domingos.
-                        </div>
-                      </details>
-
-                      <article style={{ ...miniTarjetaBlanca, marginTop: 12 }}>
+                      {diasIntensivo.length < 4 && <article style={miniTarjetaBlanca}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
                           <div>
-                            <h4 style={{ margin: '0 0 6px' }}>Crear 4 sesiones rápido</h4>
-
+                            <h4 style={{ margin: 0 }}>Crear los 4 días de una vez</h4>
                           </div>
                           <button
                             onClick={() => {
@@ -1376,7 +614,7 @@ export function PantallaIntensivos(ctx: any) {
                             }}
                             style={botonPrincipal}
                           >
-                            {mostrarPlantillaCuatroSesionesIntensivoId === intensivo.intensivo_id ? 'Cerrar 4 sesiones' : 'Generar 4 sesiones'}
+                            {mostrarPlantillaCuatroSesionesIntensivoId === intensivo.intensivo_id ? 'Cerrar' : 'Elegir fechas'}
                           </button>
                         </div>
 
@@ -1401,7 +639,7 @@ export function PantallaIntensivos(ctx: any) {
                               </label>
 
                               <label style={labelCampo}>
-                                Primera sesión
+                                Primer día
                                 <input
                                   type="date"
                                   value={plantillaCuatroSesionesIntensivo.fechaInicio}
@@ -1442,11 +680,11 @@ export function PantallaIntensivos(ctx: any) {
 
                             {plantillaCuatroSesionesIntensivo.fechaInicio && (
                               <div style={{ ...avisoNeutral, marginTop: 10 }}>
-                                <strong>Se crearán estas 4 sesiones:</strong>
+                                <strong>Se crearán estos 4 días:</strong>
                                 <ol style={{ margin: '8px 0 0 20px', padding: 0 }}>
                                   {calcularFechasCuatroSesionesIntensivo(plantillaCuatroSesionesIntensivo.fechaInicio, plantillaCuatroSesionesIntensivo.tipo).map((fecha, indice) => (
                                     <li key={`${intensivo.intensivo_id}-previa-${fecha}`}>
-                                      Sesión {indice + 1}: {formatearFecha(fecha)} · {plantillaCuatroSesionesIntensivo.horaInicio}-{plantillaCuatroSesionesIntensivo.horaFin}
+                                      Día {indice + 1}: {formatearFecha(fecha)} · {plantillaCuatroSesionesIntensivo.horaInicio}-{plantillaCuatroSesionesIntensivo.horaFin}
                                     </li>
                                   ))}
                                 </ol>
@@ -1457,23 +695,11 @@ export function PantallaIntensivos(ctx: any) {
                               onClick={() => crearCuatroSesionesIntensivo(intensivo)}
                               style={{ ...botonPrincipal, marginTop: 12 }}
                             >
-                              Crear estas 4 sesiones
+                              Crear estos 4 días
                             </button>
                           </div>
                         )}
-                      </article>
-
-                      <div style={{ ...avisoNeutral, marginBottom: 12 }}>
-                        Los días se numeran siempre por orden cronológico. Si cambias una fecha, Día 1/2/3/4 se renumera automáticamente y la sesión de Días de entrenamiento conserva sus grupos e histórico.
-                      </div>
-
-                      <h4>Días creados</h4>
-
-                      {diasIntensivo.length === 0 && (
-                        <div style={avisoPendiente}>
-                          Todavía no hay días creados. Añade el primer día abajo.
-                        </div>
-                      )}
+                      </article>}
 
                       <div style={{ display: 'grid', gap: 10 }}>
                         {diasIntensivo.map((dia) => {
@@ -1501,13 +727,14 @@ export function PantallaIntensivos(ctx: any) {
                                 {dia.hora_inicio.slice(0, 5)}–{dia.hora_fin.slice(0, 5)}
                               </p>
                               <p style={{ margin: '6px 0' }}>
-                                <strong>Estado:</strong>{' '}
-                                {gruposDia.length > 0 ? 'preparado' : 'sin grupos'} ·{' '}
-                                <strong>Grupos:</strong> {gruposDia.length}
+                                {gruposDia.length === 0 ? 'Sin grupos' : gruposDia.length === 1 ? '1 grupo' : `${gruposDia.length} grupos`}
                               </p>
                               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                                 <button
-                                  onClick={() => prepararEdicionDiaIntensivo(dia)}
+                                  onClick={() => {
+                                    prepararEdicionDiaIntensivo(dia);
+                                    enfocarElementoApp('intensivo-editar-dia', { espera: 60, block: 'start' });
+                                  }}
                                   style={botonSecundario}
                                 >
                                   Editar día
@@ -1524,7 +751,7 @@ export function PantallaIntensivos(ctx: any) {
                         })}
                       </div>
 
-                      <h4>{diaEditandoActual ? 'Editar día' : 'Añadir nuevo día'}</h4>
+                      <h3 id="intensivo-editar-dia" className="iv-titulo" style={{ scrollMarginTop: 90 }}>{diaEditandoActual ? `Cambiar el día ${diaEditandoActual.numero_dia}` : 'Añadir un día suelto'}</h3>
 
                       <div style={gridFormulario}>
                         <label style={labelCampo}>
@@ -1597,50 +824,64 @@ export function PantallaIntensivos(ctx: any) {
                           }}
                           style={botonSecundario}
                         >
-                          Limpiar formulario
+                          {diaEditandoActual ? 'Cancelar' : 'Limpiar'}
                         </button>
                       </div>
+                      <p className="iv-nota">Los días se ordenan solos por fecha. Si cambias una, conserva sus grupos y sus reportes.</p>
                     </div>
                   )}
 
                   {gestorAlumnosAbierto && (
-                    <div
-                      id={`intensivo-panel-activo-${intensivo.intensivo_id}`}
-                      style={{
-                        ...formularioCaja,
-                        scrollMarginTop: 16,
-                        width: '100%',
-                        maxWidth: '100%',
-                        minWidth: 0,
-                        boxSizing: 'border-box',
-                        overflow: 'hidden',
-                      }}
-                    >
-                      <div
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          gap: 10,
-                          flexWrap: 'wrap',
-                          alignItems: 'center',
-                          marginBottom: 12,
-                        }}
-                      >
-                        <div>
-                          <h4 style={{ margin: 0 }}>
-                            Fichas · {intensivo.intensivo}
-                          </h4>
-                          <p style={{ margin: '4px 0 0', color: '#64748b' }}>
-                            {alumnosInscritosIntensivo.length} alumnos inscritos ·{' '}
-                            {recuperacionesPendientesIntensivo} pendientes de recuperar
-                          </p>
-                        </div>
-                      </div>
-
+                    <div className="iv-panel">
                       <IntensivosNuevosAviso {...avisoNuevos} soloIntensivoId={intensivo.intensivo_id} />
 
+                      {!avisoNuevos.soloLectura && (
+                      <details className="iv-mas" open={volcadoAbierto}>
+                        <summary>Añadir niños a mano</summary>
+                        <div>
+                      <div style={gridFormulario}>
+                        <label style={labelCampo}>
+                          Buscar niño con ficha
+                          <input
+                            value={busquedaAlumnoIntensivo}
+                            onChange={(e) => {
+                              setBusquedaAlumnoIntensivo(e.target.value);
+                              setAlumnoSeleccionadoIntensivoId('');
+                            }}
+                            placeholder="Escribe nombre o apellido..."
+                            style={inputCampo}
+                          />
+                        </label>
+
+                        <label style={labelCampo}>
+                          Niño
+                          <select
+                            value={alumnoSeleccionadoIntensivoId}
+                            onChange={(e) =>
+                              setAlumnoSeleccionadoIntensivoId(e.target.value)
+                            }
+                            style={selectCampo}
+                          >
+                            <option value="">Elige un niño</option>
+                            {alumnosDisponiblesIntensivo.map((alumno) => (
+                              <option key={alumno.alumno_id} value={alumno.alumno_id}>
+                                {alumno.alumno}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      </div>
+
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                        <button
+                          onClick={() => añadirAlumnoAIntensivo(intensivo)}
+                          style={botonPrincipal}
+                        >
+                          Añadir al curso
+                        </button>
+                      </div>
                       {/* Repuesto para cuando AimHarder no se pueda leer (solo se leen los próximos 13 días). */}
-                      <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                         <button
                           onClick={() => {
                             setMostrarVolcadoIntensivoId(
@@ -1651,7 +892,7 @@ export function PantallaIntensivos(ctx: any) {
                           }}
                           style={botonSecundario}
                         >
-                          {volcadoAbierto ? 'Cerrar listado' : 'Pegar listado a mano'}
+                          {volcadoAbierto ? 'Cerrar listado' : 'Pegar un listado'}
                         </button>
                       </div>
 
@@ -1789,24 +1030,16 @@ export function PantallaIntensivos(ctx: any) {
                           )}
                         </div>
                       )}
+                        </div>
+                      </details>
+                      )}
                       {alumnosInscritosIntensivo.length === 0 && (
-                        <p style={{ marginBottom: 0 }}>
-                          Todavía no hay alumnos inscritos. Valida sus tests en Administración y añádelos a este intensivo.
+                        <p className="iv-nota">
+                          Todavía no hay niños en el curso. Los apuntados en AimHarder salen aquí solos.
                         </p>
                       )}
 
-                      <div
-                        style={{
-                          display: 'grid',
-                          gap: 10,
-                          maxHeight: esVistaMovilApp ? 'none' : 560,
-                          overflowY: esVistaMovilApp ? 'visible' : 'auto',
-                          overscrollBehavior: 'contain',
-                          WebkitOverflowScrolling: 'touch',
-                          paddingRight: esVistaMovilApp ? 0 : 4,
-                          minWidth: 0,
-                        }}
-                      >
+                      <div className="iv-fichas">
                         {alumnosInscritosIntensivo.map((registro) => {
                           const resumenAlumno = resumenAlumnoIntensivo(registro.alumno_id);
                           const edadFicha = perfilOperativoAlumnoApp?.(
@@ -1854,128 +1087,37 @@ export function PantallaIntensivos(ctx: any) {
                             resumenFinalAlumno?.estado_diploma === 'Revisado';
 
                           return (
-                            <details
-                              name={`intensivo-alumnos-${intensivo.intensivo_id}`}
-                              key={registro.intensivo_alumno_id}
-                              style={{
-                                ...miniTarjetaBlanca,
-                                background: tieneRecuperacionPendiente
-                                  ? 'rgba(255,247,237,.9)'
-                                  : finalizado
-                                    ? 'rgba(240,253,244,.78)'
-                                    : '#ffffff',
-                                border: tieneRecuperacionPendiente
-                                  ? '1px solid rgba(249,115,22,.45)'
-                                  : finalizado
-                                    ? '1px solid rgba(22,163,74,.28)'
-                                    : '1px solid #e2e8f0',
-                                boxShadow: '0 4px 14px rgba(15, 23, 42, 0.04)',
-                              }}
-                            >
-                              <summary style={{ cursor: 'pointer', listStyle: 'none' }}>
-                                <div
-                                  style={{
-                                    display: 'flex',
-                                    justifyContent: 'space-between',
-                                    gap: 10,
-                                    flexWrap: 'wrap',
-                                    alignItems: 'center',
-                                  }}
-                                >
-                                  <div style={{ flex: '1 1 260px' }}>
-                                    <strong>{registro.alumno}</strong>
-                                    <p style={{ margin: '5px 0 0', color: '#475569' }}>
-                                      {edadFicha !== null && edadFicha !== undefined
-                                        ? `${Number(edadFicha).toFixed(1)} años · `
-                                        : ''}
-                                      Nivel {nivelFinal || nivelUsado} · {pistaUsada}
-                                    </p>
-                                    <p
-                                      style={{
-                                        margin: '5px 0 0',
-                                        color: '#64748b',
-                                        fontSize: 13,
-                                      }}
-                                    >
-                                      Asistencia {diasPresentes}/{totalDias || 4}
-                                      {diasAusentes > 0 ? ` · ${diasAusentes} faltas` : ''}
-                                      {diasPendientes > 0
-                                        ? ` · ${diasPendientes} pendientes`
-                                        : ''}{' '}
-                                      · Reportes {totalReportes}/{totalDias || 4}
-                                    </p>
-                                  </div>
-
-                                  <div
-                                    style={{
-                                      display: 'flex',
-                                      gap: 6,
-                                      flexWrap: 'wrap',
-                                      alignItems: 'center',
-                                      justifyContent: 'flex-end',
-                                    }}
-                                  >
-                                    {tieneRecuperacionPendiente && (
-                                      <span style={agendaBadgeModalidad}>
-                                        Recuperar
-                                      </span>
-                                    )}
-                                    <span
-                                      style={
-                                        finalizado ? avisoCompleto : avisoPendiente
-                                      }
-                                    >
-                                      {finalizado ? 'Finalizado' : 'En curso'}
-                                    </span>
-                                    <span
-                                      style={{
-                                        color: '#475569',
-                                        fontSize: 13,
-                                        fontWeight: 850,
-                                      }}
-                                    >
-                                      Ver ficha ▾
-                                    </span>
-                                  </div>
-                                </div>
+                            <details name={`intensivo-alumnos-${intensivo.intensivo_id}`} key={registro.intensivo_alumno_id}>
+                              <summary>
+                                <span>
+                                  <b>{nombreTablero(registro.alumno)}</b>
+                                  {tieneRecuperacionPendiente ? (
+                                    <small className="is-ojo">Tiene {recuperacionesAlumno.length === 1 ? 'un día' : `${recuperacionesAlumno.length} días`} por recuperar</small>
+                                  ) : (
+                                    <small>
+                                      {[
+                                        edadFicha !== null && edadFicha !== undefined ? `${Math.floor(Number(edadFicha))} años` : '',
+                                        empezado ? `vino ${diasPresentes} de ${totalDias || 4}` : '',
+                                        empezado && diasAusentes > 0 ? `faltó ${diasAusentes}` : '',
+                                        finalizado ? 'nivel confirmado' : '',
+                                      ].filter(Boolean).join(' · ')}
+                                    </small>
+                                  )}
+                                </span>
+                                <em className={codigoNivel(nivelFinal) ? undefined : 'is-sin'}>{codigoNivel(nivelFinal).replace('INICIACION', 'Iniciación') || 'Sin nivel'}</em>
+                                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
                               </summary>
 
-                              <div style={{ marginTop: 12 }}>
-                                <div
-                                  style={{
-                                    display: 'grid',
-                                    gridTemplateColumns:
-                                      'repeat(auto-fit, minmax(min(100%, 170px), 1fr))',
-                                    gap: 8,
-                                  }}
-                                >
-                                  <div style={miniTarjetaBlanca}>
-                                    <strong>Asistencia</strong>
-                                    <p style={{ margin: '5px 0 0' }}>
-                                      {diasPresentes}/{totalDias || 4} presentes
-                                    </p>
-                                  </div>
-                                  <div style={miniTarjetaBlanca}>
-                                    <strong>Reportes</strong>
-                                    <p style={{ margin: '5px 0 0' }}>
-                                      {totalReportes}/{totalDias || 4}
-                                    </p>
-                                  </div>
-                                  <div style={miniTarjetaBlanca}>
-                                    <strong>Evaluación</strong>
-                                    <p style={{ margin: '5px 0 0' }}>
-                                      {resumenFinalAlumno?.estado_diploma || 'Pendiente'}
-                                    </p>
-                                  </div>
-                                  <div style={miniTarjetaBlanca}>
-                                    <strong>Siguiente paso</strong>
-                                    <p style={{ margin: '5px 0 0' }}>
-                                      {resumenFinalAlumno?.recomendacion_siguiente_paso ||
-                                        registro.recomendacion_siguiente_paso ||
-                                        'Pendiente'}
-                                    </p>
-                                  </div>
-                                </div>
+                              <div className="iv-ficha">
+                                <dl className="iv-datos">
+                                  <dt>Pista</dt><dd>{pistaUsada}</dd>
+                                  {empezado && <><dt>Asistencia</dt><dd>{diasPresentes} de {totalDias || 4} días{diasPendientes > 0 ? ` · ${diasPendientes} pendientes` : ''}</dd></>}
+                                  {empezado && <><dt>Reportes</dt><dd>{totalReportes} de {totalDias || 4}</dd></>}
+                                  {empezado && <><dt>Evaluación</dt><dd>{resumenFinalAlumno?.estado_diploma || 'Pendiente'}</dd></>}
+                                  {(resumenFinalAlumno?.recomendacion_siguiente_paso || registro.recomendacion_siguiente_paso) && (
+                                    <><dt>Después del curso</dt><dd>{resumenFinalAlumno?.recomendacion_siguiente_paso || registro.recomendacion_siguiente_paso}</dd></>
+                                  )}
+                                </dl>
 
                                 {tieneRecuperacionPendiente && (
                                   <div
@@ -2034,7 +1176,7 @@ export function PantallaIntensivos(ctx: any) {
 
                                 <div style={{ ...gridFormulario, marginTop: 10 }}>
                                   <CampoSelect
-                                    label="Cambiar nivel rápido"
+                                    label="Cambiar nivel"
                                     value={
                                       nivelUsado === 'SIN NIVEL'
                                         ? 'INICIACION'
@@ -2051,7 +1193,7 @@ export function PantallaIntensivos(ctx: any) {
                                   />
 
                                   <CampoSelect
-                                    label="Origen nivel"
+                                    label="De dónde sale el nivel"
                                     value={origenNivel || 'Jose / Coordinador'}
                                     opciones={opcionesOrigenNivelAlumno}
                                     onChange={(valor) =>
@@ -2099,14 +1241,14 @@ export function PantallaIntensivos(ctx: any) {
                                     }
                                     style={botonSecundario}
                                   >
-                                    Ficha maestra e historial
+                                    Ver ficha e historial
                                   </button>
 
                                   <button
                                     onClick={() => quitarAlumnoDeIntensivo(registro)}
                                     style={botonPeligro}
                                   >
-                                    Quitar alumno
+                                    Quitar del curso
                                   </button>
                                 </div>
                               </div>
@@ -2114,228 +1256,47 @@ export function PantallaIntensivos(ctx: any) {
                           );
                         })}
                       </div>
-                      <div style={{ marginTop: 14 }}>
-                      <details style={{ ...ayudaDesplegableCompacta, marginBottom: 12 }}>
-                        <summary>Añadir alumno existente</summary>
-                        <div style={{ marginTop: 10 }}>
-                      <div style={gridFormulario}>
-                        <label style={labelCampo}>
-                          Buscar alumno
-                          <input
-                            value={busquedaAlumnoIntensivo}
-                            onChange={(e) => {
-                              setBusquedaAlumnoIntensivo(e.target.value);
-                              setAlumnoSeleccionadoIntensivoId('');
-                            }}
-                            placeholder="Escribe nombre o apellido..."
-                            style={inputCampo}
-                          />
-                        </label>
-
-                        <label style={labelCampo}>
-                          Alumno disponible
-                          <select
-                            value={alumnoSeleccionadoIntensivoId}
-                            onChange={(e) =>
-                              setAlumnoSeleccionadoIntensivoId(e.target.value)
-                            }
-                            style={selectCampo}
-                          >
-                            <option value="">Selecciona alumno</option>
-                            {alumnosDisponiblesIntensivo.map((alumno) => (
-                              <option key={alumno.alumno_id} value={alumno.alumno_id}>
-                                {alumno.alumno}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                      </div>
-
-                      <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
-                        <button
-                          onClick={() => añadirAlumnoAIntensivo(intensivo)}
-                          style={botonPrincipal}
-                        >
-                          Añadir alumno
-                        </button>
-
-                        <button
-                          onClick={() => {
-                            setGestionarAlumnosIntensivoId(null);
-                            setAlumnoSeleccionadoIntensivoId('');
-                            setBusquedaAlumnoIntensivo('');
-                            setMostrarVolcadoIntensivoId(null);
-                            setTextoVolcadoIntensivo('');
-                            setResultadoVolcadoIntensivo([]);
-                          }}
-                          style={botonSecundario}
-                        >
-                          Cerrar gestión
-                        </button>
-                      </div>
-
-                        </div>
-                      </details>
-                      </div>
                     </div>
                   )}
 
-                  {gestorAsistenciaAbierto && (
-                    <div
-                      id={`intensivo-panel-activo-${intensivo.intensivo_id}`}
-                      style={{
-                        ...formularioCaja,
-                        scrollMarginTop: 16,
-                        width: '100%',
-                        maxWidth: '100%',
-                        minWidth: 0,
-                        boxSizing: 'border-box',
-                        overflow: 'hidden',
-                      }}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-                        <h4 style={{ margin: 0 }}>5 · Faltas / recuperaciones</h4>
-                        <details style={ayudaDesplegableCompacta}>
-                          <summary>Ayuda rápida</summary>
-                          <div style={{ marginTop: 8, color: '#475569' }}>
-                            La asistencia se marca una sola vez en Vista entrenador / Días de entrenamiento. Si coordinación marca “No viene” o el entrenador marca “Ausente” el mismo día, la falta del Intensivo genera recuperación automáticamente. Aquí solo consultas y gestionas esas recuperaciones.
-                          </div>
-                        </details>
-                      </div>
-
-                      {diasIntensivo.length === 0 && (
-                        <div style={{ ...avisoPendiente, marginTop: 12 }}>
-                          Primero añade los días del intensivo.
-                        </div>
-                      )}
-
-                      {diasIntensivo.length > 0 && alumnosInscritosIntensivo.length === 0 && (
-                        <div style={{ ...avisoPendiente, marginTop: 12 }}>
-                          Este intensivo todavía no tiene alumnos.
-                        </div>
-                      )}
-
-                      {diasIntensivo.length > 0 && alumnosInscritosIntensivo.length > 0 && (
-                        <div style={{ display: 'grid', gap: 10, marginTop: 12 }}>
-                          {alumnosInscritosIntensivo.map((alumnoIntensivo) => {
-                            const resumenAlumno = resumenAlumnoIntensivo(alumnoIntensivo.alumno_id);
-                            // Si dejó el curso, los días de después no le cuentan.
-                            const baja = cursoIntensivoAgenda.inscritos(intensivo.intensivo_id).find((n) => n.alumno_id === alumnoIntensivo.alumno_id)?.baja;
-                            const diasSuyos = diasIntensivo.filter((dia) => !baja || dia.fecha < baja);
-                            const registrosAlumno = diasSuyos.map((dia) => ({
-                              dia,
-                              asistencia: asistenciasDelIntensivoDia(intensivo.intensivo_id, dia.intensivo_dia_id).find((registro) => registro.alumno_id === alumnoIntensivo.alumno_id),
-                            }));
-                            const faltas = registrosAlumno.filter((item) => item.asistencia && ['NO_PRESENTADO', 'BAJA_AVISADA'].includes(item.asistencia.estado || '')).length;
-                            const presentes = registrosAlumno.filter((item) => ['PRESENTE', 'LLEGA_TARDE'].includes(item.asistencia?.estado || '')).length;
-                            const pendientes = Math.max(0, diasSuyos.length - presentes - faltas);
-                            const nivelUtil = resumenAlumno?.nivel_resumen || alumnoIntensivo.nivel_resumen || 'SIN NIVEL';
-                            const pistaUtil = resumenAlumno?.pista_resumen || 'Pendiente';
-                            return (
-                              <details
-                                name={`intensivo-faltas-${intensivo.intensivo_id}`}
-                                key={`faltas-${alumnoIntensivo.intensivo_alumno_id}`}
-                                style={{
-                                  border: faltas > 0
-                                    ? '1px solid rgba(249,115,22,.45)'
-                                    : pendientes > 0
-                                    ? '1px solid rgba(100,116,139,.30)'
-                                    : '1px solid rgba(22,163,74,.24)',
-                                  background: faltas > 0
-                                    ? 'rgba(255,247,237,.9)'
-                                    : pendientes > 0
-                                    ? 'rgba(248,250,252,.92)'
-                                    : 'rgba(240,253,244,.72)',
-                                  borderRadius: 14,
-                                  overflow: 'hidden',
-                                  minWidth: 0,
-                                }}
-                              >
-                                <summary
-                                  style={{
-                                    cursor: 'pointer',
-                                    listStyle: 'none',
-                                    padding: '11px 12px',
-                                    display: 'flex',
-                                    justifyContent: 'space-between',
-                                    gap: 10,
-                                    flexWrap: 'wrap',
-                                    alignItems: 'center',
-                                  }}
-                                >
-                                  <div style={{ minWidth: 0 }}>
-                                    <strong>{alumnoIntensivo.alumno}</strong>
-                                    <p
-                                      style={{
-                                        margin: '4px 0 0',
-                                        color: '#475569',
-                                        overflowWrap: 'anywhere',
-                                      }}
-                                    >
-                                      {nivelUtil} · {presentes}/{diasSuyos.length} presentes
-                                      {baja ? ` · dejó el curso el ${formatearFecha(baja)}` : ''}
-                                      {faltas > 0 ? ` · ${faltas} falta${faltas === 1 ? '' : 's'}` : ''}
-                                      {pendientes > 0 ? ` · ${pendientes} pendiente${pendientes === 1 ? '' : 's'}` : ''}
-                                    </p>
-                                  </div>
-                                  {faltas > 0 && (
-                                    <span style={agendaBadgeModalidad}>
-                                      Recuperación
-                                    </span>
-                                  )}
-                                </summary>
-
-                                <div
-                                  style={{
-                                    display: 'grid',
-                                    gridTemplateColumns: esVistaMovilApp
-                                      ? 'minmax(0, 1fr)'
-                                      : 'repeat(auto-fit, minmax(min(100%, 155px), 1fr))',
-                                    gap: 8,
-                                    padding: '0 12px 12px',
-                                    minWidth: 0,
-                                  }}
-                                >
-                                  {registrosAlumno.map(({ dia, asistencia }) => {
-                                    const estadoAsistencia = asistencia?.estado || 'SIN_CONFIRMAR';
-                                    const ausente = estadoAsistencia === 'NO_PRESENTADO' || estadoAsistencia === 'BAJA_AVISADA';
-                                    const presente = ['PRESENTE', 'LLEGA_TARDE'].includes(estadoAsistencia);
-                                    return (
-                                      <div key={`${alumnoIntensivo.alumno_id}-${dia.intensivo_dia_id}`} style={{ ...miniTarjetaBlanca, padding: 10 }}>
-                                        <strong>Día {dia.numero_dia}</strong>
-                                        <p style={{ margin: '4px 0', color: '#475569' }}>{formatearFecha(dia.fecha)}</p>
-                                        <p
-                                          style={{
-                                            margin: 0,
-                                            fontWeight: 800,
-                                            color: ausente
-                                              ? '#c2410c'
-                                              : presente
-                                              ? '#15803d'
-                                              : '#64748b',
-                                          }}
-                                        >
-                                          {ausente
-                                            ? 'Faltó'
-                                            : presente
-                                            ? 'Asistió'
-                                            : 'Pendiente'}
-                                        </p>
-                                      </div>
-                                    );
-                                  })}
-                                </div>
-                              </details>
-                            );
-                          })}
+                  {(gestorAsistenciaAbierto || gestorMásAbierto) && (
+                    <div className="iv-panel">
+                      {faltasAntiguasSinRecuperacion > 0 && (
+                        <div
+                          style={{
+                            ...avisoPendiente,
+                            marginTop: 12,
+                          }}
+                        >
+                          <strong>
+                            {faltasAntiguasSinRecuperacion} falta(s) antigua(s)
+                            sin ficha de recuperación.
+                          </strong>
+                          <p style={{ margin: '6px 0 10px' }}>
+                            Son faltas registradas antes de activar la creación
+                            automática. Puedes sincronizarlas una sola vez.
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              generarMásDesdeAsistencias(intensivo)
+                            }
+                            style={botonPrincipal}
+                          >
+                            Sincronizar faltas antiguas
+                          </button>
                         </div>
                       )}
 
                       {(() => {
+                        // Si dejó el curso, los días de después no le cuentan.
+                        const bajas = new Map(cursoIntensivoAgenda.inscritos(intensivo.intensivo_id).map((n) => [n.alumno_id, n.baja] as const));
                         const faltasMarcadas: any[] = [];
                         alumnosInscritosIntensivo.forEach((alumnoIntensivo) => {
                           const resumenAlumno = resumenAlumnoIntensivo(alumnoIntensivo.alumno_id);
+                          const baja = bajas.get(alumnoIntensivo.alumno_id);
                           diasIntensivo.forEach((dia) => {
+                            if (baja && dia.fecha >= baja) return;
                             const asistencia = asistenciasDelIntensivoDia(intensivo.intensivo_id, dia.intensivo_dia_id).find((registro) => registro.alumno_id === alumnoIntensivo.alumno_id);
                             const estado = asistencia?.estado || 'PRESENTE';
                             if (
@@ -2370,48 +1331,104 @@ export function PantallaIntensivos(ctx: any) {
                           });
                         });
 
-                        return recuperacionesActivasIntensivo.length > 0 ||
-                          faltasMarcadas.length > 0 ? (
-                          <details
-                            name={`intensivo-recuperaciones-${intensivo.intensivo_id}`}
-                            style={{ ...ayudaDesplegableCompacta, marginTop: 14 }}
-                          >
-                            <summary>
-                              Recuperaciones activas (
-                              {recuperacionesActivasIntensivo.length +
-                                faltasMarcadas.length}
-                              )
-                            </summary>
-                            <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
-
-                              {faltasMarcadas.map((registro) => (
-                                <div key={`falta-directa-${registro.key}`} style={{ ...miniTarjetaBlanca, border: '1px solid rgba(249,115,22,.35)', background: 'rgba(255,247,237,.88)' }}>
-                                  <strong>{registro.alumno}</strong>
-                                  <p style={{ margin: '6px 0' }}>
-                                    Faltó: Día {registro.dia.numero_dia} · {formatearFecha(registro.dia.fecha)}
-                                  </p>
-                                  <p style={{ margin: 0 }}>
-                                    Último nivel útil: {registro.nivel} · Pista: {registro.pista}
-                                  </p>
-                                </div>
-                              ))}
-
-                              {recuperacionesActivasIntensivo.map((registro) =>
-                                tarjetaRecuperacionInteligente(registro, true)
-                              )}
-                            </div>
-                          </details>
-                        ) : null;
+                        const filas = alumnosInscritosIntensivo.map((alumnoIntensivo) => {
+                          const baja = bajas.get(alumnoIntensivo.alumno_id);
+                          const celdas = diasIntensivo.map((dia) => {
+                            const estado = asistenciasDelIntensivoDia(intensivo.intensivo_id, dia.intensivo_dia_id).find((a) => a.alumno_id === alumnoIntensivo.alumno_id)?.estado || '';
+                            return {
+                              diaId: dia.intensivo_dia_id,
+                              estado: baja && dia.fecha >= baja
+                                ? ('fuera' as const)
+                                : ['NO_PRESENTADO', 'BAJA_AVISADA'].includes(estado)
+                                  ? ('falto' as const)
+                                  : ['PRESENTE', 'LLEGA_TARDE'].includes(estado)
+                                    ? ('vino' as const)
+                                    : ('pendiente' as const),
+                            };
+                          });
+                          const cuantas = celdas.filter((c) => c.estado === 'falto').length;
+                          return {
+                            alumnoId: alumnoIntensivo.alumno_id,
+                            nombre: nombreTablero(alumnoIntensivo.alumno),
+                            detalle: baja ? `Dejó el curso el ${formatearFecha(baja)}` : cuantas ? `${cuantas} ${cuantas === 1 ? 'falta' : 'faltas'}` : 'Sin faltas',
+                            celdas,
+                          };
+                        });
+                        const hayAsistencia = empezado || filas.some((f) => f.celdas.some((c) => c.estado === 'falto'));
+                        const porRecuperar = recuperacionesActivasIntensivo.length + faltasMarcadas.length;
+                        return (
+                          <>
+                            {porRecuperar > 0 && <h3 className="iv-titulo">Por recuperar ({porRecuperar})</h3>}
+                            {recuperacionesActivasIntensivo.map((registro) => tarjetaRecuperacionInteligente(registro, false))}
+                            {faltasMarcadas.map((registro) => (
+                              <div key={`falta-directa-${registro.key}`} className="iv-ojo">
+                                <strong>{nombreTablero(registro.alumno)}</strong><br />
+                                Faltó el día {registro.dia.numero_dia}, {formatearFecha(registro.dia.fecha)} · Nivel {registro.nivel} · Pista {registro.pista}
+                              </div>
+                            ))}
+                            {hayAsistencia && filas.length > 0 && diasIntensivo.length > 0 ? (
+                              <>
+                                {porRecuperar === 0 && <p className="iv-aldia">No hay nada por recuperar.</p>}
+                                <h3 className="iv-titulo">Asistencia</h3>
+                                <TablaAsistencia dias={diasIntensivo.map((dia) => ({ id: dia.intensivo_dia_id, numero: dia.numero_dia, fecha: dia.fecha }))} filas={filas} />
+                                <p className="iv-nota">La asistencia se marca en Entrenamientos o en la vista del entrenador. Cada falta crea sola su recuperación.</p>
+                              </>
+                            ) : (
+                              <p className="iv-nota">
+                                {diasIntensivo.length === 0
+                                  ? 'Primero añade los días del curso.'
+                                  : filas.length === 0
+                                    ? 'Este curso todavía no tiene niños.'
+                                    : 'El curso no ha empezado. Cuando alguien falte, aquí verás qué días puede recuperar.'}
+                              </p>
+                            )}
+                          </>
+                        );
                       })()}
 
+                      {recuperacionesHistoricasIntensivo.length > 0 && (
+                        <details
+                          style={{
+                            ...ayudaDesplegableCompacta,
+                            marginTop: 14,
+                          }}
+                        >
+                          <summary>
+                            Histórico de recuperaciones (
+                            {recuperacionesHistoricasIntensivo.length})
+                          </summary>
+
+                          <div
+                            style={{
+                              display: 'grid',
+                              gap: 8,
+                              marginTop: 10,
+                            }}
+                          >
+                            {recuperacionesHistoricasIntensivo.map(
+                              (registro) => (
+                                <div
+                                  key={`hist-${registro.recuperacion_id}`}
+                                  style={miniTarjetaBlanca}
+                                >
+                                  <strong>{registro.alumno}</strong>
+                                  <p style={{ margin: '5px 0 0' }}>
+                                    {registro.estado} ·{' '}
+                                    {registro.intensivo_destino ||
+                                      registro.grupo_destino ||
+                                      'Sin destino guardado'}
+                                  </p>
+                                </div>
+                              )
+                            )}
+                          </div>
+                        </details>
+                      )}
                     </div>
                   )}
 
                   {gestorGruposAbierto && (
-                    <div
-                      id={`intensivo-panel-activo-${intensivo.intensivo_id}`}
-                      style={{ scrollMarginTop: 16, marginTop: 12, minWidth: 0 }}
-                    >
+                    <div className="iv-panel">
                       {!modoPlantillaIntensivo && diasIntensivo.length > 0 && (
                         <TablaCursoIntensivo
                           dias={diasIntensivo}
@@ -2483,22 +1500,24 @@ export function PantallaIntensivos(ctx: any) {
                           irAAlumnos={() => abrirPanelIntensivo(intensivo, 'alumnos')}
                         />
                       )}
+                      {!avisoNuevos.soloLectura && (
+                        <button
+                          type="button"
+                          className="iv-enlace"
+                          onClick={() => {
+                            abrir('alumnos');
+                            setMostrarVolcadoIntensivoId(intensivo.intensivo_id);
+                          }}
+                        >
+                          Añadir niños a mano
+                        </button>
+                      )}
                     </div>
                   )}
 
                   {gestorDiplomasAbierto && (
-                    <div
-                      id={`intensivo-panel-activo-${intensivo.intensivo_id}`}
-                      style={{
-                        ...formularioCaja,
-                        scrollMarginTop: 16,
-                        width: '100%',
-                        maxWidth: '100%',
-                        minWidth: 0,
-                        boxSizing: 'border-box',
-                        overflow: 'hidden',
-                      }}
-                    >
+                    <div className="iv-panel">
+                      <CierrePlegado plegado={momento.tipo === 'antes' || momento.tipo === 'sin_fechas'}>
                       {/* 03/12 (Jose): «Cierre» en 3 bloques en orden: niveles → informes → finalizar.
                           Solo se resalta el bloque que toca. */}
                       {(() => {
@@ -2537,7 +1556,7 @@ export function PantallaIntensivos(ctx: any) {
                           padding: 16,
                           borderRadius: 16,
                           background: '#fff',
-                          border: `${activo ? 2 : 1.5}px solid ${activo ? '#0f172a' : '#e2e8f0'}`,
+                          border: `${activo ? 2 : 1.5}px solid ${activo ? '#047857' : '#e2e8f0'}`,
                           minWidth: 0,
                         });
                         const numero = (n: number, activo: boolean, hecho: boolean) => (
@@ -2561,19 +1580,15 @@ export function PantallaIntensivos(ctx: any) {
                         );
                         return (
                           <>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-                              <h4 style={{ margin: 0, fontSize: 20 }}>Cierre del intensivo</h4>
-                              <button type="button" onClick={() => setGestionarDiplomasIntensivoId(null)} style={botonSecundario}>
-                                Cerrar
-                              </button>
-                            </div>
-
+                            {momento.tipo === 'en_marcha' && (
+                              <p className="iv-ojo">Esto se hace al terminar el curso. Todavía quedan días por dar.</p>
+                            )}
                             <div
                               style={{
                                 display: 'grid',
                                 gridTemplateColumns: esVistaMovilApp ? '1fr' : 'repeat(3, minmax(0, 1fr))',
                                 gap: 10,
-                                margin: '12px 0 14px',
+                                margin: '0 0 14px',
                               }}
                             >
                               <div style={bloqueCierre(!nivelesListos)}>
@@ -2626,14 +1641,14 @@ export function PantallaIntensivos(ctx: any) {
                                 </strong>
                                 <span style={{ fontSize: 13, color: '#475569' }}>
                                   {esCerrado
-                                    ? 'El intensivo está finalizado.'
+                                    ? 'El curso está finalizado.'
                                     : nivelesListos
-                                      ? 'Cuando hayas enviado los informes, finaliza el intensivo.'
+                                      ? 'Cuando hayas enviado los informes, finaliza el curso.'
                                       : 'Se activa cuando estén todos los niveles confirmados.'}
                                 </span>
                                 {esCerrado ? (
                                   <button type="button" onClick={() => cambiarEstadoIntensivoCurso(intensivo, 'Abierto')} style={botonSecundario}>
-                                    Reabrir intensivo
+                                    Reabrir el curso
                                   </button>
                                 ) : (
                                   <button
@@ -2642,7 +1657,7 @@ export function PantallaIntensivos(ctx: any) {
                                     onClick={() => cambiarEstadoIntensivoCurso(intensivo, 'Cerrado')}
                                     style={{ ...botonSecundario, opacity: nivelesListos ? 1 : 0.5 }}
                                   >
-                                    Finalizar intensivo
+                                    Finalizar el curso
                                   </button>
                                 )}
                               </div>
@@ -2825,168 +1840,11 @@ export function PantallaIntensivos(ctx: any) {
                           );
                         })}
                       </div>
+                      </CierrePlegado>
                     </div>
                   )}
 
-                  {gestorMásAbierto && (
-                    <div
-                      id={`intensivo-panel-activo-${intensivo.intensivo_id}`}
-                      style={{
-                        ...formularioCaja,
-                        scrollMarginTop: 16,
-                        width: '100%',
-                        maxWidth: '100%',
-                        minWidth: 0,
-                        boxSizing: 'border-box',
-                        overflow: 'hidden',
-                      }}
-                    >
-                      <div
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          gap: 10,
-                          flexWrap: 'wrap',
-                          alignItems: 'center',
-                        }}
-                      >
-                        <div>
-                          <h4 style={{ margin: 0 }}>
-                            Gestión de recuperaciones · {intensivo.intensivo}
-                          </h4>
-                          <p
-                            style={{
-                              margin: '5px 0 0',
-                              color: '#64748b',
-                            }}
-                          >
-                            Recuperaciones activas e históricas.
-                          </p>
-                        </div>
-
-                        <button
-                          onClick={() => setGestionarMásIntensivoId(null)}
-                          style={botonSecundario}
-                        >
-                          Cerrar
-                        </button>
-                      </div>
-
-                      {faltasAntiguasSinRecuperacion > 0 && (
-                        <div
-                          style={{
-                            ...avisoPendiente,
-                            marginTop: 12,
-                          }}
-                        >
-                          <strong>
-                            {faltasAntiguasSinRecuperacion} falta(s) antigua(s)
-                            sin ficha de recuperación.
-                          </strong>
-                          <p style={{ margin: '6px 0 10px' }}>
-                            Son faltas registradas antes de activar la creación
-                            automática. Puedes sincronizarlas una sola vez.
-                          </p>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              generarMásDesdeAsistencias(intensivo)
-                            }
-                            style={botonPrincipal}
-                          >
-                            Sincronizar faltas antiguas
-                          </button>
-                        </div>
-                      )}
-
-                      <div
-                        style={{
-                          display: 'flex',
-                          gap: 8,
-                          flexWrap: 'wrap',
-                          marginTop: 14,
-                        }}
-                      >
-                        <span style={chipResumenCursoIntensivo}>
-                          <strong>
-                            {recuperacionesActivasIntensivo.length}
-                          </strong>{' '}
-                          pendientes
-                        </span>
-                        <span style={chipResumenCursoIntensivo}>
-                          <strong>
-                            {recuperacionesHistoricasIntensivo.length}
-                          </strong>{' '}
-                          cerradas
-                        </span>
-                      </div>
-
-                      {recuperacionesActivasIntensivo.length === 0 &&
-                        faltasAntiguasSinRecuperacion === 0 && (
-                          <div
-                            style={{
-                              ...avisoCompleto,
-                              marginTop: 12,
-                            }}
-                          >
-                            No hay recuperaciones pendientes en este Intensivo.
-                          </div>
-                        )}
-
-                      <div
-                        style={{
-                          display: 'grid',
-                          gap: 12,
-                          marginTop: 14,
-                        }}
-                      >
-                        {recuperacionesActivasIntensivo.map((registro) =>
-                          tarjetaRecuperacionInteligente(registro, false)
-                        )}
-                      </div>
-
-                      {recuperacionesHistoricasIntensivo.length > 0 && (
-                        <details
-                          style={{
-                            ...ayudaDesplegableCompacta,
-                            marginTop: 14,
-                          }}
-                        >
-                          <summary>
-                            Histórico de recuperaciones (
-                            {recuperacionesHistoricasIntensivo.length})
-                          </summary>
-
-                          <div
-                            style={{
-                              display: 'grid',
-                              gap: 8,
-                              marginTop: 10,
-                            }}
-                          >
-                            {recuperacionesHistoricasIntensivo.map(
-                              (registro) => (
-                                <div
-                                  key={`hist-${registro.recuperacion_id}`}
-                                  style={miniTarjetaBlanca}
-                                >
-                                  <strong>{registro.alumno}</strong>
-                                  <p style={{ margin: '5px 0 0' }}>
-                                    {registro.estado} ·{' '}
-                                    {registro.intensivo_destino ||
-                                      registro.grupo_destino ||
-                                      'Sin destino guardado'}
-                                  </p>
-                                </div>
-                              )
-                            )}
-                          </div>
-                        </details>
-                      )}
-                    </div>
-                  )}
-                    </>
-                  )}
+                  </div>
                 </article>
               );
             })}

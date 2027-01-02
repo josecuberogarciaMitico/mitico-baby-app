@@ -346,7 +346,6 @@ import type {
   IntensivoApp,
   IntensivoAsistenciaApp,
   IntensivoDiaApp,
-  IntensivoFormState,
   IntensivoRecuperacionApp,
   PanelControlIntensivoApp,
   PlantillaCuatroSesionesIntensivoState,
@@ -1281,7 +1280,6 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
   >(esEntrenadorApp ? 'entrenador' : 'inicio');
 
   const contenidoPantallaRef = useRef<HTMLDivElement | null>(null);
-  const [cabeceraIntensivosAyudaApp, setCabeceraIntensivosAyudaApp] = useState<HTMLElement | null>(null);
 
   type EnfoqueAppOpciones = {
     espera?: number;
@@ -1352,25 +1350,6 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
     window.addEventListener('mitico:ir-pantalla', ir);
     return () => window.removeEventListener('mitico:ir-pantalla', ir);
   }, []);
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || pantalla !== 'intensivos') {
-      setCabeceraIntensivosAyudaApp(null);
-      return;
-    }
-
-    const frame = window.requestAnimationFrame(() => {
-      const contenido = document.querySelector('.mitico-content-shell');
-      const titulo = Array.from(contenido?.querySelectorAll('h2') || []).find(
-        (elemento) => elemento.textContent?.trim() === 'Gestión de intensivos'
-      );
-      setCabeceraIntensivosAyudaApp(
-        titulo?.parentElement instanceof HTMLElement ? titulo.parentElement : null
-      );
-    });
-
-    return () => window.cancelAnimationFrame(frame);
-  }, [pantalla]);
 
   useEffect(() => {
     if (esEntrenadorApp && pantalla !== 'entrenador') {
@@ -2040,9 +2019,6 @@ function AppContenido({ perfilUsuario, onLogout }: AppContenidoProps = {}) {
 
   const [mostrarFormularioIntensivo, setMostrarFormularioIntensivo] =
     useState(false);
-  const [formIntensivo, setFormIntensivo] = useState<IntensivoFormState>(
-    intensivoInicial()
-  );
   const [diaActivoIntensivoId, setDiaActivoIntensivoId] = useState<
     string | null
   >(null);
@@ -9603,45 +9579,6 @@ Gracias!`;
       setResumenFinalIntensivo([]);
       setReportesDetalleIntensivo([]);
       setPanelControlIntensivo([]);
-    }
-
-    setCargando(false);
-  }
-
-  async function crearIntensivoDesdeApp() {
-    if (!formIntensivo.nombre.trim()) {
-      setError('Pon un nombre para el intensivo.');
-      return;
-    }
-
-    if (!formIntensivo.lugar.trim()) {
-      setError('Pon un lugar para el intensivo.');
-      return;
-    }
-
-    const confirmar = await preguntarApp(
-      `¿Crear intensivo ${formIntensivo.nombre} en ${temporadaActivaCierre || 'la temporada activa'}?`
-    );
-
-    if (!confirmar) return;
-
-    setCargando(true);
-    setError('');
-
-    try {
-      await ejecutarFuncion('crear_intensivo_app', {
-        p_temporada_nombre: '',
-        p_nombre: formIntensivo.nombre.trim(),
-        p_lugar: formIntensivo.lugar.trim(),
-        p_estado: formIntensivo.estado,
-      });
-
-      setFormIntensivo(intensivoInicial());
-      setMostrarFormularioIntensivo(false);
-      setFiltroIntensivos('todos');
-      await cargarIntensivos();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error desconocido');
     }
 
     setCargando(false);
@@ -21210,10 +21147,6 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
       )}
 
       {pantalla === 'intensivos' &&
-        cabeceraIntensivosAyudaApp &&
-        createPortal(renderAyudaRapidaPantallaApp(), cabeceraIntensivosAyudaApp)}
-
-      {pantalla === 'intensivos' &&
         PantallaIntensivos({
           ...altasTestIntensivoApp, esSoloConsultaUsuarioApp,
           altasNivelInicial, cargarAltasNivelInicial, enviarAltaNivelWhatsapp, validarAltaNivelInicial, anadirAltaNivelAListados, irAAltasTestApp, esCoordinadorJefeApp, intensivoDias,
@@ -21273,7 +21206,6 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
           generarPlantillaCuatroDiasIntensivo,
           crearPlantillaCuatroDiasIntensivo,
           abrirGestionOperativaIntensivoDia,
-          crearIntensivoDesdeApp,
           destinoAlumnoRecomendado,
           diaActivoIntensivoId,
           diaAsistenciaSeleccionadoId,
@@ -21297,7 +21229,6 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
           filtroIntensivos,
           formDiaIntensivo,
           formGrupoIntensivo,
-          formIntensivo,
           temporadaActivaCierre,
           formatearAlumnoListadoOperativo,
           formatearFecha,
@@ -21374,7 +21305,6 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
           setMesIntensivos,
           setFormDiaIntensivo,
           setFormGrupoIntensivo,
-          setFormIntensivo,
           setGestionarAlumnosIntensivoId,
           setGestionarDiplomasIntensivoId,
           setGestionarMásIntensivoId,

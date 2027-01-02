@@ -57,7 +57,7 @@
 .tc tbody tr + tr :is(th, td) { border-top: 1px solid #e3e9ee; }
 .tc tbody th { width: 46%; padding: 9px 8px 9px 14px; text-align: left; font-weight: 700; overflow-wrap: anywhere; }
 .tc tbody th small { display: block; color: #526072; font-weight: 600; }
-.tc thead button { display: grid; width: 100%; min-height: 52px; margin: 0; padding: 6px 2px; place-content: center; border: 0; border-radius: 12px; background: none; color: #075985; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
+.tc thead button { display: grid; width: 100%; min-height: 52px; margin: 0; padding: 6px 2px; place-content: center; border: 0; border-radius: 12px; background: none; color: #075985; font: inherit; font-size: 14px; font-weight: 800; white-space: nowrap; cursor: pointer; }
 .tc thead button small { color: #526072; font-size: 12px; font-weight: 600; }
 .tc-celda { display: inline-grid; place-content: center; min-width: 30px; height: 30px; padding: 0 5px; border-radius: 9px; font-weight: 800; }
 .tc-celda.is-cambia { background: #047857; color: #fff; }

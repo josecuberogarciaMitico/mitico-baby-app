@@ -16,8 +16,10 @@ type Props = {
   puedeValidar?: boolean;
   /** Dentro de un curso: solo el suyo, y dice también cuántos hay en AimHarder. */
   soloIntensivoId?: string;
-  /** En el aviso de arriba: el curso abierto ya lo enseña dentro. */
-  ocultarIntensivoId?: string;
+  /** En la tarjeta del curso, en la lista: sin repetir su nombre y solo si hay algo que hacer. */
+  enTarjeta?: boolean;
+  /** En el aviso de arriba: los cursos que ya se ven lo llevan en su tarjeta. */
+  ocultarIds?: string[];
   altas: AltaNivelInicialApp[];
   onCargarAltas: () => Promise<void> | void;
   onEnviarAlta: (alta: AltaNivelInicialApp) => Promise<void>;
@@ -29,7 +31,7 @@ type Props = {
 };
 
 export function IntensivosNuevosAviso(props: Props) {
-  const { soloLectura, puedeValidar, soloIntensivoId, ocultarIntensivoId, altas } = props;
+  const { soloLectura, puedeValidar, soloIntensivoId, enTarjeta, ocultarIds, altas } = props;
   const { nuevos: lista, cancelados } = useNovedadesIntensivos();
   const caja = useRef<HTMLDivElement | null>(null);
   const [ocupado, setOcupado] = useState('');
@@ -57,15 +59,15 @@ export function IntensivosNuevosAviso(props: Props) {
       nuevos: lista.find((i) => i.intensivoId === intensivoId)?.nuevos || [],
       fuera: cancelados.filter((c) => c.intensivoId === intensivoId),
     }))
-    .filter((i) => (soloIntensivoId ? i.intensivoId === soloIntensivoId : i.nuevos.length + i.fuera.length > 0 && i.intensivoId !== ocultarIntensivoId));
+    .filter((i) => ((!soloIntensivoId || i.intensivoId === soloIntensivoId) && (i.nuevos.length + i.fuera.length > 0 || (Boolean(soloIntensivoId) && !enTarjeta)) && !ocultarIds?.includes(i.intensivoId)));
 
   const hayAlgo = visibles.length > 0;
   useEffect(() => {
-    if (!hayAlgo || soloIntensivoId || !tomarIrANovedades()) return;
+    if (!hayAlgo || (soloIntensivoId && !enTarjeta) || !tomarIrANovedades()) return;
     // Después del desplazamiento que hace la app al cambiar de pantalla.
     const t = window.setTimeout(() => caja.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 450);
     return () => window.clearTimeout(t);
-  }, [hayAlgo, soloIntensivoId]);
+  }, [hayAlgo, soloIntensivoId, enTarjeta]);
 
   if (!hayAlgo) return null;
 
@@ -124,9 +126,9 @@ export function IntensivosNuevosAviso(props: Props) {
       {visibles.map((i) => (
         <section key={i.intensivoId}>
           <strong>
-            {soloIntensivoId && i.lectura
+            {soloIntensivoId && !enTarjeta && i.lectura
               ? resumenLectura(i.lectura, i.fuera.length)
-              : `${i.intensivo}: ${[
+              : `${enTarjeta ? '' : `${i.intensivo}: `}${[
                   i.nuevos.length ? `${i.nuevos.length} ${i.nuevos.length === 1 ? 'niño' : 'niños'} de AimHarder sin añadir` : '',
                   i.fuera.length ? `${i.fuera.length} ${i.fuera.length === 1 ? 'ha cancelado' : 'han cancelado'}` : '',
                 ].filter(Boolean).join(' · ')}`}
