@@ -114,6 +114,7 @@ async function redactar(b: any) {
   if (!datos.nombre) return J({ ok: false, error: "Faltan los datos del alumno." }, 400);
 
   const r = await pedirIA({
+    origen: "mitico-evaluacion-familia",
     system: SYSTEM,
     user: `DATOS:\n${JSON.stringify(datos, null, 2)}`,
     json: true,
@@ -454,6 +455,7 @@ async function redactarV2(b: any) {
   let modelo = "";
   for (let intento = 0; intento < 2; intento++) {
     const r = await pedirIA({
+      origen: "mitico-evaluacion-familia",
       system: SYSTEM_V2,
       user:
         partes.join("\n\n") +
@@ -775,6 +777,7 @@ async function redactarTemporada(b: any) {
   let modelo = "";
   for (let intento = 0; intento < 2; intento++) {
     const r = await pedirIA({
+      origen: "mitico-evaluacion-familia",
       system: SYSTEM_TEMPORADA,
       user:
         partes.join("\n\n") +

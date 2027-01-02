@@ -3,11 +3,9 @@
 //
 // Sin imports ni acceso a datos: decide CUÁNDO toca cada aviso y escribe los
 // textos. index.ts lee los datos, llama aquí y manda los push.
-//   1. Grupos publicados sin confirmar: recordatorio al entrenador a <24 h del
-//      inicio; si a <12 h sigue sin confirmar, aviso a Jose.
-//   2. Disponibilidad sin contestar: recordatorio a <24 h del límite.
-//   3. Reportes: segundo aviso al entrenador a las 48 h (el primero, a las
-//      24 h, lo manda ya mitico-report-reminders).
+//   1. Grupos publicados que a <12 h siguen sin confirmar: aviso a Jose.
+//   2 y 3. Recordatorios a entrenadores (confirmar, disponibilidad, reportes):
+//      quitados el 02/01/2027, los junta mitico-recordatorio-diario.
 //   8. Viernes 10:00: material del finde (camisetas rosas y chaquetas).
 // ---------------------------------------------------------------------------
 
@@ -45,11 +43,6 @@ export function madridAMs(fecha: string, hora: string): number | null {
   return t;
 }
 
-/** A los entrenadores no se les escribe de noche (22:00–09:00 de Madrid). */
-export function horaDeAvisarEntrenador(horaMadrid: number) {
-  return horaMadrid >= 9 && horaMadrid < 22;
-}
-
 /** A Jose, de 08:00 a 23:00. */
 export function horaDeAvisarJose(horaMadrid: number) {
   return horaMadrid >= 8 && horaMadrid < 23;
@@ -69,23 +62,10 @@ export type Pendiente = {
   desdeMs: number;
 };
 
-/** Recordatorio al entrenador: faltan ≤24 h y lo tiene desde hace ≥2 h. */
-export function tocaRecordarConfirmar(p: Pendiente, ahoraMs: number) {
-  const falta = p.inicioMs - ahoraMs;
-  return falta > 0 && falta <= 24 * HORA_MS && ahoraMs - p.desdeMs >= 2 * HORA_MS;
-}
-
 /** Aviso a Jose: faltan ≤12 h y lo tiene desde hace ≥3 h. */
 export function tocaAvisarJoseConfirmar(p: Pendiente, ahoraMs: number) {
   const falta = p.inicioMs - ahoraMs;
   return falta > 0 && falta <= 12 * HORA_MS && ahoraMs - p.desdeMs >= 3 * HORA_MS;
-}
-
-export function textoRecordarConfirmar(p: Pick<Pendiente, 'grupo' | 'fecha' | 'hora'>) {
-  return {
-    titulo: 'Confirma tu grupo',
-    cuerpo: `Tienes «${p.grupo}» el ${diaSemanaIso(p.fecha)} ${fechaCorta(p.fecha)} a las ${String(p.hora).slice(0, 5)} y aún no lo has confirmado. Entra y pulsa Confirmar.`,
-  };
 }
 
 export function textoJoseConfirmaciones(lista: Pick<Pendiente, 'entrenador' | 'grupo' | 'fecha' | 'hora'>[]) {
@@ -99,36 +79,6 @@ export function textoJoseConfirmaciones(lista: Pick<Pendiente, 'entrenador' | 'g
         ? `${lista[0].entrenador.split(' ')[0]} no ha confirmado «${lista[0].grupo}» (${diaSemanaIso(lista[0].fecha)} ${String(lista[0].hora).slice(0, 5)}).`
         : `Sin confirmar: ${nombres.slice(0, 4).join(', ')}${nombres.length > 4 ? '…' : ''}.`,
     cuerpoLargo: `Señor Cubero, quedan menos de 12 horas y estos grupos siguen sin confirmar por el entrenador:\n${lista.map(linea).join('\n')}\n\nQuizá convenga llamarles.`,
-  };
-}
-
-// ---- 2. disponibilidad -------------------------------------------------------
-
-/** Faltan ≤24 h para el límite y aún no ha pasado. */
-export function tocaRecordarDisponibilidad(limiteMs: number, ahoraMs: number) {
-  const falta = limiteMs - ahoraMs;
-  return falta > 0 && falta <= 24 * HORA_MS;
-}
-
-export function textoRecordarDisponibilidad(pendientes: number, total: number, limiteTexto: string) {
-  return {
-    titulo: 'Te falta la disponibilidad',
-    cuerpo: `Te ${pendientes === 1 ? 'falta 1 turno' : `faltan ${pendientes} turnos`} de ${total} por contestar. Se cierra ${limiteTexto}.`,
-  };
-}
-
-// ---- 3. reportes ----------------------------------------------------------------
-
-/** Segundo aviso: la sesión acabó hace ≥48 h (y como mucho hace 7 días). */
-export function tocaSegundoAvisoReportes(finMs: number, ahoraMs: number) {
-  const pasado = ahoraMs - finMs;
-  return pasado >= 48 * HORA_MS && pasado <= 7 * 24 * HORA_MS;
-}
-
-export function textoSegundoAvisoReportes(total: number, fecha: string) {
-  return {
-    titulo: 'Siguen pendientes tus reportes',
-    cuerpo: `Segundo aviso: te ${total === 1 ? 'queda 1 reporte' : `quedan ${total} reportes`} del ${diaSemanaIso(fecha)} ${fechaCorta(fecha)}. Entra para completarlos.`,
   };
 }
 

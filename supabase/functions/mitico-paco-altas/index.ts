@@ -267,7 +267,7 @@ Datos (solo si el usuario los dice explícitamente; si no, null; no inventes):
 ${draft ? `\nHAY UN ALTA EN PREPARACIÓN con estos datos ya recogidos: ${JSON.stringify(draft)}. Si el mensaje aporta datos que faltan o corrige alguno, devuelve action alta_create con TODOS los campos (los ya recogidos más los nuevos). Si no tiene que ver con el alta, not_altas.` : ""}`;
 
   // IA compartida (./ia.ts): Cloudflare rápido → Gemini sin «pensar».
-  const r = await pedirIA({ system: sys, user: text, json: true, nivel: "rapido", maxTokens: 600 });
+  const r = await pedirIA({ origen: "mitico-paco-altas", system: sys, user: text, json: true, nivel: "rapido", maxTokens: 600 });
   return JSON.parse(r.texto);
 }
 

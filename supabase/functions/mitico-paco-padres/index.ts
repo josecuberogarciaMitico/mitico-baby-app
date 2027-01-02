@@ -217,6 +217,7 @@ type OpcGemini = { temp?: number; hedgeMs?: number; timeoutMs?: number };
 // ROUTER_MODELS = entender la frase (rápido); WRITER_MODELS = redactar (pensar).
 export async function gemini(models: string[], sys: string, user: string, json: boolean, _thinking?: Pensar, opc: OpcGemini = {}): Promise<string> {
   const r = await pedirIA({
+    origen: "mitico-paco-padres",
     system: sys,
     user,
     json,

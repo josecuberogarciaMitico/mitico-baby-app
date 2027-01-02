@@ -5,8 +5,6 @@ import {
   type CanceladoAviso,
   type MaterialDia,
   type Pendiente,
-  fechaCorta,
-  horaDeAvisarEntrenador,
   horaDeAvisarJose,
   madridAMs,
   objetivoDeTrabajo,
@@ -15,14 +13,8 @@ import {
   textoJoseConfirmaciones,
   textoCancelados,
   textoMaterial,
-  textoRecordarConfirmar,
-  textoRecordarDisponibilidad,
-  textoSegundoAvisoReportes,
   tocaAvisarJoseConfirmar,
   tocaMaterial,
-  tocaRecordarConfirmar,
-  tocaRecordarDisponibilidad,
-  tocaSegundoAvisoReportes,
 } from './automaticos.ts'
 
 // ---------------------------------------------------------------------------
@@ -40,10 +32,11 @@ import {
 //   los avisos CAMBIO_TURNO_FAMILIA que la base de datos ha creado (28/10).
 // - Con action 'tick' (cron cada 5 min) manda además los recordatorios de
 //   Secretaría que ya tocan y, a las 08:30, el parte de la mañana (29/10).
-// - En ese mismo tick Paco «persigue» por Jose (29/10, automaticos.ts):
-//   recuerda a los entrenadores los grupos sin confirmar, la disponibilidad
-//   sin contestar y los reportes atrasados (2º aviso), avisa a Jose si un
-//   grupo sigue sin confirmar a <12 h, y el viernes manda el material del finde.
+// - En ese mismo tick Paco «persigue» por Jose (29/10, automaticos.ts): avisa
+//   a Jose si un grupo sigue sin confirmar a <12 h y el viernes manda el
+//   material del finde. A los entrenadores ya NO les escribe (02/01/2027): sus
+//   recordatorios van juntos en mitico-recordatorio-diario desde el 17/11 y la
+//   base de datos rechazaba estos, cada 5 minutos, sin que llegaran nunca.
 // - 45 min antes de cada turno, resumen de grupos y objetivos para Jose (01/11).
 // ---------------------------------------------------------------------------
 
@@ -537,49 +530,6 @@ async function clavesYaUsadas(admin: any, tabla: string, claves: string[]) {
   return usadas
 }
 
-async function avisarEntrenador(admin: any, a: {
-  tipo: string; semanaInicio: string; entrenadorId: string; dedupeKey: string; titulo: string; cuerpo: string; metadata?: Record<string, unknown>
-}) {
-  const { data: reserva, error } = await admin.from('push_notificaciones_log_app').insert({
-    tipo: a.tipo, semana_inicio: a.semanaInicio, entrenador_id: a.entrenadorId, dedupe_key: a.dedupeKey,
-    titulo: a.titulo, cuerpo: a.cuerpo, estado: 'reservada', metadata: { ...(a.metadata || {}), origen: 'paco' },
-  }).select('id').maybeSingle()
-  if (error) {
-    if (error.code === '23505') return 'duplicado'
-    throw error
-  }
-  const { data: subs, error: se } = await admin.from('push_subscriptions_app')
-    .select('id,endpoint,p256dh,auth_key').eq('entrenador_id', a.entrenadorId).eq('activo', true)
-  if (se) throw se
-  const ahoraIso = () => new Date().toISOString()
-  if (!subs?.length) {
-    await admin.from('push_notificaciones_log_app').update({ estado: 'sin_suscripcion', updated_at: ahoraIso() }).eq('id', reserva.id)
-    return 'sin_suscripcion'
-  }
-  webpush.setVapidDetails(Deno.env.get('VAPID_SUBJECT') || '', Deno.env.get('VAPID_PUBLIC_KEY') || '', Deno.env.get('VAPID_PRIVATE_KEY') || '')
-  const payload = JSON.stringify({
-    title: a.titulo, body: a.cuerpo, icon: '/icon-192.png', badge: '/favicon-32.png', tag: a.dedupeKey, renotify: false,
-    data: { url: '/?push=entrenador', tipo: a.tipo, semana_inicio: a.semanaInicio },
-  })
-  let enviados = 0
-  const errores: string[] = []
-  for (const s of subs) {
-    try {
-      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth_key } }, payload, { TTL: 60 * 60 * 12 })
-      enviados += 1
-    } catch (e: any) {
-      errores.push(String(e?.message || e || 'Error Web Push'))
-      const code = Number(e?.statusCode || 0)
-      if (code === 404 || code === 410) await admin.from('push_subscriptions_app').update({ activo: false, updated_at: ahoraIso() }).eq('id', s.id)
-    }
-  }
-  await admin.from('push_notificaciones_log_app').update({
-    estado: enviados ? 'enviada' : 'fallida', dispositivos_enviados: enviados,
-    error: errores.length ? errores.join(' | ').slice(0, 3000) : null, enviado_at: enviados ? ahoraIso() : null, updated_at: ahoraIso(),
-  }).eq('id', reserva.id)
-  return enviados ? 'enviada' : 'fallida'
-}
-
 /** Guarda uno o varios avisos para Jose y manda UN solo push con el resumen. */
 async function avisarJose(admin: any, filas: { tipo: string; titulo: string; cuerpo: string; dedupe_key: string }[], push: { titulo: string; cuerpo: string; tag: string; tipo: string }) {
   const ids: string[] = []
@@ -597,11 +547,6 @@ async function avisarJose(admin: any, filas: { tipo: string; titulo: string; cue
   return { enviado: true, push_estado: r.estado }
 }
 
-const lunesDeIso = (iso: string) => {
-  const [y, m, d] = iso.slice(0, 10).split('-').map(Number)
-  return isoDate(mondayOf(y, m, d))
-}
-
 // 1 · Grupos publicados que el entrenador aún no ha confirmado.
 async function perseguirConfirmaciones(admin: any, ahora: ReturnType<typeof madridParts>, enviar: boolean) {
   const hoy = `${ahora.y}-${pad(ahora.m)}-${pad(ahora.d)}`
@@ -610,12 +555,12 @@ async function perseguirConfirmaciones(admin: any, ahora: ReturnType<typeof madr
     .gte('fecha', hoy).lte('fecha', isoDate(Date.parse(hoy + 'T12:00:00Z') + 2 * 86400000))
   if (e1) throw e1
   const ses = new Map((sesiones || []).map((s: any) => [String(s.id), s]))
-  if (!ses.size) return { entrenador: [], jose: [] }
+  if (!ses.size) return { jose: [] }
   const { data: grupos, error: e2 } = await admin.from('grupos').select('id,sesion_id,nombre_grupo,publicado_at')
     .in('sesion_id', [...ses.keys()]).eq('publicado', true).eq('cancelado', false)
   if (e2) throw e2
   const gm = new Map((grupos || []).map((g: any) => [String(g.id), g]))
-  if (!gm.size) return { entrenador: [], jose: [] }
+  if (!gm.size) return { jose: [] }
   const gIds = [...gm.keys()]
   const [{ data: asig, error: e3 }, { data: extra, error: e4 }] = await Promise.all([
     admin.from('asignaciones_entrenadores').select('grupo_id,entrenador_id,estado_confirmacion,asignado_at,created_at').in('grupo_id', gIds),
@@ -625,7 +570,7 @@ async function perseguirConfirmaciones(admin: any, ahora: ReturnType<typeof madr
   if (e4) throw e4
   const sinConfirmar = [...(asig || []), ...(extra || [])]
     .filter((a: any) => a.entrenador_id && String(a.estado_confirmacion || '').trim().toLowerCase() !== 'confirmado')
-  if (!sinConfirmar.length) return { entrenador: [], jose: [] }
+  if (!sinConfirmar.length) return { jose: [] }
   const entIds = [...new Set(sinConfirmar.map((a: any) => String(a.entrenador_id)))]
   const { data: ents, error: e5 } = await admin.from('entrenadores').select('id,nombre_completo').in('id', entIds)
   if (e5) throw e5
@@ -643,28 +588,12 @@ async function perseguirConfirmaciones(admin: any, ahora: ReturnType<typeof madr
     })
   }
 
-  const paraEntrenador = horaDeAvisarEntrenador(ahora.h) ? pendientes.filter((p) => tocaRecordarConfirmar(p, ahoraMs)) : []
   const paraJose = horaDeAvisarJose(ahora.h) ? pendientes.filter((p) => tocaAvisarJoseConfirmar(p, ahoraMs)) : []
-  const claveE = (p: Pendiente) => `confirmar-recordatorio:${p.grupoId}:${p.entrenadorId}`
   const claveJ = (p: Pendiente) => `confirmacion-jose:${p.grupoId}:${p.entrenadorId}`
-  const [usadasE, usadasJ] = await Promise.all([
-    clavesYaUsadas(admin, 'push_notificaciones_log_app', paraEntrenador.map(claveE)),
-    clavesYaUsadas(admin, 'paco_avisos', paraJose.map(claveJ)),
-  ])
-  const nuevosE = paraEntrenador.filter((p) => !usadasE.has(claveE(p)))
+  const usadasJ = await clavesYaUsadas(admin, 'paco_avisos', paraJose.map(claveJ))
   const nuevosJ = paraJose.filter((p) => !usadasJ.has(claveJ(p)))
-  const resultado = {
-    entrenador: nuevosE.map((p) => `${p.entrenador} · ${p.grupo} ${p.fecha} ${p.hora}`),
-    jose: nuevosJ.map((p) => `${p.entrenador} · ${p.grupo} ${p.fecha} ${p.hora}`),
-  }
+  const resultado = { jose: nuevosJ.map((p) => `${p.entrenador} · ${p.grupo} ${p.fecha} ${p.hora}`) }
   if (!enviar) return resultado
-  for (const p of nuevosE) {
-    const t = textoRecordarConfirmar(p)
-    await avisarEntrenador(admin, {
-      tipo: 'CONFIRMAR_GRUPO_RECORDATORIO', semanaInicio: lunesDeIso(p.fecha), entrenadorId: p.entrenadorId,
-      dedupeKey: claveE(p), titulo: t.titulo, cuerpo: t.cuerpo, metadata: { grupo_id: p.grupoId },
-    })
-  }
   if (nuevosJ.length) {
     const t = textoJoseConfirmaciones(nuevosJ)
     await avisarJose(
@@ -674,66 +603,6 @@ async function perseguirConfirmaciones(admin: any, ahora: ReturnType<typeof madr
     )
   }
   return resultado
-}
-
-// 2 · Disponibilidad sin contestar a menos de 24 h del límite.
-async function perseguirDisponibilidad(admin: any, ahora: ReturnType<typeof madridParts>, enviar: boolean) {
-  if (!horaDeAvisarEntrenador(ahora.h)) return { entrenador: [] }
-  const datos = await datosDisponibilidad(admin, ahora)
-  if (!datos || !datos.limiteRaw) return { entrenador: [] }
-  const limiteMs = Date.parse(datos.limiteRaw)
-  if (!Number.isFinite(limiteMs) || !tocaRecordarDisponibilidad(limiteMs, Date.now())) return { entrenador: [] }
-  const faltan = datos.entrenadores.filter((e) => e.pend > 0)
-  const clave = (id: string) => `disp-recordatorio:${datos.semanaInicio}:${id}`
-  const usadas = await clavesYaUsadas(admin, 'push_notificaciones_log_app', faltan.map((e) => clave(e.id)))
-  const nuevos = faltan.filter((e) => !usadas.has(clave(e.id)))
-  if (enviar) {
-    const [, h, mi] = (datos.limite.match(/T(\d{2}):(\d{2})/) || [])
-    const cuando = `el ${DIAS[new Date(datos.limite.slice(0, 10) + 'T12:00:00Z').getUTCDay()]} ${fechaCorta(datos.limite)} a las ${h}:${mi}`
-    for (const e of nuevos) {
-      const t = textoRecordarDisponibilidad(e.pend, e.total, cuando)
-      await avisarEntrenador(admin, {
-        tipo: 'DISPONIBILIDAD_RECORDATORIO', semanaInicio: datos.semanaInicio, entrenadorId: e.id,
-        dedupeKey: clave(e.id), titulo: t.titulo, cuerpo: t.cuerpo, metadata: { pendientes: e.pend, total: e.total },
-      })
-    }
-  }
-  return { entrenador: nuevos.map((e) => `${e.nombre} (${e.pend} de ${e.total})`) }
-}
-
-// 3 · Segundo aviso de reportes (48 h después de la sesión).
-async function perseguirReportes(admin: any, ahora: ReturnType<typeof madridParts>, enviar: boolean) {
-  if (!horaDeAvisarEntrenador(ahora.h)) return { entrenador: [] }
-  const hoy = `${ahora.y}-${pad(ahora.m)}-${pad(ahora.d)}`
-  const filas = await leerTodo((a, b) => admin.from('v_reportes_pendientes_entrenador_dos_entrenadores')
-    .select('entrenador_id,entrenador,fecha,hora_fin,grupo_id,alumno_id')
-    .eq('estado_reporte', 'Falta reporte').eq('estado_asistencia', 'Presente')
-    .gte('fecha', isoDate(Date.parse(hoy + 'T12:00:00Z') - 7 * 86400000)).lt('fecha', hoy).range(a, b))
-  const ahoraMs = Date.now()
-  const grupos = new Map<string, { entrenadorId: string; entrenador: string; fecha: string; claves: Set<string> }>()
-  for (const f of filas) {
-    if (!f.entrenador_id || !f.fecha || !f.hora_fin) continue
-    const fin = madridAMs(String(f.fecha), String(f.hora_fin))
-    if (fin === null || !tocaSegundoAvisoReportes(fin, ahoraMs)) continue
-    const k = `${f.entrenador_id}|${String(f.fecha).slice(0, 10)}`
-    const g = grupos.get(k) || { entrenadorId: String(f.entrenador_id), entrenador: String(f.entrenador || ''), fecha: String(f.fecha).slice(0, 10), claves: new Set<string>() }
-    g.claves.add(`${f.grupo_id || ''}:${f.alumno_id || ''}`)
-    grupos.set(k, g)
-  }
-  const lista = [...grupos.values()]
-  const clave = (g: (typeof lista)[number]) => `reports-pending-2:${g.fecha}:${g.entrenadorId}`
-  const usadas = await clavesYaUsadas(admin, 'push_notificaciones_log_app', lista.map(clave))
-  const nuevos = lista.filter((g) => !usadas.has(clave(g)))
-  if (enviar) {
-    for (const g of nuevos) {
-      const t = textoSegundoAvisoReportes(g.claves.size, g.fecha)
-      await avisarEntrenador(admin, {
-        tipo: 'REPORTES_PENDIENTES', semanaInicio: lunesDeIso(g.fecha), entrenadorId: g.entrenadorId,
-        dedupeKey: clave(g), titulo: t.titulo, cuerpo: t.cuerpo, metadata: { fechas_entrenamiento: [g.fecha], total_reportes: g.claves.size, segundo_aviso: true },
-      })
-    }
-  }
-  return { entrenador: nuevos.map((g) => `${g.entrenador} · ${g.fecha} (${g.claves.size})`) }
 }
 
 // 8 · Viernes 10:00: material del finde.
@@ -866,8 +735,6 @@ async function perseguirTodo(admin: any, enviar = true) {
   const salida: Record<string, unknown> = {}
   const pasos: [string, () => Promise<unknown>][] = [
     ['confirmaciones', () => perseguirConfirmaciones(admin, ahora, enviar)],
-    ['disponibilidad', () => perseguirDisponibilidad(admin, ahora, enviar)],
-    ['reportes', () => perseguirReportes(admin, ahora, enviar)],
     ['material', () => materialFinde(admin, ahora, enviar)],
     ['resumen_sesion', () => resumenSesiones(admin, ahora, enviar)],
     ['cancelados_aimharder', () => canceladosAimHarder(admin, ahora, enviar)],
@@ -924,7 +791,7 @@ Deno.serve(async (req) => {
         if (m.h === 8 && m.mi >= 30 && m.mi < 40) {
           parte = await enviarParteManana(admin, `parte:${m.y}-${pad(m.m)}-${pad(m.d)}`)
         }
-        // Paco persigue por Jose (confirmaciones, disponibilidad, reportes, material).
+        // Paco persigue por Jose (confirmaciones, material, resumen del turno, cancelados).
         const persecucion = await perseguirTodo(admin)
         return json({ ok: true, recordatorios, avisos, parte, persecucion })
       }

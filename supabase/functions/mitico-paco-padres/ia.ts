@@ -46,6 +46,8 @@ export type PeticionIA = {
   totalMs?: number;
   /** true: prueba Gemini antes que Cloudflare (los borradores de Paco a familias). */
   geminiPrimero?: boolean;
+  /** Función que lo pide, para la pantalla «Salud». */
+  origen?: string;
 };
 
 export type RespuestaIA = { texto: string; proveedor: string; modelo: string; ms: number };
@@ -137,6 +139,42 @@ async function gemini(p: Paso, req: PeticionIA, signal: AbortSignal): Promise<st
     .trim();
 }
 
+// ---- Salud de la app (02/01/2027) -------------------------------------------
+// Apunta en salud_eventos_app cuándo falla la IA o entra un respaldo, para que
+// se vea en la pantalla «Salud». Solo guarda el modelo y el motivo técnico:
+// nunca el texto pedido, la respuesta ni lo que conteste el proveedor. Va
+// aparte y sin esperar: si no se puede apuntar, la IA sigue igual.
+
+declare const EdgeRuntime: { waitUntil(promesa: Promise<unknown>): void } | undefined;
+
+/** Deja «modelo: motivo» sin nada que pueda traer texto de una familia. */
+export function motivoLimpio(fallo: string): string {
+  const corte = fallo.indexOf(": ");
+  const nombre = corte > 0 ? fallo.slice(0, corte) : "";
+  const modelo = Object.values(CADENAS).flat().some((p) => p.modelo === nombre) ? nombre.split("/").pop() : "ia";
+  const motivo = corte > 0 ? fallo.slice(corte + 2) : fallo;
+  const conocido = motivo.match(/^(HTTP \d{3}|tiempo agotado|sin clave|JSON no válido|vacío|respuesta no JSON|cortado por longitud|faltan )/);
+  return `${modelo}: ${conocido ? conocido[1].replace("faltan ", "respuesta incompleta") : "error de conexión"}`;
+}
+
+function apuntarSalud(tipo: "ia_fallo" | "ia_respaldo", origen: string | undefined, detalle: string) {
+  try {
+    const url = Deno.env.get("SUPABASE_URL") || "";
+    const clave = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+    if (!url || !clave) return;
+    const envio = fetch(`${url}/rest/v1/salud_eventos_app`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: clave, Authorization: `Bearer ${clave}`, Prefer: "return=minimal" },
+      body: JSON.stringify({ origen: origen || "ia", tipo, detalle: detalle.slice(0, 300) }),
+      signal: AbortSignal.timeout(4000),
+    }).then(async (r) => {
+      await r.body?.cancel();
+      if (!r.ok) console.error(`salud: no se pudo apuntar (HTTP ${r.status})`);
+    }).catch(() => console.error("salud: no se pudo apuntar"));
+    if (typeof EdgeRuntime !== "undefined") EdgeRuntime?.waitUntil(envio);
+  } catch { /* apuntar nunca puede romper la respuesta */ }
+}
+
 // Gemini primero «con red»: si a los ESPERA_GEMINI_MS no ha contestado, arranca
 // también Cloudflare y vale la primera respuesta buena. Gemini a veces tarda
 // 20 s o más (04/12/2026: varios «tiempo agotado» seguidos) y Jose esperaba todo
@@ -161,9 +199,15 @@ async function geminiConRed(req: PeticionIA): Promise<RespuestaIA> {
     // Si Gemini falla rápido (sin cuota, error), el respaldo no espera.
     primero.catch(lanzar);
   });
-  return await Promise.any([primero, respaldo]).catch((e) => {
+  // Las dos ramas llevan «cadena» y no apuntan nada: aquí se sabe cómo acabó.
+  const fallos: string[] = [];
+  const r = await Promise.any([primero, respaldo]).catch((e) => {
+    for (const x of e?.errors || []) fallos.push(...String(x?.message || "").replace(/^ia: /, "").split(" | ").filter((t) => CADENAS[nivel].some((p) => t.startsWith(`${p.modelo}: `))));
+    apuntarSalud("ia_fallo", req.origen, `${nivel} · ${fallos.map(motivoLimpio).join(" | ") || "sin respuesta"}`);
     throw new Error(`ia: ${(e?.errors || []).map((x: Error) => x?.message).join(" | ") || "sin respuesta"}`);
   });
+  if (r.proveedor !== "gemini") apuntarSalud("ia_respaldo", req.origen, `${r.modelo.split("/").pop()} contestó antes que Gemini`);
+  return r;
 }
 
 export async function pedirIA(req: PeticionIA & { cadena?: Paso[] }): Promise<RespuestaIA> {
@@ -186,6 +230,7 @@ export async function pedirIA(req: PeticionIA & { cadena?: Paso[] }): Promise<Re
       if (!texto) throw new Error(req.json ? "JSON no válido" : "vacío");
       const ms = Date.now() - t0;
       console.log(`ia ok ${nivel} ${paso.modelo} ${ms}ms${fallos.length ? ` (antes: ${fallos.join(" | ")})` : ""}`);
+      if (!req.cadena && fallos.length) apuntarSalud("ia_respaldo", req.origen, `${paso.modelo.split("/").pop()} contestó tras ${fallos.map(motivoLimpio).join(" | ")}`);
       return { texto, proveedor: paso.proveedor, modelo: paso.modelo, ms };
     } catch (e) {
       const motivo = c.signal.aborted ? "tiempo agotado" : String((e as Error)?.message || e).slice(0, 140);
@@ -195,5 +240,6 @@ export async function pedirIA(req: PeticionIA & { cadena?: Paso[] }): Promise<Re
     }
   }
   console.error(`ia fallo ${nivel}: ${fallos.join(" | ")}`);
+  if (!req.cadena) apuntarSalud("ia_fallo", req.origen, `${nivel} · ${fallos.map(motivoLimpio).join(" | ") || "sin tiempo"}`);
   throw new Error(`ia: ${fallos.join(" | ") || "sin tiempo"}`);
 }

@@ -232,7 +232,7 @@ async function clasificar(texto: string): Promise<Clase | null> {
 - "pide_algo": true si pide, pregunta o propone cualquier cosa (recuperar, cambiar, que le avisen, que le guarden plaza...).
 Ante la mínima duda: "otro" y pide_algo true.`;
   try {
-    const r = await pedirIA({ system: sys, user: texto.slice(0, 1200), json: true, nivel: "rapido", temperatura: 0, maxTokens: 200, totalMs: 25000 });
+    const r = await pedirIA({ origen: "mitico-whatsapp-webhook", system: sys, user: texto.slice(0, 1200), json: true, nivel: "rapido", temperatura: 0, maxTokens: 200, totalMs: 25000 });
     return clasificacionValida(JSON.parse(r.texto));
   } catch (e) {
     console.error("mitico-whatsapp-webhook clasificar", e);

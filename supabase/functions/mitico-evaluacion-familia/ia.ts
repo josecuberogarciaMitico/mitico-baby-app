@@ -52,6 +52,8 @@ export type PeticionIA = {
   campos?: string[];
   /** 03/12: esquema JSON de la respuesta (solo Claude: se usa en la herramienta «responder»). */
   esquema?: Record<string, unknown>;
+  /** Función que lo pide, para la pantalla «Salud». */
+  origen?: string;
 };
 
 export type RespuestaIA = { texto: string; proveedor: string; modelo: string; ms: number };
@@ -230,6 +232,42 @@ async function gemini(p: Paso, req: PeticionIA, signal: AbortSignal): Promise<st
     .trim();
 }
 
+// ---- Salud de la app (02/01/2027) -------------------------------------------
+// Apunta en salud_eventos_app cuándo falla la IA o entra un respaldo, para que
+// se vea en la pantalla «Salud». Solo guarda el modelo y el motivo técnico:
+// nunca el texto pedido, la respuesta ni lo que conteste el proveedor. Va
+// aparte y sin esperar: si no se puede apuntar, la IA sigue igual.
+
+declare const EdgeRuntime: { waitUntil(promesa: Promise<unknown>): void } | undefined;
+
+/** Deja «modelo: motivo» sin nada que pueda traer texto de una familia. */
+export function motivoLimpio(fallo: string): string {
+  const corte = fallo.indexOf(": ");
+  const nombre = corte > 0 ? fallo.slice(0, corte) : "";
+  const modelo = Object.values(CADENAS).flat().some((p) => p.modelo === nombre) ? nombre.split("/").pop() : "ia";
+  const motivo = corte > 0 ? fallo.slice(corte + 2) : fallo;
+  const conocido = motivo.match(/^(HTTP \d{3}|tiempo agotado|sin clave|JSON no válido|vacío|respuesta no JSON|cortado por longitud|faltan )/);
+  return `${modelo}: ${conocido ? conocido[1].replace("faltan ", "respuesta incompleta") : "error de conexión"}`;
+}
+
+function apuntarSalud(tipo: "ia_fallo" | "ia_respaldo", origen: string | undefined, detalle: string) {
+  try {
+    const url = Deno.env.get("SUPABASE_URL") || "";
+    const clave = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+    if (!url || !clave) return;
+    const envio = fetch(`${url}/rest/v1/salud_eventos_app`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: clave, Authorization: `Bearer ${clave}`, Prefer: "return=minimal" },
+      body: JSON.stringify({ origen: origen || "ia", tipo, detalle: detalle.slice(0, 300) }),
+      signal: AbortSignal.timeout(4000),
+    }).then(async (r) => {
+      await r.body?.cancel();
+      if (!r.ok) console.error(`salud: no se pudo apuntar (HTTP ${r.status})`);
+    }).catch(() => console.error("salud: no se pudo apuntar"));
+    if (typeof EdgeRuntime !== "undefined") EdgeRuntime?.waitUntil(envio);
+  } catch { /* apuntar nunca puede romper la respuesta */ }
+}
+
 export async function pedirIA(req: PeticionIA): Promise<RespuestaIA> {
   const nivel: NivelIA = req.nivel || "rapido";
   const inicio = Date.now();
@@ -261,6 +299,7 @@ export async function pedirIA(req: PeticionIA): Promise<RespuestaIA> {
       }
       const ms = Date.now() - t0;
       console.log(`ia ok ${nivel} ${paso.modelo} ${ms}ms${fallos.length ? ` (antes: ${fallos.join(" | ")})` : ""}`);
+      if (fallos.length) apuntarSalud("ia_respaldo", req.origen, `${paso.modelo.split("/").pop()} contestó tras ${fallos.map(motivoLimpio).join(" | ")}`);
       return { texto, proveedor: paso.proveedor, modelo: paso.modelo, ms };
     } catch (e) {
       const motivo = c.signal.aborted ? "tiempo agotado" : String((e as Error)?.message || e).slice(0, 140);
@@ -270,5 +309,6 @@ export async function pedirIA(req: PeticionIA): Promise<RespuestaIA> {
     }
   }
   console.error(`ia fallo ${nivel}: ${fallos.join(" | ")}`);
+  apuntarSalud("ia_fallo", req.origen, `${nivel} · ${fallos.map(motivoLimpio).join(" | ") || "sin tiempo"}`);
   throw new Error(`ia: ${fallos.join(" | ") || "sin tiempo"}`);
 }

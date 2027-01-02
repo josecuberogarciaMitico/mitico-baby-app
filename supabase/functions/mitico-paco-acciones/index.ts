@@ -81,7 +81,7 @@ export function pareceDisponibilidad(texto: string) {
 // Se mantiene el nombre y la firma de gemini() para no tocar el resto del archivo.
 
 export async function gemini(_models: string[], sys: string, user: string, _hedgeMs = 4000, _timeoutMs = 12000): Promise<string> {
-  const r = await pedirIA({ system: sys, user, json: true, nivel: "rapido", maxTokens: 900 });
+  const r = await pedirIA({ origen: "mitico-paco-acciones", system: sys, user, json: true, nivel: "rapido", maxTokens: 900 });
   return r.texto;
 }
 

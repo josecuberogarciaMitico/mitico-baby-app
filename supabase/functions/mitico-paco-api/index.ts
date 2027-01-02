@@ -276,6 +276,7 @@ async function geminiWithFallback(
   _thinkingLevel?: "low" | "medium" | "high",
 ) {
   const r = await pedirIA({
+    origen: "mitico-paco-api",
     system: systemText,
     user: userText,
     json: jsonMode,
