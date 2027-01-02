@@ -153,6 +153,9 @@
 .cg-grupo-top > b { background: #fff; }
 .cg-grupo.is-grande .cg-grupo-top > b { color: #1e4f91; }
 .cg-alumno { padding: 12px; border-radius: 16px; background: #fff; }
+#agenda-sesion-trabajo .cg-tocar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; width: 100%; min-height: 44px; margin: 0; padding: 0 !important; border: 0; border-radius: 12px; background: none; box-shadow: none; color: #0f172a; font: inherit; font-size: 15px; font-weight: 750; text-align: left; cursor: pointer; }
+.cg-tocar small { flex: 1 0 100%; color: #64748b; font-size: 12px; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
+.cg-tocar:focus-visible { outline: 3px solid #047857; outline-offset: 2px; }
 .cg-valida { padding: 11px 13px !important; border: 0 !important; border-radius: 16px !important; font-size: 14px; line-height: 1.35; }
 .cg-valida ul { padding-left: 0 !important; list-style: none; font-weight: 600; }
 #agenda-sesion-trabajo .cg-alumno select { width: 100%; min-height: 44px; border: 0 !important; border-radius: 13px; background-color: #eef2f6 !important; }

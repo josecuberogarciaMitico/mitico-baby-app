@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { nombreTablero } from '../agenda/GruposTableroAgenda';
+import { EnlaceWhatsappFamilia, nombreTablero } from '../agenda/GruposTableroAgenda';
 import {
   bajaDesde,
   cambiosDelPlan,
@@ -55,6 +55,8 @@ type Props = {
   marcarNoViene: (grupoId: string, alumnoId: string, noVieneAhora: boolean) => void;
   solicitud: SolicitudIntensivo | null;
   pedir: (s: SolicitudIntensivo | null) => void;
+  /** Enlace de WhatsApp de la familia, si la ficha tiene teléfono. */
+  whatsapp: (alumnoId: string) => string | null;
   soloLectura: boolean;
   /** Los niños sin colocar y las sugerencias solo se enseñan donde se organizan los grupos. */
   conAvisos: boolean;
@@ -193,9 +195,10 @@ function Hoja(props: Omit<Props, 'solicitud'> & { solicitud: SolicitudIntensivo;
 
   const cerrar = () => { if (!guardando) pedir(null); };
   useEffect(() => {
-    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') cerrar(); };
-    window.addEventListener('keydown', tecla);
-    return () => window.removeEventListener('keydown', tecla);
+    // Escape cierra solo esta hoja, no el turno que hay detrás.
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); cerrar(); } };
+    window.addEventListener('keydown', tecla, true);
+    return () => window.removeEventListener('keydown', tecla, true);
   });
 
   const grupos = gruposNumerados(abierto);
@@ -236,6 +239,7 @@ function Hoja(props: Omit<Props, 'solicitud'> & { solicitud: SolicitudIntensivo;
     }
   }
 
+  const enlaceFamilia = s.tipo === 'nino' ? props.whatsapp(s.alumnoId) : null;
   const noVieneHoy = s.tipo === 'nino' && props.noViene(abierto.diaId, s.alumnoId);
   const vinoHoy = s.tipo === 'nino' && props.vino(abierto.diaId, s.alumnoId);
   const baja = s.tipo === 'nino' && inscrito && !inscrito.baja
@@ -357,14 +361,15 @@ function Hoja(props: Omit<Props, 'solicitud'> & { solicitud: SolicitudIntensivo;
                 </>
               )}
               {error && <p className="hoja-aviso is-ojo" role="alert">{error} No se ha cambiado ningún día.</p>}
-              {s.tipo === 'nino' && !props.soloLectura && (
+              {s.tipo === 'nino' && (!props.soloLectura || enlaceFamilia) && (
                 <div className="ci-otros">
-                  {actual && (noVieneHoy || !vinoHoy) && (
+                  {enlaceFamilia && <EnlaceWhatsappFamilia url={enlaceFamilia} />}
+                  {!props.soloLectura && actual && (noVieneHoy || !vinoHoy) && (
                     <button type="button" disabled={guardando} onClick={() => { pedir(null); props.marcarNoViene(actual.grupo_id, s.alumnoId, noVieneHoy); }}>
                       {noVieneHoy ? 'Al final sí viene este día' : 'No viene este día'}
                     </button>
                   )}
-                  {baja && <button type="button" className="is-peligro" disabled={guardando} onClick={() => { setPaso('baja'); setError(''); }}>Deja el curso</button>}
+                  {!props.soloLectura && baja && <button type="button" className="is-peligro" disabled={guardando} onClick={() => { setPaso('baja'); setError(''); }}>Deja el curso</button>}
                 </div>
               )}
             </div>

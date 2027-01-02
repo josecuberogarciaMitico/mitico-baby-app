@@ -24,7 +24,7 @@
 .ci-hoja header small { color: #526072; font-size: 14px; font-weight: 600; }
 .ci-hoja h4 { margin: 6px 0 0; font-size: 15px; font-weight: 850; line-height: 1.35; }
 .ci-opciones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.ci-opcion { display: grid; gap: 1px; min-width: 0; min-height: 56px; margin: 0; padding: 9px 12px; border: 2px solid transparent; border-radius: 14px; background: #eef2f6; color: #0f172a; font-family: inherit; text-align: left; cursor: pointer; }
+.ci-opcion { display: grid; align-content: center; gap: 1px; min-width: 0; min-height: 56px; margin: 0; padding: 9px 12px; border: 2px solid transparent; border-radius: 14px; background: #eef2f6; color: #0f172a; font-family: inherit; text-align: left; cursor: pointer; }
 .ci-opcion b { font-size: 15px; font-weight: 800; overflow-wrap: anywhere; }
 .ci-opcion small { color: #475569; font-size: 13px; overflow-wrap: anywhere; }
 .ci-opcion[aria-pressed='true'] { border-color: #047857; background: #e5f5ee; }
@@ -36,10 +36,11 @@
 .ci-plan li.is-elige span, .ci-plan li.is-distinto span { color: #7a4200; font-weight: 700; }
 .ci-plan select { grid-column: 1 / -1; width: 100%; min-height: 46px; padding: 0 12px; border: 0; border-radius: 12px; background-color: #fff; color: #0f172a; font: inherit; font-size: 16px; }
 .ci-otros { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
-.ci-otros button { flex: 1 1 140px; min-height: 46px; margin: 0; padding: 0 12px; border: 0; border-radius: 14px; background: #eef2f6; color: #0f172a; font: inherit; font-size: 15px; font-weight: 750; cursor: pointer; }
+.ci-otros :is(button, a) { display: flex; align-items: center; justify-content: center; box-sizing: border-box; text-align: center; text-decoration: none; flex: 1 1 140px; min-height: 46px; margin: 0; padding: 0 12px; border: 0; border-radius: 14px; background: #eef2f6; color: #0f172a; font: inherit; font-size: 15px; font-weight: 750; cursor: pointer; }
+.ci-otros a { flex-basis: 100%; background: #d3f0e1; color: #065f46; }
 .ci-otros .is-peligro { background: #fdeceb; color: #a31d12; }
 .hoja.ci-hoja footer button:disabled { opacity: .45; cursor: default; }
-:is(.ci, .ci-hoja, .tc) :is(button, select):focus-visible { outline: 3px solid #047857; outline-offset: 2px; }
+:is(.ci, .ci-hoja, .tc) :is(button, select, a):focus-visible { outline: 3px solid #047857; outline-offset: 2px; }
 
 .pg-nino { width: 100%; min-height: 44px; margin: 0; border: 0; background: none; text-align: left; }
 .pg button.pg-nino:hover { transform: none; box-shadow: none; }

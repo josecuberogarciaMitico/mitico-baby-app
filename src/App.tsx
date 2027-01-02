@@ -13365,13 +13365,6 @@ async function abrirGestionOperativaIntensivoDia(
     return `PARTICULAR · ${alumno.alumno}`;
   }
 
-  function valorSelectorDestinoAlumnoAgenda(
-    alumno: AgendaRecomendacionSesionApp
-  ) {
-    const destino = destinoActualAlumnoAgenda(alumno);
-    return esGrupoParticularAgenda(destino) ? '__PARTICULAR__' : destino;
-  }
-
   function etiquetaDiaFechaAgenda(fechaIso: string) {
     const fecha = new Date(`${fechaIso}T12:00:00`);
     const dia = fecha
@@ -20093,7 +20086,6 @@ El grupo sigue en preparación: este cambio todavía no enviará ningún Push.${
             trabajoGrupoCreadoEditando,
             traerListadoBabyTurnoAgendaDesdeAimHarder,
             turnosTrabajoDiaAgenda,
-            valorSelectorDestinoAlumnoAgenda,
             volcarListadoAgendaOperativa,
           }}
         />

@@ -51,7 +51,8 @@ import { ReportSplitPanel } from '../dashboard/ReportSplitPanel';
 import { avisoRatioGrupoBaby, nivelesDe } from './dividirGrupoLogic';
 import { CambiosIntensivoAgenda, type SolicitudIntensivo } from '../intensivos/CambiosIntensivoAgenda';
 import type { InscritoCurso } from '../intensivos/cambiosCursoLogic';
-import { CifrasSesionAgenda, GruposTableroAgenda, PublicarListaAgenda, VentanaAjustesTablero, nombreTablero, type GrupoPublicarFila, type GrupoTablero, type ControlesGrupoTablero, type SelectTablero, type AccionGrupoTablero } from './GruposTableroAgenda';
+import { CifrasSesionAgenda, EnlaceWhatsappFamilia, GruposTableroAgenda, PublicarListaAgenda, VentanaAjustesTablero, nombreTablero, type GrupoPublicarFila, type GrupoTablero, type ControlesGrupoTablero, type SelectTablero, type AccionGrupoTablero } from './GruposTableroAgenda';
+import { HojaCambiarGrupo, type OpcionGrupo } from './HojaCambiarGrupo';
 import { ApuntadosAimHarder, useApuntadosSemana } from './ApuntadosAimHarder';
 import { apuntadosDelDia, listadoBabyAMano } from './listaAutomaticaLogic';
 import { PacoAimHarderResumen } from './PacoAimHarderResumen';
@@ -298,7 +299,6 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
     trabajoGrupoCreadoEditando,
     traerListadoBabyTurnoAgendaDesdeAimHarder,
     turnosTrabajoDiaAgenda,
-    valorSelectorDestinoAlumnoAgenda,
     volcarListadoAgendaOperativa,
   } = ctx;
 
@@ -494,19 +494,34 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
   const asignacionesSemanaListas = Boolean(semanaAgendaActiva) && semanaAsignacionesCargada === semanaAgendaActiva;
 
   const gruposPropuestaActuales = gruposRecomendadosAgenda();
-  // 17/11: el desplegable «Mover a» usa los MISMOS nombres que los títulos de
-  // los grupos (que se numeran por el orden en pantalla) y no ofrece grupos que
-  // se han quedado vacíos: antes, «Grupo 5» del desplegable podía ser otro
-  // grupo (o uno vacío) y el niño acababa solo en un grupo de 1.
-  const opcionesDestinoAgenda: Array<{ valor: string; etiqueta: string }> = [
-    // (Las particulares tienen su propia opción «Mover a particular».)
-    ...gruposPropuestaActuales
-      .map(([nombreGrupo, alumnosGrupo], indice) => ({ valor: nombreGrupo, etiqueta: nombreGrupoPropuestaApp(alumnosGrupo, indice) }))
-      .filter((opcion) => !esGrupoParticularAgenda(opcion.valor)),
-    ...(gruposAgendaManuales as string[])
-      .filter((manual) => !gruposPropuestaActuales.some(([nombreGrupo]) => nombreGrupo === manual))
-      .map((manual) => ({ valor: manual, etiqueta: `${manual} (vacío)` })),
-  ];
+  // 17/11: «¿A qué grupo?» usa los MISMOS nombres que los títulos de los grupos (que se
+  // numeran por el orden en pantalla) y no ofrece grupos que se han quedado vacíos.
+  // 02/01 (Jose): se abre tocando el nombre del niño, como en Intensivos.
+  const [ninoPropuestaId, setNinoPropuestaId] = useState('');
+  useEffect(() => setNinoPropuestaId(''), [agendaSesionActivaId, agendaPestanaProceso]);
+  const grupoDelElegido = gruposPropuestaActuales.find(([, ninos]) => ninos.some((n) => n.alumno_id === ninoPropuestaId));
+  const ninoPropuesta = grupoDelElegido?.[1].find((n) => n.alumno_id === ninoPropuestaId);
+
+  function opcionesDestinoPropuesta(): OpcionGrupo[] {
+    const actual = grupoDelElegido?.[0] || '';
+    const manuales = gruposAgendaManuales as string[];
+    const enUso = [...gruposPropuestaActuales.map(([nombre]) => nombre), ...(nombresGruposAgendaBase() as string[])];
+    let n = manuales.length + 1;
+    while (enUso.includes(`Grupo manual ${n}`)) n += 1;
+    return [
+      ...gruposPropuestaActuales
+        .map(([nombre, ninos], indice) => {
+          const [titulo, ...niveles] = nombreGrupoPropuestaApp(ninos, indice).split(' · Nivel ');
+          return { id: nombre, titulo, detalle: `${niveles.join(' · Nivel ')} · ${ninos.length} ${ninos.length === 1 ? 'niño' : 'niños'}`, aqui: nombre === actual };
+        })
+        .filter((opcion) => !esGrupoParticularAgenda(opcion.id)),
+      ...manuales
+        .filter((manual) => !gruposPropuestaActuales.some(([nombre]) => nombre === manual))
+        .map((manual) => ({ id: manual, titulo: manual, detalle: 'Vacío' })),
+      ...(Number(grupoDelElegido?.[1].length) > 1 ? [{ id: `Grupo manual ${n}`, titulo: 'Grupo nuevo', detalle: 'Empieza con este niño' }] : []),
+      { id: '__PARTICULAR__', titulo: 'Particular', detalle: 'Con Jose', aqui: esGrupoParticularAgenda(actual) },
+    ];
+  }
   const candidatosReubicacionBaby: BabyRelocationStudent[] = [];
   const candidatosVistos = new Set<string>();
   gruposPropuestaActuales.forEach(([nombreGrupo, alumnosGrupo]) => {
@@ -1077,6 +1092,12 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
     }).catch((err) => setError(err instanceof Error ? err.message : 'Error desconocido'));
   }
 
+  function whatsappFamiliaAgenda(alumnoId: string) {
+    return familyWhatsappUrl(
+      (alumnos as Array<{ alumno_id: string; telefono?: string | null }> | undefined)?.find((a) => a.alumno_id === alumnoId)?.telefono
+    );
+  }
+
   function gruposParaTableroAgenda(): GrupoTablero[] {
     const esBaby = sesionActivaEsBaby();
     return agendaGruposSesion.map((grupo: AgendaGrupoSesionApp, indice: number) => {
@@ -1105,13 +1126,9 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
               ? noViene ? 'No viene · recuperación' : estadoAsis === 'PRESENTE' ? 'Presente' : estadoAsis === 'LLEGA_TARDE' ? 'Llega tarde' : null
               : null,
             noViene,
-            // 20/11: pinchar el nombre abre el WhatsApp de la familia (teléfono de la ficha).
+            // WhatsApp de la familia (teléfono de la ficha): sale al tocar el nombre.
             whatsapp: alumnoSesion
-              ? familyWhatsappUrl(
-                  (alumnos as Array<{ alumno_id: string; telefono?: string | null }> | undefined)?.find(
-                    (a) => a.alumno_id === alumnoSesion.alumno_id
-                  )?.telefono
-                )
+              ? whatsappFamiliaAgenda(alumnoSesion.alumno_id)
               : null,
           };
         });
@@ -2455,6 +2472,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                       }}
                       solicitud={solicitudIntensivo}
                       pedir={setSolicitudIntensivo}
+                      whatsapp={whatsappFamiliaAgenda}
                       soloLectura={Boolean(ctx.esSoloConsultaUsuarioApp)}
                       conAvisos={agendaPestanaProceso !== 'publicar' && agendaGruposSesion.length > 0}
                     />
@@ -2829,10 +2847,28 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                         ))}
                       </div>
                       <p style={{ margin: '8px 0 0' }}>
-                        En la propuesta, usa «Mover a» para llevar niños a estos
-                        grupos. Si no la ves debajo, pulsa «Proponer los grupos».
+                        En la propuesta, toca el nombre de un niño para llevarlo a
+                        estos grupos. Si no la ves debajo, pulsa «Proponer los grupos».
                       </p>
                     </div>
+                  )}
+
+                  {ninoPropuesta && (
+                    <HojaCambiarGrupo
+                      nombre={nombreTablero(ninoPropuesta.alumno)}
+                      detalle={[
+                        nombreNivel(ninoPropuesta.nivel_resumen) || 'Sin nivel',
+                        perfilOperativoAlumnoApp(ninoPropuesta.alumno_id)?.edad_aprox ? `${perfilOperativoAlumnoApp(ninoPropuesta.alumno_id)?.edad_aprox} años` : '',
+                        etiquetaPistaVisualApp(ninoPropuesta.pista_alumno || ninoPropuesta.pista_recomendada).toLowerCase(),
+                      ].filter(Boolean).join(' · ')}
+                      opciones={opcionesDestinoPropuesta()}
+                      onElegir={(destino) => moverAlumnoAgendaRecomendado(ninoPropuesta.alumno_id, destino)}
+                      onCerrar={() => setNinoPropuestaId('')}
+                    >
+                      {whatsappFamiliaAgenda(ninoPropuesta.alumno_id) && <EnlaceWhatsappFamilia url={String(whatsappFamiliaAgenda(ninoPropuesta.alumno_id))} />}
+                      <button type="button" onClick={() => { setNinoPropuestaId(''); abrirFichaAlumnoDesdeAgenda(ninoPropuesta.alumno_id, ninoPropuesta.alumno); }}>Ver ficha</button>
+                      <button type="button" onClick={() => { setNinoPropuestaId(''); moverAlumnoAgendaRecomendado(ninoPropuesta.alumno_id, '__NO_CREAR__'); }}>Dejar fuera</button>
+                    </HojaCambiarGrupo>
                   )}
 
                   {gruposRecomendadosAgenda().length > 0 && (
@@ -2852,7 +2888,7 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                       >
                         <div>
                           <h4>Revisa la propuesta</h4>
-                          <small>Mueve a quien quieras y crea los grupos. Entrenador y punto van después.</small>
+                          <small>Toca un nombre para cambiarlo de grupo y crea los grupos. Entrenador y punto van después.</small>
                           {buscandoAlternativasBaby && (
                             <small style={{ color: '#64748b', fontWeight: 700 }}>
                               Revisando también otros días y turnos de esta semana…
@@ -2974,121 +3010,22 @@ export function AgendaScreen({ ctx }: AgendaScreenProps) {
                                       style={{
                                         minWidth: 0,
                                         display: 'grid',
-                                        gridTemplateColumns: esVistaMovilApp
-                                          ? 'minmax(0, 1fr)'
-                                          : 'minmax(0, 1fr) minmax(200px, 240px)',
-                                        alignItems: 'start',
-                                        gap: esVistaMovilApp ? 10 : 12,
+                                        gridTemplateColumns: 'minmax(0, 1fr)',
+                                        gap: 10,
                                       }}
                                     >
-                                      <div
-                                        style={{
-                                          minWidth: 0,
-                                          overflowWrap: 'anywhere',
-                                        }}
+                                      <button
+                                        type="button"
+                                        className="cg-tocar"
+                                        disabled={Boolean(cargando)}
+                                        aria-label={`Cambiar de grupo a ${nombreTablero(alumno.alumno)}`}
+                                        onClick={() => setNinoPropuestaId(alumno.alumno_id)}
                                       >
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            abrirFichaAlumnoDesdeAgenda(
-                                              alumno.alumno_id,
-                                              alumno.alumno
-                                            )
-                                          }
-                                          title="Abrir ficha y contacto de la familia"
-                                          style={{
-                                            border: 0,
-                                            padding: 0,
-                                            background: 'transparent',
-                                            color: '#0f172a',
-                                            font: 'inherit',
-                                            fontWeight: 900,
-                                            textAlign: 'left',
-                                            cursor: 'pointer',
-                                            textDecoration: 'underline',
-                                            textDecorationColor: '#93c5fd',
-                                            textUnderlineOffset: 3,
-                                          }}
-                                        >
-                                          {nombreTablero(alumno.alumno)}
-                                        </button>
-                                        <p
-                                          style={{
-                                            margin: '4px 0 0',
-                                            overflowWrap: 'anywhere',
-                                          }}
-                                        >
-                                          {alumno.nivel_resumen} ·{' '}
-                                          {alumno.pista_alumno ||
-                                            alumno.pista_recomendada ||
-                                            '-'}
-                                          {perfilBaby?.edad_aprox !== null &&
-                                          perfilBaby?.edad_aprox !== undefined
-                                            ? ` · ${perfilBaby.edad_aprox} años`
-                                            : ''}
-                                        </p>
-                                        {explicacionBaby && (
-                                          <p
-                                            style={{
-                                              margin: '3px 0 0',
-                                              fontSize: 11,
-                                              lineHeight: 1.25,
-                                              color: '#64748b',
-                                              fontWeight: 700,
-                                              overflowWrap: 'anywhere',
-                                            }}
-                                          >
-                                            {explicacionBaby}
-                                          </p>
-                                        )}
-                                      </div>
-                                      <label
-                                        style={{
-                                          ...labelCampo,
-                                          minWidth: esVistaMovilApp ? 0 : 220,
-                                          width: esVistaMovilApp
-                                            ? '100%'
-                                            : undefined,
-                                          maxWidth: '100%',
-                                        }}
-                                      >
-                                        Mover a
-                                        <select
-                                          value={valorSelectorDestinoAlumnoAgenda(
-                                            alumno
-                                          )}
-                                          onChange={(e) =>
-                                            moverAlumnoAgendaRecomendado(
-                                              alumno.alumno_id,
-                                              e.target.value
-                                            )
-                                          }
-                                          style={{
-                                            ...selectCampo,
-                                            width: '100%',
-                                            minWidth: 0,
-                                            minHeight: 42,
-                                            height: 42,
-                                          }}
-                                        >
-                                          {opcionesDestinoAgenda.map(
-                                            (grupoDestino) => (
-                                              <option
-                                                key={`${alumno.alumno_id}-${grupoDestino.valor}`}
-                                                value={grupoDestino.valor}
-                                              >
-                                                {grupoDestino.etiqueta}
-                                              </option>
-                                            )
-                                          )}
-                                          <option value="__PARTICULAR__">
-                                            Mover a particular · CON JOSE
-                                          </option>
-                                          <option value="__NO_CREAR__">
-                                            Dejar fuera de momento
-                                          </option>
-                                        </select>
-                                      </label>
+                                        <span className="gt-nombre">{nombreTablero(alumno.alumno)}</span>
+                                        <span className="gt-nivel">{nombreNivel(alumno.nivel_resumen)}</span>
+                                        <span className="gt-edad">{perfilBaby?.edad_aprox ?? ''}</span>
+                                        {explicacionBaby && <small>{explicacionBaby}</small>}
+                                      </button>
 
                                       {!esParticular &&
                                         Object.prototype.hasOwnProperty.call(
